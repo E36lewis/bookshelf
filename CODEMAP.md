@@ -14,11 +14,10 @@ This map only says where to look. It does not prove what the code does.
   or on a comment alone.
 - If the code disagrees with this map, the code wins. Fix the map in the
   same commit.
-- Comments are being removed from the code, and they may be stale until
-  then. Don't trust them, and don't add explanatory comments. Make the code
-  say it with clear names, small functions and tests. Only comments that
-  tools need stay: lint switches, `SAFETY:`, licence headers and Actions
-  `# vX` pins.
+- The code has no explanatory comments, on purpose. Don't add any. Make
+  the code say it with clear names, small functions and tests. Only comments that
+  tools need stay: lint switches, `SAFETY:`, `// MARK:`, `// swift-tools-version:`,
+  shebangs, preprocessor lines and Actions `# vX` pins.
 - To see whether a change is safe, find every caller (`grep -rn name`) and
   the tests that cover it before you edit.
 
@@ -65,7 +64,7 @@ Rules that cut across files:
 | Task | Touch |
 |---|---|
 | Add/change a DB column | `bookshelf-core/src/db.rs` (new migration), `models.rs` (struct + queries) |
-| New call for Mac/Windows | `bookshelf-ffi/src/journal.rs` (method), `types.rs` or `books.rs` (records), then run `scripts/gen-bindings.sh` and commit the generated files |
+| New call for Mac/Windows | `bookshelf-ffi/src/journal.rs` (method), `types.rs` or `books.rs` (records), then run `scripts/gen-bindings.sh` and commit the generated files (rerun after ANY change in `bookshelf-ffi/src`: the UniFFI checksums change too) |
 | Book search / sources (#43) | `bookshelf-core/src/sources.rs` (query, search-by, merge, per-source state), one client per source (`openlibrary.rs`, `inventaire.rs`, `loc.rs`, `dnb.rs`, `bnf.rs`, `crossref.rs`, `hathitrust.rs`), shared `fetch.rs`, `marc.rs`; `models.rs` `Provider`; FFI `books.rs` + `journal.rs` (`search_books`, `start_search`/`SearchHandle`); spec `docs/api-issue-43.md` |
 | Add a new book source | client file like `dnb.rs`, a `Provider` value (`models.rs`, append-only number), wire into `sources.rs` `ask`, FFI `BookSource` in `books.rs`, fixtures, then regen bindings |
 | Add a book by hand | `edits.rs` `add_book`; FFI `Journal::add_book` |
