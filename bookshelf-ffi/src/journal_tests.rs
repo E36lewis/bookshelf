@@ -36,6 +36,7 @@ fn fixture() -> Fixture {
 /// A search result that needs nothing from the network.
 fn offline_book(key: &str, title: &str) -> SearchResult {
     SearchResult {
+        source: BookSource::OpenLibrary,
         external_id: key.into(),
         title: title.into(),
         subtitle: None,
@@ -46,6 +47,7 @@ fn offline_book(key: &str, title: &str) -> SearchResult {
         published_date: Some("1965".into()),
         page_count: Some(412),
         cover_url: None,
+        thumbnail_url: None,
         cover_id: None,
         edition_key: None,
     }
@@ -566,6 +568,7 @@ fn search_results_are_checked() {
         .journal
         .search_books(user.clone(), "   ".into())
         .unwrap()
+        .results
         .is_empty());
     assert!(is_invalid(
         &f.journal.search_books(user, "a".repeat(301)).unwrap_err()
@@ -984,4 +987,221 @@ fn the_page_layout_from_a_profiles_settings() {
     let f = fixture();
     let s = f.journal.settings(f.user.id.clone()).unwrap();
     assert_eq!(writer_layout(s).column_width, 720);
+}
+
+// ------------------------------------------------ #43: sources and edits
+
+/// The start of a PNG: enough for the size check.
+fn png(width: u32, height: u32) -> Vec<u8> {
+    let mut out = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR".to_vec();
+    out.extend(width.to_be_bytes());
+    out.extend(height.to_be_bytes());
+    out.extend([8, 6, 0, 0, 0, 0, 0, 0, 0]);
+    out
+}
+
+/// The edit form, filled from a book as it is.
+fn form(book: &BookInfo) -> BookEdit {
+    BookEdit {
+        title: book.title.clone(),
+        subtitle: book.subtitle.clone(),
+        author: book.author.clone(),
+        publisher: book.publisher.clone(),
+        published_date: book.published_date.clone(),
+        page_count: book.page_count,
+        isbn: book.isbn.clone(),
+        description: book.description.clone(),
+        cover: CoverChange::Keep,
+    }
+}
+
+#[test]
+fn every_book_knows_its_source() {
+    let f = fixture();
+    let user = f.user.id.clone();
+    // A Google result with a description and no cover needs no request.
+    let google = SearchResult {
+        source: BookSource::GoogleBooks,
+        ..offline_book("4yS1DAAAQBAJ", "Halo")
+    };
+    let a = f
+        .journal
+        .save_search_result(user.clone(), google.clone())
+        .unwrap();
+    assert_eq!(a.source, BookSource::GoogleBooks);
+    assert!(!a.is_edited && a.edited_fields.is_empty() && a.edited_at_ms.is_none());
+    let again = f.journal.save_search_result(user.clone(), google).unwrap();
+    assert_eq!(again.id, a.id);
+    // The same id from the other source is another book.
+    let ol = f
+        .journal
+        .save_search_result(user.clone(), offline_book("4yS1DAAAQBAJ", "Halo"))
+        .unwrap();
+    assert_ne!(ol.id, a.id);
+    assert_eq!(ol.source, BookSource::OpenLibrary);
+    assert_eq!(
+        f.journal.book(a.id).unwrap().source,
+        BookSource::GoogleBooks
+    );
+
+    assert_eq!(book_source_name(BookSource::OpenLibrary), "Open Library");
+    assert_eq!(book_source_name(BookSource::GoogleBooks), "Google Books");
+    assert_eq!(book_field_label(BookField::PublishedDate), "year");
+    assert_eq!(book_field_label(BookField::Isbn), "ISBN");
+
+    // Thumbnails only from the sources' cover hosts, refused before any request.
+    for url in ["https://evil.example/c.jpg", "file:///etc/passwd", ""] {
+        let err = f
+            .journal
+            .search_thumbnail(user.clone(), url.into())
+            .unwrap_err();
+        assert!(is_invalid(&err), "{url}");
+    }
+    let empty = f.journal.search_books(user, " ".into()).unwrap();
+    assert!(empty.results.is_empty() && empty.unavailable.is_empty());
+}
+
+#[test]
+fn a_book_edited_by_hand_says_so_everywhere() {
+    let f = fixture();
+    let summary = f.add("/works/OL1W", "Dune", Shelf::Reading);
+    let book = f.journal.entry(summary.clone()).unwrap().book;
+
+    // Saving the form as it is changes nothing.
+    let same = f.journal.edit_book(book.id.clone(), form(&book)).unwrap();
+    assert!(!same.is_edited);
+
+    let mut edit = form(&book);
+    edit.title = "Dune Messiah".into();
+    edit.cover = CoverChange::FromBytes {
+        bytes: png(180, 270),
+    };
+    let edited = f.journal.edit_book(book.id.clone(), edit).unwrap();
+    assert_eq!(edited.title, "Dune Messiah");
+    assert!(edited.is_edited);
+    assert_eq!(edited.edited_fields, [BookField::Title, BookField::Cover]);
+    let at = edited.edited_at_ms.unwrap();
+    let cover = edited.cover_path.clone().unwrap();
+    assert!(Path::new(&cover).is_file());
+
+    // The book page, the shelf card and the line under the title.
+    let entry = f.journal.entry(summary.clone()).unwrap();
+    assert_eq!(entry.book, edited);
+    let card = entries(&f.shelf(Shelf::Reading))[0].clone();
+    assert!(card.is_edited);
+    assert_eq!(card.cover_path.as_deref(), Some(cover.as_str()));
+    let line = edited_line(edited.edited_fields.clone(), at, DateFormat::Long, 0).unwrap();
+    assert!(line.starts_with("You changed: title, cover · "), "{line}");
+    assert!(edited_line(vec![], at, DateFormat::Long, 24 * 60 * 60).is_err());
+
+    // A picked file: copied in under a new name; the old copy goes.
+    let dir = tempfile::tempdir().unwrap();
+    let picked = dir.path().join("cover.png");
+    std::fs::write(&picked, png(90, 135)).unwrap();
+    let mut edit = form(&edited);
+    edit.cover = CoverChange::FromFile {
+        path: picked.to_string_lossy().into_owned(),
+    };
+    let again = f.journal.edit_book(book.id.clone(), edit).unwrap();
+    let new_cover = again.cover_path.clone().unwrap();
+    assert_ne!(new_cover, cover);
+    assert!(!Path::new(&cover).exists());
+    assert!(picked.exists(), "the user's file is left alone");
+
+    // Refused whole, with a sentence to show.
+    let refused = |change: fn(&mut BookEdit)| {
+        let mut edit = form(&again);
+        change(&mut edit);
+        f.journal.edit_book(book.id.clone(), edit).unwrap_err()
+    };
+    let e = refused(|e| e.title = "  ".into());
+    assert!(is_invalid(&e));
+    assert_eq!(e.to_string(), "A book needs a title.");
+    assert!(is_invalid(&refused(|e| e.isbn = Some("123".into()))));
+    assert!(is_invalid(&refused(|e| e.page_count = Some(-1))));
+    assert!(is_invalid(&refused(|e| {
+        e.cover = CoverChange::FromBytes {
+            bytes: b"<svg/>".to_vec(),
+        }
+    })));
+    assert!(is_invalid(&refused(|e| {
+        e.cover = CoverChange::FromFile {
+            path: "relative.png".into(),
+        }
+    })));
+    assert_eq!(
+        f.journal.book(book.id.clone()).unwrap(),
+        again,
+        "nothing changed"
+    );
+    assert!(matches!(
+        f.journal
+            .edit_book("00000000-0000-0000-0000-000000000000".into(), form(&again)),
+        Err(CoreError::NotFound { .. })
+    ));
+}
+
+#[test]
+fn a_source_match_ticks_gaps_and_applies_only_what_was_picked() {
+    let f = fixture();
+    let summary = f.add("/works/OL1W", "Dune", Shelf::Reading);
+    let book = f.journal.entry(summary).unwrap().book;
+    let mut edit = form(&book);
+    edit.published_date = Some("1966".into());
+    let book = f.journal.edit_book(book.id.clone(), edit).unwrap();
+
+    // What `find_source_match` makes from a source's answer.
+    let candidate = bookshelf_core::models::NewBook {
+        provider: bookshelf_core::models::Provider::GoogleBooks,
+        external_id: "4yS1DAAAQBAJ".into(),
+        title: "Dune".into(),
+        subtitle: Some("Deluxe Edition".into()),
+        author: Some("Frank Herbert".into()),
+        published_date: Some("1990".into()),
+        page_count: Some(896),
+        ..Default::default()
+    };
+    let stored = bookshelf_core::models::get_book(&f.journal.conn(), &book.id).unwrap();
+    let fields = bookshelf_core::edits::compare(&stored, &candidate);
+    let matched = Arc::new(SourceMatch::new(
+        book.id.clone(),
+        candidate,
+        fields,
+        &f.journal.paths,
+    ));
+
+    let shown = matched.comparison();
+    assert_eq!(shown.source, BookSource::GoogleBooks);
+    assert_eq!(shown.found_title, "Dune: Deluxe Edition");
+    assert!(shown.has_changes);
+    let row = |field| shown.fields.iter().find(|r| r.field == field).unwrap();
+    assert!(row(BookField::Title).same && !row(BookField::Title).offered);
+    assert!(row(BookField::Subtitle).offered && row(BookField::Subtitle).ticked);
+    let year = row(BookField::PublishedDate);
+    assert!(year.offered && year.edited_by_you && !year.ticked);
+    // Page counts differ (412 and 896): offered, but the book has one.
+    assert!(row(BookField::PageCount).offered && !row(BookField::PageCount).ticked);
+
+    let picked = vec![BookField::Subtitle, BookField::PublishedDate];
+    assert_eq!(
+        matched.edits_among(picked.clone()),
+        [BookField::PublishedDate]
+    );
+    assert!(matched.edits_among(vec![BookField::Subtitle]).is_empty());
+
+    // No cover picked, so nothing is fetched.
+    let applied = f
+        .journal
+        .apply_source_match(f.user.id.clone(), matched, picked)
+        .unwrap();
+    assert_eq!(applied.subtitle.as_deref(), Some("Deluxe Edition"));
+    assert_eq!(applied.published_date.as_deref(), Some("1990"));
+    assert_eq!(applied.page_count, Some(412), "not picked");
+    assert!(!applied.is_edited, "the year is the source's now");
+    assert_eq!(applied.edited_at_ms, None);
+    assert_eq!(
+        applied.source,
+        BookSource::OpenLibrary,
+        "the book's source stays"
+    );
 }

@@ -1,9 +1,9 @@
 //! The journal object the apps hold: one database connection behind a lock,
-//! the journal's folders, and the Open Library client.
+//! the journal's folders, and the Open Library and Google Books clients.
 //!
 //! Every call is synchronous; the apps make them off their UI thread, one
 //! at a time (Swift's `JournalWorker` actor, C#'s `JournalService` queue).
-//! The lock is only ever held for database steps. Open Library calls happen
+//! The lock is only ever held for database steps. Network calls happen
 //! before or after it, and the slow file work (backups, export) uses a
 //! short-lived connection of its own, so a slow network or an unplugged
 //! drive never holds up an autosave.
@@ -14,9 +14,10 @@ use bookshelf_core::models::{self, SummaryInput};
 use bookshelf_core::paths::{self, AppPaths};
 use bookshelf_core::rusqlite::Connection;
 use bookshelf_core::sources::Sources;
-use bookshelf_core::{backup, db, export, present, service, writer};
+use bookshelf_core::{backup, covers, db, edits, export, present, service, writer};
 use chrono::NaiveDate;
 
+use crate::books::{BookEdit, BookField, BookSearch, BookSource, SourceMatch, SourceProblem};
 use crate::types::{
     count, invalid, path_string, BackupStatus, BookInfo, Channel, EntryDetail, ExportResult,
     Profile, ProfileSettings, SaveResult, SearchResult, Shelf, ShelfView,
@@ -33,11 +34,11 @@ const MAX_NAME_CHARS: usize = 100;
 /// Longest search. Open Library has nothing to say about anything longer.
 const MAX_QUERY_CHARS: usize = 300;
 
-/// One open journal: the database, its folder and the Open Library client.
+/// One open journal: the database, its folder and the book sources.
 #[derive(uniffi::Object)]
 pub struct Journal {
     conn: Mutex<Connection>,
-    paths: AppPaths,
+    pub(crate) paths: AppPaths,
     sources: Sources,
 }
 
@@ -343,34 +344,64 @@ impl Journal {
         }
     }
 
-    // ------------------------------------------------------- Open Library
+    // ----------------------------------------- Open Library, Google Books
 
-    /// Searches Open Library (a network call; nothing is saved). Requests
-    /// carry the profile's contact email, if it set one.
-    pub fn search_books(&self, user_id: String, query: String) -> Result<Vec<SearchResult>> {
+    /// Searches Open Library and Google Books at once (network calls;
+    /// nothing is saved) and merges what they find: best match first, a
+    /// book both found listed once. If one source fails, the other's
+    /// results come back and `unavailable` says which failed; only if both
+    /// fail is it an error (a `Network` one, Open Library's). Open Library
+    /// is sent the profile's contact email, if it set one; Google Books is
+    /// sent nothing but the search.
+    pub fn search_books(&self, user_id: String, query: String) -> Result<BookSearch> {
         validate::id(&user_id)?;
         let query = query.trim();
         if query.is_empty() {
-            return Ok(vec![]);
+            return Ok(BookSearch {
+                results: vec![],
+                unavailable: vec![],
+            });
         }
         if query.chars().nth(MAX_QUERY_CHARS).is_some() {
             return Err(invalid("that search is too long"));
         }
         let sources = self.client_for(&user_id)?;
-        Ok(sources
-            .open_library()
-            .search(query)?
-            .into_iter()
-            .map(SearchResult::from)
-            .collect())
+        let outcome = sources.search(query)?;
+        Ok(BookSearch {
+            results: outcome
+                .results
+                .into_iter()
+                .map(SearchResult::from)
+                .collect(),
+            unavailable: outcome
+                .failures
+                .into_iter()
+                .map(|(source, e)| SourceProblem {
+                    source: source.into(),
+                    message: e.user_message(),
+                })
+                .collect(),
+        })
     }
 
-    /// A search result's cover (its `cover_id`), small, for the result
-    /// list: the image file's bytes (a JPEG about 180 pixels wide, checked
-    /// to be a picture of a sensible size), or `None` if Open Library has
-    /// no cover. A network call, made without the journal's lock: call it
-    /// off the UI thread, a few at a time (more wait their turn). Answers
-    /// are kept in memory while the journal is open.
+    /// A search result's small cover (its `thumbnail_url`, or a
+    /// comparison's `incoming_cover_thumbnail_url`), for the result list:
+    /// the image file's bytes (a JPEG or PNG about 130 to 180 pixels wide,
+    /// checked to be a picture of a sensible size), or `None` if the source
+    /// has no cover. Only Open Library's and Google's cover hosts are
+    /// asked; any other URL is refused. A network call, made without the
+    /// journal's lock: call it off the UI thread, a few at a time (more
+    /// wait their turn). Answers are kept in memory while the journal is
+    /// open.
+    pub fn search_thumbnail(&self, user_id: String, url: String) -> Result<Option<Vec<u8>>> {
+        validate::id(&user_id)?;
+        let sources = self.client_for(&user_id)?;
+        Ok(sources.thumbnail(&url)?)
+    }
+
+    /// An Open Library result's cover by its `cover_id`, as
+    /// `search_thumbnail` gives it. Kept for the apps that use it; new code
+    /// should use `search_thumbnail`, which also shows Google's covers.
     pub fn search_cover_thumbnail(
         &self,
         user_id: String,
@@ -381,10 +412,10 @@ impl Journal {
         Ok(sources.open_library().search_thumbnail(cover_id)?)
     }
 
-    /// Saves a picked search result as a book (the same book again if it
-    /// was saved before), fetching its description and downloading its
-    /// cover. Neither of those failing fails the save. Add it to a shelf
-    /// with `add_to_shelf`, after `existing_entry`.
+    /// Saves a picked search result (from either source) as a book (the
+    /// same book again if it was saved before), fetching its description
+    /// and downloading its cover. Neither of those failing fails the save.
+    /// Add it to a shelf with `add_to_shelf`, after `existing_entry`.
     pub fn save_search_result(&self, user_id: String, result: SearchResult) -> Result<BookInfo> {
         validate::id(&user_id)?;
         result.validate()?;
@@ -402,6 +433,93 @@ impl Journal {
             }
         }
         Ok(BookInfo::new(book, &self.paths))
+    }
+
+    // ------------------------------------------------ editing a book
+
+    /// One saved book, as it is now.
+    pub fn book(&self, book_id: String) -> Result<BookInfo> {
+        validate::id(&book_id)?;
+        let book = models::get_book(&self.conn(), &book_id)?;
+        Ok(BookInfo::new(book, &self.paths))
+    }
+
+    /// Saves the edit form. Each field that differs from the book becomes
+    /// the user's edit (`BookInfo::edited_fields`), dated now; nothing
+    /// fetched later replaces it on its own. Saving the form unchanged
+    /// changes nothing. Refused whole (`Invalid`, with a sentence to show)
+    /// for a blank title, a field that's too long, a page count outside 1
+    /// to 100,000, an ISBN without 10 or 13 digits, or a cover that isn't
+    /// a JPEG, PNG, GIF or WebP of at most 20 MB and 40 megapixels. A new
+    /// cover gets a new `cover_path`. Books are shared, so the edit shows
+    /// for every profile.
+    pub fn edit_book(&self, book_id: String, edit: BookEdit) -> Result<BookInfo> {
+        validate::id(&book_id)?;
+        // The picked file is read, checked and copied in without the lock.
+        let edit = edit.into_core()?;
+        let new_cover = edits::prepare_edit(&self.paths, &book_id, &edit)?;
+        let book = edits::save_edit(&self.conn(), &self.paths, &book_id, &edit, new_cover)?;
+        Ok(BookInfo::new(book, &self.paths))
+    }
+
+    /// "Update from a source…", step one: `source`'s best match for a
+    /// saved book, compared with it field by field. From the book's own
+    /// source the match is looked up by its id; otherwise, or if that
+    /// finds nothing, by its ISBN, then its title and author (all Google
+    /// Books is ever sent). `None` if the source has no match. Network
+    /// calls, made without the journal's lock: call off the UI thread.
+    pub fn find_source_match(
+        &self,
+        user_id: String,
+        book_id: String,
+        source: BookSource,
+    ) -> Result<Option<Arc<SourceMatch>>> {
+        validate::id(&user_id)?;
+        validate::id(&book_id)?;
+        let sources = self.client_for(&user_id)?;
+        let book = models::get_book(&self.conn(), &book_id)?;
+        let Some(candidate) = sources.best_match(source.into(), &book)? else {
+            return Ok(None);
+        };
+        let fields = edits::compare(&book, &candidate);
+        Ok(Some(Arc::new(SourceMatch::new(
+            book_id,
+            candidate,
+            fields,
+            &self.paths,
+        ))))
+    }
+
+    /// Step two: takes the `fields` the user ticked from the match, exactly
+    /// those, and returns the book as saved. A field taken stops being the
+    /// user's edit (warn first: `SourceMatch::edits_among`). The book's
+    /// source and id stay as they were. A ticked cover is downloaded first,
+    /// without the lock; if it can't be had, nothing is applied and the
+    /// error says why.
+    pub fn apply_source_match(
+        &self,
+        user_id: String,
+        matched: Arc<SourceMatch>,
+        fields: Vec<BookField>,
+    ) -> Result<BookInfo> {
+        validate::id(&user_id)?;
+        let fields: Vec<edits::BookField> = fields.into_iter().map(Into::into).collect();
+        let sources = self.client_for(&user_id)?;
+        let (book_id, candidate) = (&matched.book_id, &matched.candidate);
+        let cover =
+            service::download_new_cover(&sources, &self.paths, book_id, candidate, &fields)?;
+        let applied = edits::apply_match(
+            &self.conn(),
+            &self.paths,
+            book_id,
+            candidate,
+            &fields,
+            cover.as_deref(),
+        );
+        if let (Err(_), Some(file)) = (&applied, &cover) {
+            covers::remove(&self.paths, file);
+        }
+        Ok(BookInfo::new(applied?, &self.paths))
     }
 
     // ------------------------------------------------------------- data
@@ -475,7 +593,7 @@ impl Journal {
         }))
     }
 
-    fn conn(&self) -> MutexGuard<'_, Connection> {
+    pub(crate) fn conn(&self) -> MutexGuard<'_, Connection> {
         // A panic while holding the lock leaves the connection itself fine.
         self.conn
             .lock()
@@ -488,8 +606,9 @@ impl Journal {
         Ok(db::open(&self.paths.db_path)?)
     }
 
-    /// The Open Library client, sending the profile's contact email. The
-    /// lock is held just long enough to read it.
+    /// Both sources' clients, with the profile's contact email for Open
+    /// Library (never Google). The lock is held just long enough to read
+    /// it.
     fn client_for(&self, user_id: &str) -> Result<Sources> {
         let email = models::get_user(&self.conn(), user_id)?.email;
         Ok(self.sources.with_contact(email.as_deref()))

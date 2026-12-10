@@ -11,6 +11,7 @@ use bookshelf_core::models::{self, Milestone, UserSettings};
 use bookshelf_core::paths::{self, AppPaths};
 use bookshelf_core::theme;
 
+use crate::books::{BookField, BookSource};
 use crate::{CoreError, Result};
 
 /// A count as the apps see it. Nothing here comes near `u32::MAX`, but a
@@ -328,34 +329,42 @@ pub(crate) fn invalid(message: &str) -> CoreError {
     bookshelf_core::Error::Invalid(message.into()).into()
 }
 
-/// A book found on Open Library, not saved yet. Pass it back to
+/// A book found by a search, not saved yet. Pass it back to
 /// `Journal::save_search_result` to keep it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, uniffi::Record)]
 pub struct SearchResult {
-    /// Open Library's key, like `/works/OL45804W`.
+    /// Where it was found: show it as a pill ("From Google Books").
+    pub source: BookSource,
+    /// The source's id: Open Library's key, like `/works/OL45804W`, or
+    /// a Google Books volume id, like `4yS1DAAAQBAJ`.
     pub external_id: String,
     /// The title.
     pub title: String,
     /// The subtitle, if any.
     pub subtitle: Option<String>,
-    /// The first author.
+    /// The authors, comma-separated.
     pub author: Option<String>,
     /// One ISBN.
     pub isbn: Option<String>,
     /// The first publisher.
     pub publisher: Option<String>,
-    /// The long description. Search results don't have one; it's fetched
-    /// when the book is saved.
+    /// The long description. Open Library's results don't have one; it's
+    /// fetched when the book is saved.
     pub description: Option<String>,
-    /// The year it was first published, as Open Library writes it.
+    /// The year it was first published.
     pub published_date: Option<String>,
     /// The typical page count.
     pub page_count: Option<i64>,
     /// An https link to the cover image. The cover is downloaded when the
-    /// book is saved, and one is sometimes found then for a result without.
+    /// book is saved (a larger one, from Google Books), and one is
+    /// sometimes found then for an Open Library result without.
     pub cover_url: Option<String>,
-    /// Open Library's id for that cover: pass it to
-    /// `Journal::search_cover_thumbnail` to show it in the results.
+    /// A small cover for the result list: pass it to
+    /// `Journal::search_thumbnail` to show it. None: no cover to show.
+    pub thumbnail_url: Option<String>,
+    /// Open Library's id for its cover (Open Library results only). Older
+    /// apps pass it to `Journal::search_cover_thumbnail`; use
+    /// `thumbnail_url` instead, which works for both sources.
     pub cover_id: Option<i64>,
     /// The edition that matched the search, like `/books/OL7353617M`, if
     /// Open Library named one. The title, subtitle, ISBN, publisher and
@@ -363,7 +372,7 @@ pub struct SearchResult {
     pub edition_key: Option<String>,
 }
 
-/// Longest title or key accepted back from an app. Open Library's own
+/// Longest title or key accepted back from an app. The sources' own
 /// fields are clipped well below this.
 const MAX_FIELD_CHARS: usize = 2000;
 
@@ -372,7 +381,10 @@ impl SearchResult {
         let blank_or_long =
             |s: &str| s.trim().is_empty() || s.chars().nth(MAX_FIELD_CHARS).is_some();
         if blank_or_long(&self.external_id) {
-            return Err(invalid("that book has no Open Library key"));
+            return Err(invalid(match self.source {
+                BookSource::OpenLibrary => "that book has no Open Library key",
+                BookSource::GoogleBooks => "that book has no Google Books id",
+            }));
         }
         if blank_or_long(&self.title) {
             return Err(invalid("that book has no title"));
@@ -383,6 +395,10 @@ impl SearchResult {
         if self.edition_key.as_deref().is_some_and(blank_or_long) {
             return Err(invalid("that book's edition has no Open Library key"));
         }
+        let long = |s: &Option<String>| s.as_deref().is_some_and(|s| s.len() > MAX_FIELD_CHARS);
+        if long(&self.cover_url) || long(&self.thumbnail_url) {
+            return Err(invalid("that isn't a cover"));
+        }
         Ok(())
     }
 }
@@ -390,6 +406,7 @@ impl SearchResult {
 impl From<models::NewBook> for SearchResult {
     fn from(b: models::NewBook) -> Self {
         Self {
+            source: b.provider.into(),
             external_id: b.external_id,
             title: b.title,
             subtitle: b.subtitle,
@@ -400,6 +417,7 @@ impl From<models::NewBook> for SearchResult {
             published_date: b.published_date,
             page_count: b.page_count,
             cover_url: b.cover_url,
+            thumbnail_url: b.thumbnail_url,
             cover_id: b.cover_id,
             edition_key: b.edition_key,
         }
@@ -409,7 +427,7 @@ impl From<models::NewBook> for SearchResult {
 impl From<SearchResult> for models::NewBook {
     fn from(b: SearchResult) -> Self {
         Self {
-            provider: models::Provider::OpenLibrary,
+            provider: b.source.into(),
             external_id: b.external_id,
             title: b.title,
             subtitle: b.subtitle,
@@ -422,7 +440,7 @@ impl From<SearchResult> for models::NewBook {
             cover_url: b.cover_url,
             cover_id: b.cover_id,
             edition_key: b.edition_key,
-            thumbnail_url: None,
+            thumbnail_url: b.thumbnail_url,
         }
     }
 }
@@ -444,18 +462,36 @@ pub struct BookInfo {
     pub publisher: Option<String>,
     /// The long description ("About this book").
     pub description: Option<String>,
-    /// The year it was first published, as Open Library writes it.
+    /// The year it was first published.
     pub published_date: Option<String>,
     /// The typical page count.
     pub page_count: Option<i64>,
-    /// The cover image's absolute path, if one was downloaded.
+    /// The cover image's absolute path, if it has one. A new cover always
+    /// has a new path, so an image cached by path is never stale.
     pub cover_path: Option<String>,
+    /// Where its details came from: "From Open Library".
+    pub source: BookSource,
+    /// Whether any detail is the user's own edit: "Edited by you".
+    pub is_edited: bool,
+    /// The details the user changed by hand, in form order. Nothing
+    /// fetched later replaces them unless the user picks it.
+    pub edited_fields: Vec<BookField>,
+    /// When the user last changed one, in Unix milliseconds. None when
+    /// `is_edited` is false. `edited_line` writes both out.
+    pub edited_at_ms: Option<i64>,
 }
 
 impl BookInfo {
     pub(crate) fn new(b: models::Book, paths: &AppPaths) -> Self {
         Self {
             cover_path: cover_file(paths, b.cover_path.as_deref()),
+            source: b.source().into(),
+            is_edited: !b.edited.is_empty(),
+            edited_fields: b.edited.fields().into_iter().map(BookField::from).collect(),
+            edited_at_ms: b
+                .edited_at
+                .filter(|_| !b.edited.is_empty())
+                .map(|t| t.timestamp_millis()),
             id: b.id,
             title: b.title,
             subtitle: b.subtitle,
@@ -566,6 +602,9 @@ pub struct ShelfEntry {
     /// The lowercased text the shelf search looks in: pass it to
     /// `matches` with the `query_terms` of the search.
     pub haystack: String,
+    /// Whether any of the book's details is the user's own edit: the
+    /// card's pencil badge.
+    pub is_edited: bool,
 }
 
 impl ShelfView {
@@ -593,6 +632,7 @@ impl ShelfView {
                             excerpt: e.excerpt,
                             empty_note: e.empty_note.map(str::to_owned),
                             haystack: e.haystack,
+                            is_edited: !book.edited.is_empty(),
                         },
                     }
                 }

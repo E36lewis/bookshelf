@@ -14,6 +14,7 @@ use std::path::Path;
 
 use bookshelf_core::{models, paths, present};
 
+mod books;
 mod help;
 mod journal;
 mod logging;
@@ -25,6 +26,7 @@ mod validate;
 #[cfg(test)]
 mod journal_tests;
 
+pub use books::*;
 pub use help::*;
 pub use journal::*;
 pub use logging::*;
@@ -44,7 +46,8 @@ pub enum CoreError {
         /// The sentence to show.
         message: String,
     },
-    /// Open Library couldn't be reached, or answered with an error.
+    /// Open Library or Google Books couldn't be reached, or answered
+    /// with an error.
     #[error("{message}")]
     Network {
         /// The sentence to show.

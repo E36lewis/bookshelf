@@ -326,14 +326,32 @@ pub fn edit_book(
     book_id: &str,
     edit: &BookEdit,
 ) -> Result<Book> {
-    let wanted = checked(edit)?;
-    // The image is checked and written before the database is touched; if
-    // the save then fails, it's deleted again.
-    let new_cover = match &edit.cover {
-        CoverEdit::Image(bytes) => Some(covers::store_new(paths, book_id, bytes)?),
-        _ => None,
-    };
-    let saved = save_edit(conn, book_id, &wanted, &edit.cover, new_cover.as_deref());
+    let new_cover = prepare_edit(paths, book_id, edit)?;
+    save_edit(conn, paths, book_id, edit, new_cover)
+}
+
+/// `edit_book`'s file step, for callers that hold a lock for the database
+/// (the FFI): checks the edit, and stores a new cover image under its new
+/// name. Returns that name, for `save_edit`.
+pub fn prepare_edit(paths: &AppPaths, book_id: &str, edit: &BookEdit) -> Result<Option<String>> {
+    checked(edit)?;
+    match &edit.cover {
+        CoverEdit::Image(bytes) => Ok(Some(covers::store_new(paths, book_id, bytes)?)),
+        _ => Ok(None),
+    }
+}
+
+/// `edit_book`'s database step, with `prepare_edit`'s cover file. If the
+/// save fails, that file is deleted; if it succeeds, the old cover's is.
+pub fn save_edit(
+    conn: &Connection,
+    paths: &AppPaths,
+    book_id: &str,
+    edit: &BookEdit,
+    new_cover: Option<String>,
+) -> Result<Book> {
+    let saved = checked(edit)
+        .and_then(|wanted| write_edit(conn, book_id, &wanted, &edit.cover, new_cover.as_deref()));
     match saved {
         Ok((book, old_cover)) => {
             if let Some(old) = old_cover {
@@ -350,9 +368,8 @@ pub fn edit_book(
     }
 }
 
-/// The database step of `edit_book`. Returns the book and the cover file
-/// it no longer uses.
-fn save_edit(
+/// Writes an edit. Returns the book and the cover file it no longer uses.
+fn write_edit(
     conn: &Connection,
     book_id: &str,
     wanted: &Values,
@@ -378,8 +395,10 @@ fn save_edit(
             (None, None)
         }
         CoverEdit::Image(_) => {
+            let file =
+                new_cover.ok_or_else(|| Error::Invalid("the new cover wasn't saved".into()))?;
             changed.insert(BookField::Cover);
-            (new_cover.map(str::to_owned), None)
+            (Some(file.to_owned()), None)
         }
     };
     if changed.is_empty() {

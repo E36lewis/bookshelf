@@ -274,10 +274,11 @@ fn open_library_details(ol: &OpenLibrary, mut picked: NewBook) -> NewBook {
 }
 
 fn google_details(google: &GoogleBooks, mut picked: NewBook) -> NewBook {
-    // A result that already has a larger cover than its thumbnail, and a
-    // description, came from a volume's own page: nothing more to get.
-    let whole = picked.description.is_some() && picked.cover_url != picked.thumbnail_url;
-    if whole {
+    // The volume's page adds a description and a cover larger than the
+    // thumbnail. A result with a description and no thumbnail, or a cover
+    // already larger than it, has nothing more to get.
+    let small_cover = picked.thumbnail_url.is_some() && picked.cover_url == picked.thumbnail_url;
+    if picked.description.is_some() && !small_cover {
         return picked;
     }
     match google.volume(&picked.external_id) {

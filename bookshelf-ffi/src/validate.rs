@@ -66,6 +66,15 @@ pub(crate) fn existing_dir(s: &str) -> Result<PathBuf> {
     Ok(path)
 }
 
+/// A file the user picked: an absolute path to a file that exists.
+pub(crate) fn absolute_file(s: &str) -> Result<PathBuf> {
+    let path = PathBuf::from(s);
+    if s.is_empty() || !path.is_absolute() || !path.is_file() {
+        return Err(invalid("that isn't a file"));
+    }
+    Ok(path)
+}
+
 /// Where the journal lives: an absolute path. It's created if needed.
 pub(crate) fn absolute(s: &str) -> Result<PathBuf> {
     let path = PathBuf::from(s);

@@ -7,6 +7,7 @@ use std::collections::HashMap;
 
 use chrono::{DateTime, Datelike, NaiveDate, TimeZone, Utc};
 
+use crate::edits::BookField;
 use crate::models::{format_date, Milestone, SummaryWithBook};
 
 /// Shown in place of an excerpt on the Reading and Finished shelves.
@@ -175,6 +176,23 @@ pub fn meta_line<Tz: TimeZone>(
 
 fn local_date<Tz: TimeZone>(at: DateTime<Utc>, tz: &Tz) -> NaiveDate {
     at.with_timezone(tz).date_naive()
+}
+
+/// The book page's note on the user's own changes: "You changed: title,
+/// cover · Dec 10, 2026", dated the local day of the last one. Empty when
+/// there are none.
+pub fn edited_line<Tz: TimeZone>(
+    fields: &[BookField],
+    edited_at: DateTime<Utc>,
+    date_format: &str,
+    tz: &Tz,
+) -> String {
+    if fields.is_empty() {
+        return String::new();
+    }
+    let names: Vec<&str> = fields.iter().map(|f| f.label()).collect();
+    let day = format_date(date_format, local_date(edited_at, tz));
+    format!("You changed: {} · {day}", names.join(", "))
 }
 
 /// A plain-text taste of the summary for the list: markdown marks removed,
@@ -407,6 +425,23 @@ mod tests {
         let early = utc(2026, 3, 5, 2, 0);
         assert_eq!(added(early, 0), "Added Mar 5, 2026");
         assert_eq!(added(early, -5), "Added Mar 4, 2026");
+    }
+
+    #[test]
+    fn edited_line_names_the_fields_and_the_local_day() {
+        let at = utc(2026, 12, 10, 23, 30);
+        let utc0 = FixedOffset::east_opt(0).unwrap();
+        let fields = [BookField::Title, BookField::PublishedDate, BookField::Cover];
+        assert_eq!(
+            edited_line(&fields, at, "long", &utc0),
+            "You changed: title, year, cover · Dec 10, 2026"
+        );
+        let east = FixedOffset::east_opt(3600).unwrap();
+        assert_eq!(
+            edited_line(&fields[..1], at, "yyyy_mm_dd", &east),
+            "You changed: title · 2026-12-11"
+        );
+        assert_eq!(edited_line(&[], at, "long", &utc0), "");
     }
 
     #[test]
