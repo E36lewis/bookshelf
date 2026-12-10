@@ -571,7 +571,9 @@ Pieces:
   allows three columns.
 - `FixedLayout` and `fixed_size`: hold a widget at exactly one size. A
   cover picture would otherwise ask for its image's own size, which is
-  twice the size on screen (decoded that way to stay sharp).
+  twice the size on screen (decoded that way to stay sharp). It still
+  measures the child before placing it, because GTK expects every child
+  to be measured before it is given a size.
 
 ## bookshelf-app/src/date_picker.rs
 
@@ -665,7 +667,9 @@ release builds. How to run it is in `build-and-release.md`.
   - **add**: empty, then with stand-in result rows.
   - **tabs**: the keyboard focus on the shelf tabs, first as pills, then
     in an alternative "joined" look (one group, only the outer corners
-    rounded) for comparison. The joined look is not in the app.
+    rounded) for comparison. The joined look is not in the app. GTK hides
+    the focus ring again after a while, so it is turned back on before
+    each shot.
   - **search**: the shelf's own search, which needs no network.
   - **dialog**: the "Delete this profile" dialog, to show a dialog's
     buttons.

@@ -1,9 +1,3 @@
-//! The formatting bar. Every button just edits the markdown text in the
-//! buffer (`**bold**`, `# Heading`, ...), so typing the marks by hand and
-//! using the buttons are interchangeable. The edits themselves come from
-//! `bookshelf_core::text::edit` (and the list keys' from `text::lists`);
-//! this file is the GTK glue.
-
 use bookshelf_core::text::edit::{format_edit, FormatAction, TextEdit};
 use bookshelf_core::text::lists::{list_edit, ListKey};
 use gtk::prelude::*;
@@ -91,7 +85,7 @@ fn finish(
     action: impl Fn(&gtk::TextBuffer) + 'static,
 ) -> gtk::Button {
     btn.add_css_class("flat");
-    btn.set_focus_on_click(false); // keep the selection and the caret where they are
+    btn.set_focus_on_click(false);
     btn.set_tooltip_text(Some(tip));
     let weak = tv.downgrade();
     btn.connect_clicked(move |_| {
@@ -121,9 +115,6 @@ fn text_btn(
     finish(gtk::Button::with_label(label), tv, tip, f)
 }
 
-// ------------------------------------------------------------- apply
-
-/// Runs one formatting button on the buffer as one undo step.
 pub fn apply(buf: &gtk::TextBuffer, action: FormatAction) {
     let inline = action.expands_to_word();
     let (a, b) = if inline {
@@ -138,8 +129,6 @@ pub fn apply(buf: &gtk::TextBuffer, action: FormatAction) {
     if let Some(edit) = &edit {
         if inline {
             edit_around(buf, edit);
-            // Inline marks set the selection inside the undo step, line
-            // actions just after it, as they always have.
             select(buf, edit.new_sel_start as i32, edit.new_sel_end as i32);
         } else {
             edit_lines(buf, edit);
@@ -151,16 +140,12 @@ pub fn apply(buf: &gtk::TextBuffer, action: FormatAction) {
     }
 }
 
-/// A list key (Enter, Tab or Shift+Tab) in a list: the next item, nesting,
-/// un-nesting, as one undo step. False when the key isn't the list's here,
-/// so it does what it always does.
 pub fn list_key(buf: &gtk::TextBuffer, key: ListKey) -> bool {
     let (a, b) = selection_or_caret(buf);
     let text = buf.text(&buf.start_iter(), &buf.end_iter(), false);
     let Some(edit) = list_edit(&text, a as usize, b as usize, key) else {
         return false;
     };
-    // An edit of nothing: the key is the list's, with nothing to do.
     if edit.start != edit.end || !edit.replacement.is_empty() {
         buf.begin_user_action();
         delete(buf, edit.start as i32, edit.end as i32);
@@ -171,11 +156,6 @@ pub fn list_key(buf: &gtk::TextBuffer, key: ListKey) -> bool {
     true
 }
 
-// The edit is applied in the same small steps the bar always used, because
-// GTK's undo puts the caret back step by step: Ctrl+Z stays as it was.
-
-/// Inline marks and links add text on both sides of the selection, or take
-/// it away, end first. The selected text itself is never retyped.
 fn edit_around(buf: &gtk::TextBuffer, edit: &TextEdit) {
     let (a, b) = (edit.start as i32, edit.end as i32);
     let old = slice(buf, a, b);
@@ -195,8 +175,6 @@ fn edit_around(buf: &gtk::TextBuffer, edit: &TextEdit) {
     }
 }
 
-/// Where `inner` sits inside `outer` with text on both sides: preferably
-/// the same text (a pair of marks), else the first such place (a link).
 fn split_around(outer: &str, inner: &str) -> Option<usize> {
     let extra = outer.len().checked_sub(inner.len())?;
     let fits: Vec<usize> = (1..extra)
@@ -208,11 +186,9 @@ fn split_around(outer: &str, inner: &str) -> Option<usize> {
         .or(fits.first().copied())
 }
 
-/// Line actions retype each changed line, top down. The edit covers whole
-/// lines and keeps their breaks, so it splits back into lines at them.
 fn edit_lines(buf: &gtk::TextBuffer, edit: &TextEdit) {
     if edit.start == edit.end && edit.replacement.is_empty() {
-        return; // no line changed
+        return;
     }
     let mut line = buf.iter_at_offset(edit.start as i32).line();
     let mut rest = edit.replacement.as_str();
@@ -270,7 +246,6 @@ fn select(buf: &gtk::TextBuffer, a: i32, b: i32) {
     }
 }
 
-/// The selection, or the word around the caret, or an empty range at the caret.
 fn selection_or_word(buf: &gtk::TextBuffer) -> (i32, i32) {
     if let Some((s, e)) = buf.selection_bounds() {
         return (s.offset(), e.offset());
@@ -292,7 +267,6 @@ fn selection_or_word(buf: &gtk::TextBuffer) -> (i32, i32) {
     }
 }
 
-/// The selection, or an empty range at the caret.
 fn selection_or_caret(buf: &gtk::TextBuffer) -> (i32, i32) {
     match buf.selection_bounds() {
         Some((s, e)) => (s.offset(), e.offset()),

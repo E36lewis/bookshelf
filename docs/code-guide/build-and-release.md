@@ -204,7 +204,9 @@ there proves little.
 directories for imports, delay-loaded imports (old-style entries hold
 addresses rather than offsets), the debug directory (where the CET flag
 lives, in an "extended DLL characteristics" entry) and the resources
-(type 14 is the icon group).
+(type 14 is the icon group). The entry sizes it steps through: 28 bytes
+per debug entry, 20 per import (the DLL name's offset is at +12) and 32
+per delay-loaded import (the name at +4).
 
 Gotcha: the module's docstring at the top is printed as the usage
 message, so it is part of the program.

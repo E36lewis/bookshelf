@@ -1,6 +1,3 @@
-//! Distraction-free reading view of a summary. In full screen every bit of
-//! chrome disappears; Esc or F11 brings you back.
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -22,7 +19,6 @@ pub fn reader_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
         get_settings(&ctx.conn, &summary.user_id).unwrap_or_else(|_| UserSettings::defaults());
     let column_width = WriterLayout::from_settings(&settings).column_width;
 
-    // ---- the text ---------------------------------------------------------
     let title = gtk::Label::builder()
         .label(&book.title)
         .wrap(true)
@@ -74,13 +70,12 @@ pub fn reader_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
     let scroll = gtk::ScrolledWindow::builder()
         .child(&clamp)
         .vexpand(true)
-        .focusable(true) // arrow keys, space and Page Up/Down scroll right away
+        .focusable(true)
         .css_classes(["reader-surface"])
         .build();
     let overlay = adw::ToastOverlay::new();
     overlay.set_child(Some(&scroll));
 
-    // ---- header -------------------------------------------------------------
     let full_btn = gtk::Button::builder()
         .icon_name("view-fullscreen-symbolic")
         .tooltip_text("Full screen (F11)")
@@ -114,7 +109,6 @@ pub fn reader_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
         });
     }
 
-    // ---- full screen --------------------------------------------------------
     let toggle: Rc<dyn Fn()> = {
         let toolbar = toolbar.downgrade();
         let button = full_btn.downgrade();
@@ -153,8 +147,6 @@ pub fn reader_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
         full_btn.connect_clicked(move |_| toggle());
     }
 
-    // The header disappears whenever the window is full screen, however it got
-    // there (our button, F11, or the window manager), and returns afterwards.
     let sync: Rc<RefCell<Option<(gtk::Window, glib::SignalHandlerId)>>> = Rc::default();
     {
         let sync = sync.clone();
@@ -176,7 +168,6 @@ pub fn reader_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
         });
     }
     page.connect_hiding(|p| {
-        // Leaving the reader leaves full screen too.
         if let Some(window) = p.root().and_downcast::<gtk::Window>() {
             window.unfullscreen();
         }
@@ -190,7 +181,6 @@ pub fn reader_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
         });
     }
 
-    // ---- hotkeys (same keys as the writing page) -----------------------------
     let shortcuts = gtk::ShortcutController::new();
     shortcuts.set_scope(gtk::ShortcutScope::Local);
     shortcuts.set_propagation_phase(gtk::PropagationPhase::Capture);
@@ -214,7 +204,7 @@ pub fn reader_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
             if fullscreen {
                 toggle();
             }
-            fullscreen // otherwise Escape behaves as usual
+            fullscreen
         }
     });
     toolbar.add_controller(shortcuts);

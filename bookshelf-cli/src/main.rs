@@ -1,7 +1,3 @@
-//! Throwaway terminal front end for exercising bookshelf-core.
-//! Set BOOKSHELF_DIR to use a scratch data directory instead of
-//! ~/.local/share/Bookshelf.
-
 use std::env;
 use std::error::Error;
 
@@ -190,7 +186,6 @@ const MILESTONES: [(&str, Milestone); 3] = [
     ("eventually", Milestone::Eventually),
 ];
 
-/// The usual sources' results; a source that failed is named on stderr.
 fn search(sources: &Sources, query: &str) -> Res<Vec<NewBook>> {
     let search = sources
         .search(&Query::anything(query), &Provider::usual())

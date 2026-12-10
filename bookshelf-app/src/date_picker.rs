@@ -1,7 +1,3 @@
-//! A date row with a calendar popover: tap the calendar icon, pick a day.
-//! "Today" is one tap. Days that would make the dates contradict each other
-//! (finishing before starting) are greyed out by the `allowed` callback.
-
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -14,15 +10,12 @@ pub struct DatePicker {
     row: adw::ActionRow,
 }
 
-/// Shared by the picker's handlers. It refers to its widgets weakly: the
-/// widget tree owns them, and the handlers (owned by the widgets) own this,
-/// so nothing keeps the page alive after it's gone.
 struct Inner {
     row: glib::WeakRef<adw::ActionRow>,
     popover: glib::WeakRef<gtk::Popover>,
     grid: glib::WeakRef<gtk::Grid>,
     title: glib::WeakRef<gtk::Label>,
-    view: Cell<NaiveDate>, // first day of the month being shown
+    view: Cell<NaiveDate>,
     selected: Cell<Option<NaiveDate>>,
     sunday_first: bool,
     date_format: String,
@@ -41,7 +34,6 @@ impl DatePicker {
     ) -> Self {
         let row = adw::ActionRow::builder().title(title).build();
 
-        // ---- popover contents -------------------------------------------
         let month_title = gtk::Label::builder()
             .hexpand(true)
             .css_classes(["heading"])
@@ -104,7 +96,6 @@ impl DatePicker {
         });
         inner.refresh_row();
 
-        // ---- month / year navigation ------------------------------------
         for (label, months) in [("«", -12), ("‹", -1)] {
             nav.append(&nav_button(&inner, label, months));
         }
@@ -113,7 +104,6 @@ impl DatePicker {
             nav.append(&nav_button(&inner, label, months));
         }
 
-        // ---- actions ------------------------------------------------------
         {
             let this = inner.clone();
             clear.connect_clicked(move |_| {
@@ -128,7 +118,7 @@ impl DatePicker {
                 if (this.allowed)(today) {
                     this.set(Some(today));
                 } else if let Some(p) = this.popover.upgrade() {
-                    p.popup(); // show why: today is greyed out
+                    p.popup();
                 }
             });
         }

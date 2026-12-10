@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Builds Bookshelf and adds it to your app menu (no sudo; installs under ~/.local).
-#   bash install-local.sh              install / update
-#   bash install-local.sh --uninstall  remove
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -34,11 +31,8 @@ cargo build --release -p bookshelf-app
 mkdir -p "$BIN" "$APPS" "$ICONS" "$FONTS"
 install -m755 target/release/bookshelf-gtk "$BIN/bookshelf-gtk"
 install -m644 "packaging/$ID.svg" "$ICONS/$ID.svg"
-# Exec= needs the path quoted (spaces etc.), with \ " ` $ escaped per the
-# Desktop Entry spec. awk takes it from the environment, so nothing in the
-# path is treated as a pattern.
 exec_path="$BIN/bookshelf-gtk"
-exec_path=${exec_path//\\/\\\\\\\\}  # a literal \ is \\\\ in a quoted Exec
+exec_path=${exec_path//\\/\\\\\\\\}
 exec_path=${exec_path//\"/\\\"}
 exec_path=${exec_path//\`/\\\`}
 exec_path=${exec_path//\$/\\\$}

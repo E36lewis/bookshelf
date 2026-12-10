@@ -1,15 +1,3 @@
-# Builds a release from one commit: the Windows installer, the Mac disk
-# image and the Linux AppImage, each a release build (the Stable channel,
-# which opens the real journal), and drafts a GitHub Release with them,
-# SHA256SUMS and build provenance attestations. Publish the draft by hand.
-#
-# - Push a tag (v0.9.0, matching the version everywhere) to release.
-# - Run it by hand (dry_run, the default) to build and check everything
-#   without a release: the files are this run's artifacts. Only a run on a
-#   v* tag can ever draft a release; on a branch it's always a dry run.
-#
-# The Windows and Mac builds use windows.yml and apple.yml, so they get the
-# same tests and checks as every preview, plus an install and launch.
 name: Release
 
 on:
@@ -34,7 +22,6 @@ env:
 
 jobs:
   version:
-    # Before anything is built: the tag and every version must agree.
     name: Version
     runs-on: ubuntu-24.04
     permissions:
@@ -50,7 +37,6 @@ jobs:
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
           ASKED_FOR_RELEASE: ${{ github.event_name == 'workflow_dispatch' && !inputs.dry_run }}
         run: |
-          # A real release only ever comes from a v* tag.
           if [ "$ASKED_FOR_RELEASE" = true ] && [ -z "$TAG" ]; then
             echo "A release needs a v* tag; run it from one, or as a dry run." >&2
             exit 1
@@ -106,7 +92,6 @@ jobs:
           ls -l dist
           test -x "$file"
           file "$file" | grep -q 'ELF 64-bit .*x86-64'
-          # The app and its fonts are inside.
           inside=$(mktemp -d)
           (cd "$inside" && "$GITHUB_WORKSPACE/$file" --appimage-extract >/dev/null)
           test -x "$inside/squashfs-root/usr/bin/bookshelf-gtk"
@@ -121,8 +106,6 @@ jobs:
     name: Draft the release
     needs: [version, windows, mac, linux]
     runs-on: ubuntu-24.04
-    # Only this job may write: the release, and the attestations (signed
-    # with this run's OIDC identity).
     permissions:
       contents: write
       id-token: write
@@ -149,7 +132,6 @@ jobs:
       - name: Check the files, write SHA256SUMS and the notes
         run: |
           cd dist
-          # Exactly these three, named for the version (and so the tag).
           printf '%s\n' "Bookshelf-$VERSION-setup-x64.exe" "Bookshelf-$VERSION-x86_64.AppImage" "Bookshelf-$VERSION.dmg" | sort > ../expected
           ls | sort > ../found
           diff ../expected ../found
@@ -171,7 +153,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          # A draft, from the existing tag only; publishing it is done by hand.
           gh release create "$TAG" --draft --verify-tag --repo "$GITHUB_REPOSITORY" \
             --title "Bookshelf $VERSION" --notes-file notes.md dist/Bookshelf-* dist/SHA256SUMS
 
