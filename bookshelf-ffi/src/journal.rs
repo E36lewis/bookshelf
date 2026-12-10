@@ -433,10 +433,11 @@ impl Journal {
 
     /// A search result's small cover (its `thumbnail_url`, or a
     /// comparison's `incoming_cover_thumbnail_url`), for the result list:
-    /// the image file's bytes (a JPEG or PNG about 130 to 180 pixels wide,
-    /// checked to be a picture of a sensible size), or `None` if the source
-    /// has no cover. Only the sources' own image hosts (Open Library's,
-    /// Inventaire's) are asked; any other URL is refused. A network call, made without the
+    /// the image file's bytes (about 130 to 180 pixels wide, checked to be
+    /// a picture of a sensible size: a JPEG or PNG from Open Library, a
+    /// WebP from Inventaire), or `None` if the source has no cover. Only
+    /// the sources' own image hosts (Open Library's, Inventaire's) are
+    /// asked; any other URL is refused. A network call, made without the
     /// journal's lock: call it off the UI thread, a few at a time (more
     /// wait their turn). Answers are kept in memory while the journal is
     /// open.
