@@ -1,41 +1,22 @@
-//! Routes the core's log messages to the app: `os.Logger` on the Mac, a
-//! log file on Windows. Only Bookshelf's own warnings and notes are passed
-//! on (not the HTTP and TLS crates'), and the core never logs what anyone
-//! wrote, so nothing personal reaches a log.
-
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::{PoisonError, RwLock};
 
 use log::{Level, LevelFilter, Log, Metadata, Record};
 
-/// How serious a log message is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, uniffi::Enum)]
 pub enum LogLevel {
-    /// Something failed.
     Error,
-    /// Something went wrong but was worked around (a cover that didn't
-    /// download, say).
     Warn,
-    /// A note.
     Info,
 }
 
-/// Where the core's log messages go. Implemented by the app.
-///
-/// `log` is called on whatever thread the core is working on, sometimes
-/// while the journal is busy, so it must be quick and must never call back
-/// into the journal.
 #[uniffi::export(callback_interface)]
 pub trait Logger: Send + Sync {
-    /// One message. `target` is the part of the core it came from
-    /// (`bookshelf_core::backup`). Messages never hold what anyone wrote.
     fn log(&self, level: LogLevel, target: String, message: String);
 }
 
-/// The app's logger, once it has set one.
 static SINK: RwLock<Option<Box<dyn Logger>>> = RwLock::new(None);
 
-/// What the `log` crate sees: hands each message to the app's logger.
 struct Forward;
 
 static FORWARD: Forward = Forward;
@@ -68,20 +49,15 @@ impl Log for Forward {
     fn flush(&self) {}
 }
 
-/// Hands one message to the app. A logger that throws must not turn a
-/// logged warning into a failed call: the message is dropped instead.
 fn deliver(sink: &dyn Logger, level: LogLevel, target: &str, message: String) {
     let _ = catch_unwind(AssertUnwindSafe(|| {
         sink.log(level, target.to_owned(), message);
     }));
 }
 
-/// Sends the core's log messages to `logger` from now on. Call once at
-/// startup; calling again replaces the logger.
 #[uniffi::export]
 pub fn set_logger(logger: Box<dyn Logger>) {
     *SINK.write().unwrap_or_else(PoisonError::into_inner) = Some(logger);
-    // Only the first call installs it; the `log` crate allows one logger.
     if log::set_logger(&FORWARD).is_ok() {
         log::set_max_level(LevelFilter::Info);
     }
@@ -94,8 +70,6 @@ pub(crate) mod tests {
 
     pub(crate) type Seen = Mutex<Vec<(LogLevel, String, String)>>;
 
-    /// Every message logged in this test run. The logger is process-wide,
-    /// so it's set once, here, for every test that checks a message.
     pub(crate) fn captured() -> &'static Seen {
         static SEEN: OnceLock<&'static Seen> = OnceLock::new();
         SEEN.get_or_init(|| {

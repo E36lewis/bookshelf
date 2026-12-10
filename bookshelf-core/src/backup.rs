@@ -1,16 +1,3 @@
-//! Daily safety copies of the database, named
-//! `bookshelf-<journal id>-YYYY-MM-DD.sqlite3`. The id is random, made once
-//! per journal and stored inside it, so two computers sharing one backup
-//! folder never mistake each other's copies for their own.
-//!
-//! They go in `<data dir>/backups` unless another folder was chosen (say a
-//! USB drive or a synced folder, so a failed disk doesn't take both). The
-//! choice is app-wide: a backup holds every profile.
-//!
-//! To restore: quit Bookshelf, delete `bookshelf.sqlite3-wal` and
-//! `bookshelf.sqlite3-shm` from the data folder if they're there, then copy
-//! the backup over `bookshelf.sqlite3`.
-
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -21,15 +8,11 @@ use crate::models::{app_setting, set_app_setting};
 use crate::paths::AppPaths;
 use crate::{Error, Result};
 
-/// How many daily copies to keep.
 pub const KEEP: usize = 7;
 
 const FOLDER_KEY: &str = "backup_folder";
 const JOURNAL_ID_KEY: &str = "journal_id";
 
-/// This journal's id: 8 hex characters, made the first time it's needed.
-/// The id becomes part of a file name, so a stored one that couldn't be
-/// one (hand-edited, or damaged) is replaced rather than used.
 pub fn journal_id(conn: &Connection) -> Result<String> {
     if let Some(id) = app_setting(conn, JOURNAL_ID_KEY)?.filter(|id| is_plain_id(id)) {
         return Ok(id);
@@ -39,12 +22,10 @@ pub fn journal_id(conn: &Connection) -> Result<String> {
     Ok(id)
 }
 
-/// Letters and digits only: nothing that names a path or hides in one.
 fn is_plain_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= 64 && id.bytes().all(|b| b.is_ascii_alphanumeric())
 }
 
-/// The date of this journal's newest backup, if it has one where backups go now.
 pub fn latest(conn: &Connection, paths: &AppPaths) -> Result<Option<NaiveDate>> {
     let (dir, _) = folder(conn, paths)?;
     if !dir.is_dir() {
@@ -54,7 +35,6 @@ pub fn latest(conn: &Connection, paths: &AppPaths) -> Result<Option<NaiveDate>> 
     Ok(list(&dir, &id)?.first().and_then(|p| date_of(p, &id)))
 }
 
-/// Where backups go, and whether that's a folder the user chose.
 pub fn folder(conn: &Connection, paths: &AppPaths) -> Result<(PathBuf, bool)> {
     Ok(match app_setting(conn, FOLDER_KEY)? {
         Some(chosen) => (PathBuf::from(chosen), true),
@@ -62,7 +42,6 @@ pub fn folder(conn: &Connection, paths: &AppPaths) -> Result<(PathBuf, bool)> {
     })
 }
 
-/// Use `chosen` for backups from now on, or the default folder for `None`.
 pub fn set_folder(conn: &Connection, chosen: Option<&Path>) -> Result<()> {
     let value = match chosen {
         Some(dir) => {
@@ -79,8 +58,6 @@ pub fn set_folder(conn: &Connection, chosen: Option<&Path>) -> Result<()> {
     set_app_setting(conn, FOLDER_KEY, value)
 }
 
-/// Makes today's copy if there isn't one yet, then drops all but the newest
-/// `keep`. Returns the new file, or None if today's copy already existed.
 pub fn daily(conn: &Connection, paths: &AppPaths, keep: usize) -> Result<Option<PathBuf>> {
     let (dir, _) = folder(conn, paths)?;
     let id = journal_id(conn)?;
@@ -97,8 +74,6 @@ fn daily_in(
     daily_with(conn, dir, id, keep, day, make_private)
 }
 
-/// `daily_in`, with the step that makes the copy private passed in, so
-/// tests can make it fail.
 fn daily_with(
     conn: &Connection,
     dir: &Path,
@@ -107,8 +82,6 @@ fn daily_with(
     day: NaiveDate,
     protect: impl Fn(&Path) -> io::Result<()>,
 ) -> Result<Option<PathBuf>> {
-    // A chosen folder that's gone (drive unplugged) is never re-created:
-    // that would quietly put the backups somewhere nobody looks.
     if !dir.is_dir() {
         return Err(Error::Invalid(format!(
             "the backup folder {} isn't available",
@@ -119,18 +92,11 @@ fn daily_with(
     if target.exists() {
         return Ok(None);
     }
-    // Write under a temporary name and rename at the end, so a crash midway
-    // never leaves something that looks like a good backup.
     let part = target.with_extension("sqlite3.part");
-    let _ = std::fs::remove_file(&part); // left over from an interrupted run
+    let _ = std::fs::remove_file(&part);
     let part_str = part
         .to_str()
         .ok_or_else(|| Error::Invalid("backup path isn't valid UTF-8".into()))?;
-    // Readable only by you, even in a shared or synced folder. The file is
-    // made empty and private first (VACUUM INTO fills an empty file), so
-    // the copy is never readable by others, even for a moment. A USB stick
-    // formatted FAT or exFAT has no permissions to set; a backup there
-    // still beats none, so that's only logged.
     create_empty(&part)?;
     if let Err(e) = protect(&part) {
         log::warn!("couldn't make the backup private, the folder may not support it: {e}");
@@ -144,8 +110,6 @@ fn daily_with(
     Ok(Some(target))
 }
 
-/// The new file is created owner-only on Unix, then `make_private` fixes
-/// up whatever the umask did.
 fn create_empty(path: &Path) -> io::Result<()> {
     let mut options = std::fs::OpenOptions::new();
     options.write(true).create_new(true);
@@ -157,8 +121,6 @@ fn create_empty(path: &Path) -> io::Result<()> {
     options.open(path).map(drop)
 }
 
-/// Owner-only access: mode 0600 on Unix, an access list with just you (and
-/// SYSTEM) on Windows.
 fn make_private(path: &Path) -> io::Result<()> {
     #[cfg(unix)]
     {
@@ -176,9 +138,6 @@ fn make_private(path: &Path) -> io::Result<()> {
     }
 }
 
-/// Drops all but the newest `keep` copies. Never an error: today's copy is
-/// already safe, and an old one that can't go yet (on Windows a sync client
-/// or virus scanner may have it open) is simply tried again next time.
 fn prune(dir: &Path, id: &str, keep: usize) {
     let found = match list(dir, id) {
         Ok(found) => found,
@@ -189,26 +148,21 @@ fn prune(dir: &Path, id: &str, keep: usize) {
     };
     for old in found.into_iter().skip(keep) {
         if let Err(e) = std::fs::remove_file(&old) {
-            // Just the file's name: the full path would show the user's.
             let name = old.file_name().unwrap_or_default().to_string_lossy();
             log::warn!("couldn't remove the old backup {name}: {e}");
         }
     }
 }
 
-/// This journal's backups in `dir`, newest first. Only files named exactly
-/// like ours, with our id, are counted, so nothing else in a chosen folder
-/// (another computer's backups included) is ever touched.
 fn list(dir: &Path, id: &str) -> Result<Vec<PathBuf>> {
     let mut found: Vec<PathBuf> = std::fs::read_dir(dir)?
         .filter_map(|entry| entry.ok().map(|e| e.path()))
         .filter(|p| date_of(p, id).is_some())
         .collect();
-    found.sort_by(|a, b| b.cmp(a)); // same prefix, ISO dates: sorts by name
+    found.sort_by(|a, b| b.cmp(a));
     Ok(found)
 }
 
-/// The day a backup of journal `id` was made, from its name.
 fn date_of(path: &Path, id: &str) -> Option<NaiveDate> {
     let name = path.file_name()?.to_str()?;
     let day = name
@@ -216,7 +170,6 @@ fn date_of(path: &Path, id: &str) -> Option<NaiveDate> {
         .strip_prefix(id)?
         .strip_prefix('-')?;
     let day = day.strip_suffix(".sqlite3")?;
-    // Exactly YYYY-MM-DD (chrono alone would also take 2026-1-5).
     if day.len() != 10 {
         return None;
     }
@@ -250,12 +203,10 @@ mod tests {
             "once per day"
         );
 
-        // The copy is a working database with the data in it.
         let copy = db::open(&first).unwrap();
         assert_eq!(models::list_users(&copy).unwrap().len(), 1);
-        drop(copy); // Windows can't delete a file that's still open
+        drop(copy);
 
-        // Never touched: unrelated files, and another computer's backups.
         std::fs::write(backups.join("notes.txt"), "mine").unwrap();
         std::fs::write(
             backups.join("bookshelf-0000beef-2026-09-01.sqlite3"),
@@ -296,7 +247,6 @@ mod tests {
         }
         let made = daily(&conn, &paths, KEEP).unwrap().unwrap();
         assert_eq!(made.parent().unwrap(), paths.backups_dir);
-        // Longer ids from a later version still pass.
         assert!(is_plain_id(&"a".repeat(64)));
         assert!(!is_plain_id(&"a".repeat(65)));
     }
@@ -319,8 +269,6 @@ mod tests {
         let backups = &paths.backups_dir;
         let id = journal_id(&conn).unwrap();
 
-        // Stands in for a file a sync client or virus scanner has open: a
-        // folder with a backup's name, which remove_file fails on everywhere.
         let stuck = backups.join(format!("bookshelf-{id}-2026-09-01.sqlite3"));
         std::fs::create_dir(&stuck).unwrap();
         std::fs::write(stuck.join("inside"), "x").unwrap();
@@ -333,7 +281,6 @@ mod tests {
             1
         );
         assert!(stuck.exists(), "tried, failed, and left for next time");
-        // Next day: the stuck one still can't go, yesterday's copy can.
         daily_in(&conn, backups, &id, 1, day(2)).unwrap().unwrap();
         assert_eq!(
             names_in(backups),
@@ -352,7 +299,6 @@ mod tests {
         models::create_user(&conn, "Avery", None).unwrap();
         let id = journal_id(&conn).unwrap();
 
-        // As on a FAT or exFAT USB stick, or a network share that refuses.
         let unsupported = |_: &Path| Err(io::Error::from(io::ErrorKind::Unsupported));
         let made = daily_with(&conn, &paths.backups_dir, &id, KEEP, day(1), unsupported)
             .unwrap()
@@ -386,7 +332,6 @@ mod tests {
             (elsewhere.path().to_path_buf(), true)
         );
 
-        // Another journal's copy from today doesn't count as ours.
         let today = Local::now().date_naive();
         std::fs::write(
             elsewhere
@@ -406,7 +351,6 @@ mod tests {
             assert_eq!(mode & 0o777, 0o600);
         }
 
-        // Unplugged drive: an error, and no folder quietly re-created.
         let gone = elsewhere.path().to_path_buf();
         drop(elsewhere);
         assert!(daily(&conn, &paths, KEEP).is_err());

@@ -1,21 +1,10 @@
-//! Pure text transforms behind the writer's formatting bar. No UI in here,
-//! so the rules are easy to test. The GTK glue lives in bookshelf-app.
-
-// ------------------------------------------------------------ inline
-
 #[derive(Debug, PartialEq, Eq)]
 pub enum InlineEdit {
-    /// Selection isn't formatted yet: add markers around it.
     Wrap,
-    /// Markers sit just outside the selection: remove them.
     UnwrapOutside,
-    /// The selection itself begins and ends with the markers: remove them.
     UnwrapInside,
 }
 
-/// `before` / `after` are up to marker-length + 1 characters of context on
-/// each side of the selection. The extra character lets a lone `*` (italic)
-/// tell itself apart from the `**` of bold.
 pub fn inline_decision(before: &str, selected: &str, after: &str, marker: &str) -> InlineEdit {
     let star = marker == "*";
     let m = marker.chars().count();
@@ -40,8 +29,6 @@ pub fn inline_decision(before: &str, selected: &str, after: &str, marker: &str) 
     }
     InlineEdit::Wrap
 }
-
-// ------------------------------------------------------------- lines
 
 fn is_blank(l: &str) -> bool {
     l.trim().is_empty()
@@ -74,7 +61,6 @@ fn number_body(rest: &str) -> Option<&str> {
     }
 }
 
-/// (indent, content) with any bullet or number marker removed.
 fn strip_list(line: &str) -> (&str, &str) {
     let (indent, rest) = split_indent(line);
     (
@@ -105,7 +91,6 @@ fn quote_body(l: &str) -> Option<&str> {
     l.strip_prefix("> ").or_else(|| l.strip_prefix('>'))
 }
 
-/// Make every line a heading of `level`; if they all already are, undo it.
 pub fn set_heading(lines: &[String], level: usize) -> Vec<String> {
     let level = level.clamp(1, 6);
     let hashes = "#".repeat(level);

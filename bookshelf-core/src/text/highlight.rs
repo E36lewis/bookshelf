@@ -1,26 +1,14 @@
-//! Markdown syntax highlighting for the writing page, shared by every app.
-//!
-//! Highlighting is per line: no state carries from one line to the next, so
-//! an editor only needs to restyle the lines an edit touched. The result is a
-//! list of spans; each app maps the kinds to its own text styles.
-
-/// What a span of text is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StyleKind {
-    /// A whole `# Heading` line.
     Heading,
     Bold,
     Italic,
-    /// A whole `> quote` line.
     Quote,
     Code,
     Strike,
-    /// The Markdown marks themselves (`**`, `#`, `- `...), shown dimmed.
     Syntax,
 }
 
-/// `start..end` in the text, counted in characters (`spans`) or UTF-16
-/// code units (`spans_utf16`, what macOS and Windows text views use).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StyleSpan {
     pub kind: StyleKind,
@@ -28,14 +16,11 @@ pub struct StyleSpan {
     pub end: usize,
 }
 
-/// Highlights `text`, with offsets in characters.
 pub fn spans(text: &str) -> Vec<StyleSpan> {
     let chars: Vec<char> = text.chars().collect();
     spans_of_chars(&chars)
 }
 
-/// Same as `spans`, for text already split into characters: whole lines of
-/// a larger text, with offsets relative to `chars[0]`.
 pub fn spans_of_chars(chars: &[char]) -> Vec<StyleSpan> {
     let mut out = Spans(Vec::new());
     let mut line_start = 0;
@@ -50,11 +35,7 @@ pub fn spans_of_chars(chars: &[char]) -> Vec<StyleSpan> {
     out.0
 }
 
-/// Same as `spans`, with offsets in UTF-16 code units: what NSTextView
-/// (macOS) and RichEditBox (Windows) count in. It differs from `spans` only
-/// after characters outside the Basic Multilingual Plane, such as emoji.
 pub fn spans_utf16(text: &str) -> Vec<StyleSpan> {
-    // utf16_at[i] = the UTF-16 offset of the i-th character (and one past the end).
     let mut utf16_at = Vec::with_capacity(text.len() + 1);
     let mut at = 0;
     for c in text.chars() {
@@ -75,7 +56,6 @@ pub fn spans_utf16(text: &str) -> Vec<StyleSpan> {
 struct Spans(Vec<StyleSpan>);
 
 impl Spans {
-    /// `a..b` within the line that starts at `off`. Empty ranges are skipped.
     fn mark(&mut self, kind: StyleKind, off: usize, a: usize, b: usize) {
         if a < b {
             self.0.push(StyleSpan {
@@ -92,7 +72,6 @@ fn style_line(out: &mut Spans, line: &[char], off: usize) {
         return;
     }
 
-    // "# Heading"
     let hashes = line.iter().take_while(|c| **c == '#').count();
     if (1..=6).contains(&hashes) && line.get(hashes) == Some(&' ') {
         out.mark(StyleKind::Heading, off, 0, line.len());
@@ -101,7 +80,6 @@ fn style_line(out: &mut Spans, line: &[char], off: usize) {
         return;
     }
 
-    // "> quote"
     if line[0] == '>' {
         let from = if line.get(1) == Some(&' ') { 2 } else { 1 };
         out.mark(StyleKind::Quote, off, 0, line.len());
@@ -110,8 +88,6 @@ fn style_line(out: &mut Spans, line: &[char], off: usize) {
         return;
     }
 
-    // "- item", "* item", "+ item", "12. item", "12) item", at any indent
-    // (nested items), and a task's "[ ]" or "[x]" after the marker.
     let indent = line.iter().take_while(|c| matches!(c, ' ' | '\t')).count();
     let mut from = 0;
     if matches!(line.get(indent), Some('-' | '*' | '+')) && line.get(indent + 1) == Some(&' ') {
@@ -179,7 +155,6 @@ fn style_inline(out: &mut Spans, line: &[char], off: usize, from: usize) {
             }
             '*' | '_' => {
                 if line.get(i + 1) == Some(&c) {
-                    // **bold** or __bold__
                     let close = (i + 2..n).find(|&j| {
                         line[j] == c && line.get(j + 1) == Some(&c) && line[j - 1] != '\\'
                     });
@@ -193,7 +168,6 @@ fn style_inline(out: &mut Spans, line: &[char], off: usize, from: usize) {
                         _ => i += 2,
                     }
                 } else {
-                    // *italic* or _italic_ (underscores only at word edges)
                     let opens = line.get(i + 1).is_some_and(|x| !x.is_whitespace())
                         && (c == '*' || i == 0 || !line[i - 1].is_alphanumeric());
                     let close = if opens {
@@ -229,7 +203,6 @@ mod tests {
     use super::StyleKind::*;
     use super::*;
 
-    /// (kind, the text it covers), in the order they're produced.
     fn marked(text: &str) -> Vec<(StyleKind, String)> {
         let chars: Vec<char> = text.chars().collect();
         spans(text)
@@ -290,7 +263,6 @@ mod tests {
             marked("  - [ ] nested task"),
             m(&[(Syntax, "-"), (Syntax, "[ ]")])
         );
-        // Offsets are right on every line of a nested list.
         let s = spans("1. a\n   - b\n     - c");
         let at: Vec<(usize, usize)> = s.iter().map(|s| (s.start, s.end)).collect();
         assert_eq!(at, vec![(0, 2), (8, 9), (17, 18)]);
@@ -346,7 +318,6 @@ mod tests {
 
     #[test]
     fn utf16_offsets_count_emoji_as_two() {
-        // 📚 is one character but two UTF-16 code units.
         let text = "📚 **b**";
         assert_eq!(
             spans(text)[0],

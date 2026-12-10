@@ -1,27 +1,3 @@
-//! Inventaire (inventaire.io), the second place to find a book (#43):
-//! open book data (CC0) built on Wikidata, asked anonymously: no key, no
-//! account.
-//!
-//! Books there are entities named by URIs: a work (`wd:Q190192`, or
-//! `inv:` and 32 hex digits for one only Inventaire has) and its editions
-//! (`isbn:…` finds one). Authors and publishers are entities too, so a
-//! book takes a few requests: the search (or the ISBN), then its work and
-//! publisher, then its authors' names, each one batched for every book.
-//!
-//! Its text search is loose (a search for "halo new blood" gives Harry
-//! Potter and Brave New World), so a text search keeps only works with an
-//! author whose title, subtitle and authors hold every word searched for.
-//! An ISBN is looked up exactly.
-//!
-//! Privacy: Inventaire is sent the search text, or an ISBN, a title and an
-//! author, and the ids of entities its own answers named; never the
-//! profile's email (that goes to Open Library alone), no cookies, no
-//! referer. Its answers are untrusted like Open Library's: ids are checked
-//! before they go into a request, every text field is clipped, and images
-//! are only taken over https from its own image path
-//! (`inventaire.io/img/entities/…`), never from the other sites an
-//! entity can point to.
-
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
@@ -37,34 +13,22 @@ use crate::openlibrary::{
 use crate::sources::{Query, SearchBy, Source};
 use crate::{Error, Result};
 
-/// Its name, for errors.
 const SOURCE: &str = "Inventaire";
 const HOST: &str = "inventaire.io";
 const SEARCH: &str = "https://inventaire.io/api/search";
 const ENTITIES: &str = "https://inventaire.io/api/entities/by-uris";
-/// The opening paragraphs of a Wikipedia article, through Inventaire.
 const EXTRACT: &str = "https://inventaire.io/api/data/wp-extract";
 const IMAGES: &str = "https://inventaire.io/img/entities/";
 
-/// What an entity answer holds (`info` gives its type). Asking for only
-/// these keeps answers small.
 const ATTRIBUTES: &str = "info|labels|descriptions|claims|image|sitelinks";
-/// Names and Wikipedia text in English, the app's language.
 const LANG: &str = "en";
-/// Hits per text search. Most are dropped as unrelated.
 const SEARCH_LIMIT: &str = "10";
-/// Most entities asked for in one request.
 const MAX_URIS: usize = 50;
-/// Authors kept per book.
 const MAX_AUTHORS: usize = 5;
-/// Open Library ids kept per book (some works name several).
 const MAX_OL_IDS: usize = 10;
-/// Image sizes asked of its image server, which scales down (never up)
-/// to fit them and serves WebP: about 330 x 500 for most covers.
 const COVER_SIZE: &str = "600x900";
 const THUMBNAIL_SIZE: &str = "128x192";
 
-// Wikidata's properties, as Inventaire names them.
 const TITLE: &str = "wdt:P1476";
 const SUBTITLE: &str = "wdt:P1680";
 const AUTHOR: &str = "wdt:P50";
@@ -76,7 +40,6 @@ const ISBN_10: &str = "wdt:P957";
 const WORK: &str = "wdt:P629";
 const OPEN_LIBRARY_ID: &str = "wdt:P648";
 
-/// Blocking client: call from a worker thread. Cheap to clone.
 #[derive(Clone)]
 pub struct Inventaire {
     client: Client,
@@ -105,22 +68,16 @@ impl Inventaire {
         Ok(Self { client })
     }
 
-    /// Lightweight list search, like `OpenLibrary::search`: works whose
-    /// title and authors hold every word searched for, best match first.
-    /// An ISBN finds its edition. No descriptions (see `description_for`).
     pub fn search(&self, query: &str) -> Result<Vec<NewBook>> {
         self.search_query(&Query::anything(query))
     }
 
-    /// A search by anything, title (and author), author or ISBN. Its
-    /// search has no fields, so a title or author search is a text search
-    /// whose results must hold those words.
     pub fn search_query(&self, query: &Query) -> Result<Vec<NewBook>> {
         if let Some(isbn) = query.isbn() {
             return Ok(self.find_by_isbn(&isbn)?.into_iter().collect());
         }
         if query.by == SearchBy::Isbn {
-            return Ok(vec![]); // not an ISBN
+            return Ok(vec![]);
         }
         let words = query.words();
         if words.is_empty() {
@@ -146,7 +103,6 @@ impl Inventaire {
             .collect())
     }
 
-    /// The edition with this ISBN (10 or 13 digits, any spacing).
     pub fn find_by_isbn(&self, isbn: &str) -> Result<Option<NewBook>> {
         let Some(isbn) = plain_isbn(isbn) else {
             return Ok(None);
@@ -155,9 +111,6 @@ impl Inventaire {
         Ok(books.into_iter().next())
     }
 
-    /// One entity, a work or an edition, by its URI (a book's
-    /// `external_id`), with everything there is: the description too.
-    /// None if Inventaire has no such book.
     pub fn find_by_id(&self, uri: &str) -> Result<Option<NewBook>> {
         if !is_entity_uri(uri) {
             return Ok(None);
@@ -170,9 +123,6 @@ impl Inventaire {
         Ok(Some(book))
     }
 
-    /// The description for a found book (its `external_id`): the opening
-    /// of the work's English Wikipedia article, when it has one. A work
-    /// only Inventaire has has none.
     pub fn description_for(&self, uri: &str) -> Result<Option<String>> {
         if !is_entity_uri(uri) {
             return Ok(None);
@@ -186,8 +136,6 @@ impl Inventaire {
         self.extract(&found, uri)
     }
 
-    /// Raw image bytes plus content type, as `OpenLibrary::fetch_image`,
-    /// but only Inventaire's own images.
     pub(crate) fn fetch_image_capped(
         &self,
         url: &str,
@@ -199,9 +147,6 @@ impl Inventaire {
         image_body(self.client.get(url).send()?, url, max)
     }
 
-    /// The books these entities are (works or editions; others are left
-    /// out), in order, and every entity fetched on the way: the entities,
-    /// then the editions' works and publishers, then all their authors.
     fn lookup(&self, uris: &[String]) -> Result<(Vec<NewBook>, Entities)> {
         let mut found = Entities::default();
         self.entities(uris, ATTRIBUTES, &mut found)?;
@@ -218,8 +163,6 @@ impl Inventaire {
         Ok((books, found))
     }
 
-    /// Fetches the entities not fetched yet into `found`, in one request.
-    /// Only well-formed URIs are sent.
     fn entities(&self, uris: &[String], attributes: &str, found: &mut Entities) -> Result<()> {
         let mut wanted: Vec<&str> = vec![];
         for uri in uris {
@@ -242,8 +185,6 @@ impl Inventaire {
         Ok(())
     }
 
-    /// The opening of the English Wikipedia article for the work this
-    /// entity is (or is an edition of), if it has one.
     fn extract(&self, found: &Entities, uri: &str) -> Result<Option<String>> {
         let Some(title) = wikipedia_title(found, uri) else {
             return Ok(None);
@@ -255,7 +196,6 @@ impl Inventaire {
         Ok(self.json(request)?.as_ref().and_then(parse_extract))
     }
 
-    /// The answer's JSON; None for a 404. Any other error status is an error.
     fn json(&self, request: RequestBuilder) -> Result<Option<Value>> {
         let resp = request.send()?;
         if resp.status() == StatusCode::NOT_FOUND {
@@ -274,7 +214,6 @@ impl Source for Inventaire {
         self.find_by_id(&book.external_id)
     }
 
-    /// The description: the opening of the work's Wikipedia article.
     fn details(&self, mut picked: NewBook) -> NewBook {
         if picked.description.is_none() {
             picked.description = self
@@ -296,9 +235,6 @@ impl Source for Inventaire {
     }
 }
 
-/// Entities by URI, from one or more answers. An answer for `isbn:…`
-/// names the edition it found under its own URI and says so in
-/// `redirects`; both URIs find it here.
 #[derive(Debug, Default)]
 pub(crate) struct Entities {
     by_uri: HashMap<String, Value>,
@@ -306,8 +242,6 @@ pub(crate) struct Entities {
 }
 
 impl Entities {
-    /// Adds a `by-uris` answer's entities. Any under a malformed URI are
-    /// left out.
     pub(crate) fn add(&mut self, json: &Value) {
         if let Some(entities) = json["entities"].as_object() {
             for (uri, e) in entities {
@@ -325,7 +259,6 @@ impl Entities {
         }
     }
 
-    /// The URI an entity is kept under: its own, or where it redirects.
     fn resolve<'a>(&'a self, uri: &'a str) -> &'a str {
         self.redirects.get(uri).map_or(uri, String::as_str)
     }
@@ -335,9 +268,6 @@ impl Entities {
     }
 }
 
-/// The works a search answer found whose name or description ("1965
-/// novel by Frank Herbert") holds at least one of the words searched for
-/// (the rest can't match), as URIs, best first.
 pub(crate) fn search_hits(json: &Value, words: &[String]) -> Vec<String> {
     let results = json["results"]
         .as_array()
@@ -360,9 +290,6 @@ pub(crate) fn search_hits(json: &Value, words: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// The book an entity is, from what's been fetched: a work, or an edition
-/// (with its work's authors, and its cover if the edition has none).
-/// Anything else (an author, a series) is None.
 pub(crate) fn book_of(found: &Entities, uri: &str) -> Option<NewBook> {
     let e = found.get(uri)?;
     let id = found.resolve(uri).to_owned();
@@ -376,8 +303,6 @@ pub(crate) fn book_of(found: &Entities, uri: &str) -> Option<NewBook> {
     } else {
         None
     };
-    // An edition's title is the one printed on it; a work's is its name
-    // in English, when it has one, before its original title.
     let title = if edition {
         first_str(e, TITLE).or_else(|| label_of(e))
     } else {
@@ -426,8 +351,6 @@ pub(crate) fn book_of(found: &Entities, uri: &str) -> Option<NewBook> {
     })
 }
 
-/// The authors of an entity: its own, or for an edition without any, its
-/// work's.
 fn author_uris(found: &Entities, uri: &str) -> Vec<String> {
     let Some(e) = found.get(uri) else {
         return vec![];
@@ -449,8 +372,6 @@ fn author_uris(found: &Entities, uri: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// The English Wikipedia article's title for the work an entity is (or
-/// is an edition of).
 fn wikipedia_title(found: &Entities, uri: &str) -> Option<String> {
     let e = found.get(uri)?;
     let work = first_uri(e, WORK).and_then(|w| found.get(w)).unwrap_or(e);
@@ -461,10 +382,8 @@ fn wikipedia_title(found: &Entities, uri: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// A `wp-extract` answer's text: plain text, tidied and clipped.
 pub(crate) fn parse_extract(json: &Value) -> Option<String> {
     let text = json["extract"].as_str()?;
-    // Lines trimmed, and at most one blank line in a row.
     let mut out = String::with_capacity(text.len());
     let mut blank = 0;
     for line in text.lines().map(str::trim) {
@@ -481,8 +400,6 @@ pub(crate) fn parse_extract(json: &Value) -> Option<String> {
     (!out.is_empty()).then(|| clip(&out, MAX_DESCRIPTION_CHARS))
 }
 
-/// An entity's name: in English, or as its claims give it (editions), or
-/// in its original language, or in any.
 fn label_of(e: &Value) -> Option<String> {
     let labels = e["labels"].as_object()?;
     let original = e["originalLang"].as_str().unwrap_or_default();
@@ -495,7 +412,6 @@ fn label_of(e: &Value) -> Option<String> {
         .map(|s| clip(s, MAX_FIELD_CHARS))
 }
 
-/// A claim's string values.
 fn strs<'a>(e: &'a Value, property: &str) -> impl Iterator<Item = &'a str> {
     e["claims"][property]
         .as_array()
@@ -512,13 +428,10 @@ fn first_str(e: &Value, property: &str) -> Option<String> {
         .map(|s| clip(s, MAX_FIELD_CHARS))
 }
 
-/// A claim's first value naming another entity, if well-formed.
 fn first_uri<'a>(e: &'a Value, property: &str) -> Option<&'a str> {
     strs(e, property).next().filter(|u| is_entity_uri(u))
 }
 
-/// The hash naming an entity's image on Inventaire's image server, if it
-/// has one there. Images elsewhere (Wikimedia Commons) are left out.
 fn image_hash(e: &Value) -> Option<&str> {
     e["image"]["url"]
         .as_str()?
@@ -530,9 +443,6 @@ fn is_image_hash(h: &str) -> bool {
     h.len() == 40 && h.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// Entity URIs as Inventaire gives them: `wd:Q` and a number (Wikidata),
-/// `inv:` and 32 hex digits (its own), `isbn:` and an ISBN's digits.
-/// Anything else is refused, so a URI can never change a request.
 pub(crate) fn is_entity_uri(uri: &str) -> bool {
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
     if let Some(n) = uri.strip_prefix("wd:Q") {
@@ -546,17 +456,12 @@ pub(crate) fn is_entity_uri(uri: &str) -> bool {
     }
 }
 
-/// Open Library's ids: `OL`, a number, and `W` (a work) or `M` (an
-/// edition).
 fn is_open_library_id(id: &str) -> bool {
     id.strip_prefix("OL")
         .and_then(|rest| rest.strip_suffix(['W', 'M']))
         .is_some_and(|n| !n.is_empty() && n.len() <= 12 && n.bytes().all(|b| b.is_ascii_digit()))
 }
 
-/// An https URL for one of Inventaire's images
-/// (`/img/entities/<hash>`, or a size like `/img/entities/128x192/<hash>`):
-/// its own host, no other port, no user name, no query.
 pub(crate) fn is_image_url(url: &str) -> bool {
     let Ok(u) = Url::parse(url) else {
         return false;
@@ -577,15 +482,12 @@ pub(crate) fn is_image_url(url: &str) -> bool {
     plain && path_ok
 }
 
-/// `128x192`: two numbers of at most four digits.
 fn is_size(s: &str) -> bool {
     let number = |n: &str| (1..=4).contains(&n.len()) && n.bytes().all(|b| b.is_ascii_digit());
     s.split_once('x')
         .is_some_and(|(w, h)| number(w) && number(h))
 }
 
-/// The year of `2015-01-27` (or `2015`), as Open Library gives it.
-/// Anything else is kept as it came, clipped.
 fn year_of(date: &str) -> Option<String> {
     let date = date.trim();
     let year = date
@@ -597,11 +499,8 @@ fn year_of(date: &str) -> Option<String> {
     }
 }
 
-/// Little words a result needn't hold.
 const LITTLE_WORDS: [&str; 10] = ["a", "an", "and", "the", "of", "by", "to", "in", "on", "for"];
 
-/// The words of a search a result must hold: lowercase, without accents,
-/// and without little words or single letters (initials).
 pub(crate) fn search_words(query: &str) -> Vec<String> {
     let mut words: Vec<String> = vec![];
     for word in words_in(query) {
@@ -617,8 +516,6 @@ fn words_of(text: &str) -> HashSet<String> {
     words_in(text).collect()
 }
 
-/// Text as words: lowercase, without accents, split at anything that
-/// isn't a letter or digit ("Herbert's" is "herbert" and "s").
 fn words_in(text: &str) -> impl Iterator<Item = String> + '_ {
     text.split(|c: char| !c.is_alphanumeric())
         .filter(|w| !w.is_empty())
@@ -630,8 +527,6 @@ fn words_in(text: &str) -> impl Iterator<Item = String> + '_ {
         })
 }
 
-/// A letter without its accent, for the common Latin ones: "García"
-/// matches "garcia".
 fn unaccented(c: char) -> char {
     match c {
         'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' | 'ā' | 'ă' | 'ą' => 'a',
@@ -653,9 +548,6 @@ fn unaccented(c: char) -> char {
     }
 }
 
-/// Whether a found book plausibly is what was searched for: it has an
-/// author, and its title, subtitle and authors hold every word searched
-/// for (the last may be the start of one, as it's still being typed).
 pub(crate) fn is_relevant(words: &[String], book: &NewBook) -> bool {
     let Some(author) = book.author.as_deref() else {
         return false;
@@ -691,10 +583,6 @@ mod tests {
         found
     }
 
-    /// The fixtures are Inventaire's real answers (December 2026),
-    /// trimmed to the claims we read. Its search for "halo new blood"
-    /// finds ten works, none of them Halo: New Blood, and every one is
-    /// dropped. Its titles hold "new" or "blood" but not "halo".
     #[test]
     fn a_loose_search_finds_nothing_unrelated() {
         let words = search_words("Halo: New Blood");
@@ -702,7 +590,6 @@ mod tests {
         let json = fixture("inventaire-search-halo.json");
         let hits = search_hits(&json, &words);
         assert!(hits.contains(&"wd:Q191949".to_owned()), "Brave New World");
-        // Were they all looked up, none would be kept.
         let harry = NewBook {
             title: "Harry Potter and the Half-Blood Prince".into(),
             author: Some("J. K. Rowling".into()),
@@ -717,11 +604,6 @@ mod tests {
         assert!(!is_relevant(&words, &brave));
     }
 
-    /// "dune frank herbert": the search's works, looked up (the works
-    /// answer and the authors' names). All ten hold the three words
-    /// (Brian Herbert's "Dreamer of Dune" in its subtitle, "The Biography
-    /// of Frank Herbert"), and stay in Inventaire's order. "dune messiah"
-    /// keeps one of them.
     #[test]
     fn a_search_keeps_what_holds_every_word() {
         let found = entities(&["inventaire-works-dune.json", "inventaire-labels.json"]);
@@ -769,22 +651,17 @@ mod tests {
             dune.open_library_ids,
             ["OL893527W", "OL893415W", "OL893461W"]
         );
-        // The road to Dune has three authors; the audiobook no cover.
         assert_eq!(
             books[6].author.as_deref(),
             Some("Frank Herbert, Brian Herbert, Kevin J. Anderson")
         );
         assert_eq!(books[8].cover_url, None);
         assert_eq!(books[8].author.as_deref(), Some("Frank Herbert"));
-        // A word still being typed counts as the start of one, once it
-        // has three letters.
         assert!(is_relevant(&search_words("dune frank herb"), dune));
         assert!(!is_relevant(&search_words("dune frank he"), dune));
         assert!(!is_relevant(&search_words("frank herb dune"), dune));
     }
 
-    /// An ISBN's edition, with its work's author and its publisher's
-    /// name; the publisher's logo (on Wikimedia Commons) is never used.
     #[test]
     fn an_isbn_finds_its_edition() {
         let found = entities(&[
@@ -806,13 +683,9 @@ mod tests {
             wikipedia_title(&found, "isbn:9781635575637").as_deref(),
             Some("Piranesi (novel)")
         );
-        // The publisher is no book.
         assert!(book_of(&found, "wd:Q568642").is_none());
     }
 
-    /// Halo: New Blood's US edition is only Inventaire's own (`inv:`),
-    /// with its subtitle; its work has no Wikipedia article. The Titan
-    /// edition's ISBN isn't known there at all.
     #[test]
     fn an_edition_only_inventaire_has() {
         let found = entities(&[
@@ -870,7 +743,6 @@ mod tests {
         ] {
             assert!(!is_entity_uri(bad), "{bad}");
         }
-        // An answer can't slip one in either.
         let mut found = Entities::default();
         found.add(&serde_json::json!({
             "entities": {"wd:Q1|x": {"type": "work", "labels": {"en": "Bad"}}},

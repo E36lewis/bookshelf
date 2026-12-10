@@ -1,10 +1,3 @@
-//! HathiTrust, a backup source that looks up ISBNs only (#43): its
-//! Bibliographic API, which gives a book's catalogue records as MARC 21
-//! (see `marc`). No key, no account; no covers. Any other search is
-//! skipped ("Needs an ISBN").
-//!
-//! Privacy: it's sent the ISBN, in the URL's path, and nothing else.
-
 use std::time::Duration;
 
 use reqwest::blocking::Client;
@@ -14,13 +7,10 @@ use crate::models::{NewBook, Provider};
 use crate::sources::{CantSearch, Query, Source};
 use crate::{fetch, marc, Result};
 
-/// Its name, for errors.
 const SOURCE: &str = "HathiTrust";
 const BY_ISBN: &str = "https://catalog.hathitrust.org/api/volumes/full/isbn/";
-/// Records read per answer (an ISBN has one or two).
 const MAX_RECORDS: usize = 5;
 
-/// Blocking client: call from a worker thread. Cheap to clone.
 #[derive(Clone)]
 pub struct HathiTrust {
     client: Client,
@@ -34,8 +24,6 @@ impl HathiTrust {
     }
 }
 
-/// The books in an answer: each record's MARC, under the record's own
-/// number. Records whose MARC can't be read are left out.
 pub(crate) fn parse(json: &Value) -> Vec<NewBook> {
     let Some(records) = json["records"].as_object() else {
         return vec![];
@@ -61,7 +49,6 @@ impl Source for HathiTrust {
     }
 
     fn search(&self, query: &Query) -> Result<Vec<NewBook>> {
-        // The ISBN is digits (and maybe an X): safe in the path.
         let Some(isbn) = query.isbn() else {
             return Ok(vec![]);
         };
@@ -103,8 +90,6 @@ mod tests {
         );
     }
 
-    /// The fixtures are HathiTrust's real answers (December 2026): a
-    /// 1962 maths book, and an ISBN it doesn't have.
     #[test]
     fn answers_are_books() {
         let found = parse(&fixture("hathitrust-isbn.json"));

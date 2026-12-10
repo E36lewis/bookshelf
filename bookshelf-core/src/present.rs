@@ -1,8 +1,3 @@
-//! What the home shelves show: each entry's dated line and excerpt, the
-//! Finished shelf's year headings, the counts, and the shelf search. Plain
-//! strings and numbers, so every app's home page reads the same; drawing
-//! them is left to the app.
-
 use std::collections::HashMap;
 
 use chrono::{DateTime, Datelike, NaiveDate, TimeZone, Utc};
@@ -10,25 +5,18 @@ use chrono::{DateTime, Datelike, NaiveDate, TimeZone, Utc};
 use crate::edits::BookField;
 use crate::models::{format_date, Milestone, SummaryWithBook};
 
-/// Shown in place of an excerpt on the Reading and Finished shelves.
-/// Eventually books haven't been started, so an empty page is expected there.
 pub const NOTHING_WRITTEN: &str = "Nothing written yet.";
 
-/// One shelf, ready to draw, in display order.
 #[derive(Debug, Clone)]
 pub struct ShelfView<'a> {
     pub rows: Vec<ShelfRow<'a>>,
-    /// Books on the shelf.
     pub total: usize,
-    /// Books finished this calendar year (only counted on the Finished shelf).
     pub this_year: usize,
-    /// "12 books · 3 this year", under the shelf's heading.
     pub count_line: String,
 }
 
 #[derive(Debug, Clone)]
 pub enum ShelfRow<'a> {
-    /// "2026 · 12 books" between the finished entries.
     Year(YearHeading),
     Entry(ShelfEntry<'a>),
 }
@@ -37,26 +25,18 @@ pub enum ShelfRow<'a> {
 pub struct YearHeading {
     pub year: i32,
     pub count: usize,
-    /// "12 books"
     pub count_label: String,
 }
 
 #[derive(Debug, Clone)]
 pub struct ShelfEntry<'a> {
     pub item: &'a SummaryWithBook,
-    /// "Finished Sep 5, 2026 · 10 days"; empty when there's nothing to say.
     pub meta: String,
-    /// A plain-text taste of what was written; may be empty.
     pub excerpt: String,
-    /// What to show when `excerpt` is empty, if anything.
     pub empty_note: Option<&'static str>,
-    /// What the shelf search looks in (see [`haystack`]).
     pub haystack: String,
 }
 
-/// Lays out one shelf. `entries` come in the order `list_summaries` gives
-/// them. `today` and `tz` are parameters so tests don't depend on the
-/// clock: apps pass today's local date and `&chrono::Local`.
 pub fn shelf_view<'a, Tz: TimeZone>(
     entries: &'a [SummaryWithBook],
     milestone: Milestone,
@@ -76,8 +56,6 @@ pub fn shelf_view<'a, Tz: TimeZone>(
     let mut rows = Vec::with_capacity(entries.len() + per_year.len());
     let mut current = None;
     for item in entries {
-        // A heading wherever the year changes. Entries arrive newest first,
-        // so each year gets one heading; one without a date gets none.
         if by_year && year_of(item) != current {
             current = year_of(item);
             if let Some(year) = current {
@@ -111,7 +89,6 @@ pub fn shelf_view<'a, Tz: TimeZone>(
     }
 }
 
-/// "1 book", "12 books".
 pub fn books(n: usize) -> String {
     if n == 1 {
         "1 book".to_string()
@@ -120,8 +97,6 @@ pub fn books(n: usize) -> String {
     }
 }
 
-/// The line under a shelf's heading: "12 books", or "12 books · 3 this year"
-/// once something has been finished this year.
 pub fn count_line(total: usize, this_year: usize) -> String {
     if this_year > 0 {
         format!("{} · {this_year} this year", books(total))
@@ -130,10 +105,6 @@ pub fn count_line(total: usize, this_year: usize) -> String {
     }
 }
 
-/// The dated line on an entry: when it was finished and how long it took,
-/// which day of reading this is, or when it was added. `milestone` is the
-/// shelf it's shown on. "Added" is the local date the entry was made, as
-/// `tz` sees it, so a late-evening entry isn't dated tomorrow.
 pub fn meta_line<Tz: TimeZone>(
     item: &SummaryWithBook,
     milestone: Milestone,
@@ -159,7 +130,6 @@ pub fn meta_line<Tz: TimeZone>(
         Milestone::Reading => {
             if let Some(d) = s.started_on {
                 parts.push(format!("Started {}", format_date(date_format, d)));
-                // The start day is day 1. A start date still to come gets no day.
                 let day = (today - d).num_days() + 1;
                 if day >= 1 {
                     parts.push(format!("day {day}"));
@@ -178,9 +148,6 @@ fn local_date<Tz: TimeZone>(at: DateTime<Utc>, tz: &Tz) -> NaiveDate {
     at.with_timezone(tz).date_naive()
 }
 
-/// The book page's note on the user's own changes: "You changed: title,
-/// cover · Dec 10, 2026", dated the local day of the last one. Empty when
-/// there are none.
 pub fn edited_line<Tz: TimeZone>(
     fields: &[BookField],
     edited_at: DateTime<Utc>,
@@ -195,12 +162,6 @@ pub fn edited_line<Tz: TimeZone>(
     format!("You changed: {} · {day}", names.join(", "))
 }
 
-/// A plain-text taste of the summary for the list: markdown marks removed,
-/// whitespace flattened, trimmed to about two sentences' worth.
-///
-/// Heading lines are skipped, so a summary that opens with "# What stayed
-/// with me" shows what stayed, not the heading. Only when there's nothing
-/// but headings do they stand in, so the entry doesn't look unwritten.
 pub fn excerpt(body: &str) -> String {
     let mut text = String::new();
     let mut headings = String::new();
@@ -232,8 +193,6 @@ pub fn excerpt(body: &str) -> String {
     }
 }
 
-/// The text of an ATX heading line ("## Notes"), or `None` if it isn't
-/// one. As in Markdown, "#hashtag" is not a heading.
 fn heading_text(line: &str) -> Option<&str> {
     let level = line.bytes().take_while(|&b| b == b'#').count();
     let rest = &line[level..];
@@ -241,7 +200,6 @@ fn heading_text(line: &str) -> Option<&str> {
         .then(|| rest.trim())
 }
 
-/// A line that's only a rule or a heading underline: "---", "* * *", "===".
 fn is_rule(line: &str) -> bool {
     let mut marks = line.chars().filter(|c| !c.is_whitespace());
     let Some(first) = marks.next() else {
@@ -252,8 +210,6 @@ fn is_rule(line: &str) -> bool {
         && marks.count() >= 2
 }
 
-/// The line without its quote and list markers ("> - ", "1. "), which
-/// would otherwise show up as stray dashes and numbers in the list.
 fn without_block_marks(mut line: &str) -> &str {
     loop {
         let digits = line.bytes().take_while(u8::is_ascii_digit).count();
@@ -276,8 +232,6 @@ fn without_block_marks(mut line: &str) -> &str {
     }
 }
 
-/// The lowercased text an entry can be found by: title, author, and what
-/// was written.
 pub fn haystack(item: &SummaryWithBook) -> String {
     let text = format!(
         "{} {} {}",
@@ -288,7 +242,6 @@ pub fn haystack(item: &SummaryWithBook) -> String {
     text.to_lowercase()
 }
 
-/// The words of a shelf search, lowercased. No words means no search.
 pub fn query_terms(query: &str) -> Vec<String> {
     query
         .to_lowercase()
@@ -297,8 +250,6 @@ pub fn query_terms(query: &str) -> Vec<String> {
         .collect()
 }
 
-/// Whether an entry matches: every word appears somewhere in its haystack,
-/// in any order, even inside a longer word.
 pub fn matches(haystack: &str, terms: &[String]) -> bool {
     terms.iter().all(|word| haystack.contains(word.as_str()))
 }
@@ -379,7 +330,6 @@ mod tests {
             meta(&finished("a", on, Some(1)), f, "long"),
             "Finished Sep 5, 2026 · 1 day"
         );
-        // Started and finished the same day.
         assert_eq!(
             meta(&finished("a", on, Some(0)), f, "yyyy_mm_dd"),
             "Finished 2026-09-05 · 0 days"
@@ -403,9 +353,7 @@ mod tests {
         assert_eq!(line(d(2026, 9, 20)), "Started Sep 20, 2026 · day 12");
         assert_eq!(line(d(2026, 9, 30)), "Started Sep 30, 2026 · day 2");
         assert_eq!(line(today()), "Started Oct 1, 2026 · day 1");
-        // Across a year end.
         assert_eq!(line(d(2025, 12, 31)), "Started Dec 31, 2025 · day 275");
-        // A start date still to come: no day yet.
         assert_eq!(line(d(2026, 10, 2)), "Started Oct 2, 2026");
         assert_eq!(meta(&entry("a", None, None), r, "long"), "");
     }
@@ -462,7 +410,6 @@ mod tests {
             excerpt("**Bold** and `code` > quote\\"),
             "Bold and code quote"
         );
-        // Only those five marks go; the rest of markdown stays as typed.
         assert_eq!(
             excerpt("_under_ [link](url) C# a>b"),
             "_under_ [link](url) C ab"
@@ -479,10 +426,8 @@ mod tests {
             excerpt("Before\n## Middle\n  ###### Deep\nAfter"),
             "Before After"
         );
-        // "#hashtag" and "####### seven" aren't headings in Markdown.
         assert_eq!(excerpt("#hashtag"), "hashtag");
         assert_eq!(excerpt("####### seven"), "seven");
-        // Nothing but headings: they stand in, so it isn't "Nothing written".
         assert_eq!(excerpt("# Dune\n\n## Notes\n"), "Dune Notes");
         assert_eq!(excerpt("#\n##   \n"), "");
     }
@@ -497,7 +442,6 @@ mod tests {
             excerpt("Title\n=====\nText\n\n---\n* * *\nMore"),
             "Title Text More"
         );
-        // Not markers: no space after them, or not at the start.
         assert_eq!(
             excerpt("-5 degrees\n2.5 stars\n1984 - a classic\n**bold** start"),
             "-5 degrees 2.5 stars 1984 - a classic bold start"
@@ -509,11 +453,8 @@ mod tests {
         let a = |n| "a".repeat(n);
         assert_eq!(excerpt(&a(160)), a(160));
         assert_eq!(excerpt(&a(161)), format!("{}…", a(160)));
-        // A cut just after a space doesn't leave the space before the "…".
         assert_eq!(excerpt(&format!("{} bcd", a(159))), format!("{}…", a(159)));
-        // Marks don't count towards the length.
         assert_eq!(excerpt(&format!("**{}**", a(160))), a(160));
-        // Characters, not bytes.
         assert_eq!(excerpt(&"é".repeat(160)), "é".repeat(160));
         assert_eq!(excerpt(&"é".repeat(161)), format!("{}…", "é".repeat(160)));
         assert_eq!(excerpt(&"📚".repeat(200)), format!("{}…", "📚".repeat(160)));
@@ -579,9 +520,6 @@ mod tests {
 
     #[test]
     fn missing_finished_date_gets_no_heading() {
-        // The Finished query never returns one, but the layout copes. The
-        // entry sits without a heading, and the year after it starts again,
-        // counted in full each time.
         let rows = vec![
             finished("a", Some(d(2026, 9, 5)), None),
             finished("b", None, None),
@@ -597,7 +535,6 @@ mod tests {
 
     #[test]
     fn other_shelves_have_no_headings() {
-        // Even with finished dates, which these shelves never have.
         let rows = vec![
             finished("a", Some(d(2026, 9, 5)), None),
             entry("b", Some(d(2026, 9, 1)), None),
@@ -632,7 +569,6 @@ mod tests {
         assert_eq!(e.excerpt, "");
         assert_eq!(e.empty_note, Some("Nothing written yet."));
 
-        // Not yet started: an empty page is expected.
         let view = shelf_view(&rows, Milestone::Eventually, "long", today(), &Utc);
         let ShelfRow::Entry(e) = &view.rows[1] else {
             panic!("expected an entry")
@@ -645,7 +581,6 @@ mod tests {
         let mut item = entry("a", None, None);
         item.book.title = "The Left Hand of Darkness".into();
         item.summary.body = "Genly Ai".into();
-        // A missing author leaves two spaces, which no search can notice.
         assert_eq!(haystack(&item), "the left hand of darkness  genly ai");
     }
 
@@ -669,7 +604,6 @@ mod tests {
         assert!(m("flow."));
         assert!(!m("dune asimov"));
         assert!(!m("dune frank herbert spice must flow. extra"));
-        // Words, not phrases: the space between them isn't required.
         assert!(m("must spice"));
     }
 }

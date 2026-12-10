@@ -1,14 +1,3 @@
-//! The Library of Congress, a backup source (#43): the loc.gov books
-//! search, as JSON. No key, no account; no covers. It's slow (half a
-//! minute is usual), so it gets a longer timeout than the others, and the
-//! apps show "searching…" for it while the others answer.
-//!
-//! Its search is a loose full-text one, mostly of older and digitised
-//! books, so only results whose title and authors hold every word
-//! searched for are kept. It can't look up an ISBN.
-//!
-//! Privacy: it's sent the search text and nothing else.
-
 use std::time::Duration;
 
 use reqwest::blocking::Client;
@@ -21,16 +10,12 @@ use crate::openlibrary::{clip, MAX_FIELD_CHARS};
 use crate::sources::{CantSearch, Query, SearchBy, Source};
 use crate::{fetch, Result};
 
-/// Its name, for errors.
 const SOURCE: &str = "the Library of Congress";
 const BOOKS: &str = "https://www.loc.gov/books/";
 const COUNT: &str = "10";
-/// It often takes 30 seconds to answer.
 const TIMEOUT: Duration = Duration::from_secs(45);
-/// Authors kept per book.
 const MAX_AUTHORS: usize = 5;
 
-/// Blocking client: call from a worker thread. Cheap to clone.
 #[derive(Clone)]
 pub struct LibraryOfCongress {
     client: Client,
@@ -44,7 +29,6 @@ impl LibraryOfCongress {
     }
 }
 
-/// The books in a search answer that hold every word searched for.
 pub(crate) fn parse(json: &Value, query: &Query) -> Vec<NewBook> {
     let words = query.words();
     json["results"]
@@ -102,9 +86,6 @@ fn book(item: &Value) -> Option<NewBook> {
     })
 }
 
-/// The publisher in an imprint written "Place : Publisher, year". Older
-/// ones ("Philadelphia, Carey, Lea & Carey, 1828.") are left out: there's
-/// no telling the place from the publisher.
 fn publisher_in(imprint: &str) -> Option<String> {
     let (_, rest) = imprint.split_once(" : ")?;
     let publisher = match rest.rfind(", ") {
@@ -115,7 +96,6 @@ fn publisher_in(imprint: &str) -> Option<String> {
     (!publisher.is_empty()).then(|| clip(&publisher, MAX_FIELD_CHARS))
 }
 
-/// A Library of Congress control number: letters and digits.
 fn is_lccn(id: &str) -> bool {
     !id.is_empty() && id.len() <= 20 && id.bytes().all(|b| b.is_ascii_alphanumeric())
 }
@@ -126,8 +106,6 @@ impl Source for LibraryOfCongress {
         isbn.then_some(CantSearch::By(SearchBy::Isbn))
     }
 
-    /// Its search has no fields: a title or author search is a text
-    /// search whose results must hold those words.
     fn search(&self, query: &Query) -> Result<Vec<NewBook>> {
         let mut text = query.text.clone();
         if let Some(author) = &query.author {
@@ -155,9 +133,6 @@ mod tests {
         serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
     }
 
-    /// The fixture is its real answer (December 2026) to "dune frank
-    /// herbert": five old books with "Herbert" or "Frank" somewhere, none
-    /// of them Dune. All dropped; a search for one of them keeps it.
     #[test]
     fn only_what_holds_every_word_is_kept() {
         let json = fixture("loc-search-dune.json");

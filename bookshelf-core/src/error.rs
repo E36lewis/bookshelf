@@ -10,8 +10,6 @@ pub enum Error {
     NotFound,
     #[error("invalid: {0}")]
     Invalid(String),
-    /// The journal's schema is newer than this build knows. Its own variant
-    /// so each app can tell it apart from a damaged file and say "update".
     #[error(
         "this journal was made by a newer version of Bookshelf (format {found}, \
          this version understands up to {supported}). Please update Bookshelf to open it"
@@ -20,9 +18,6 @@ pub enum Error {
 }
 
 impl Error {
-    /// The error as a sentence for people: "That name is already taken."
-    /// `Invalid` messages are written for people already, so they're shown
-    /// without the "invalid:" prefix.
     pub fn user_message(&self) -> String {
         let text = match self {
             Error::Invalid(msg) => msg.clone(),
@@ -43,12 +38,7 @@ impl Error {
 
 pub type Result<T> = std::result::Result<T, Error>;
 
-/// A network failure as a sentence that names the real cause. reqwest's own
-/// text ("error sending request for url (…)") hides it, and its URL can
-/// contain what the person searched for, so neither is shown.
 fn network_sentence(e: &reqwest::Error) -> String {
-    // The innermost error says what actually happened: a refused
-    // connection, an untrusted certificate, a failed name lookup…
     let mut cause = None;
     let mut source = std::error::Error::source(e);
     while let Some(s) = source {
@@ -87,9 +77,6 @@ fn network_sentence(e: &reqwest::Error) -> String {
     }
 }
 
-/// Which service a failed request was for, and its site, by the URL's
-/// host (never the rest of the URL, which can hold a search). Open Library
-/// unless it's plainly another source's.
 fn service_of(e: &reqwest::Error) -> (&'static str, &'static str) {
     let host = e.url().and_then(|u| u.host_str()).unwrap_or_default();
     service_of_host(host)
@@ -112,7 +99,6 @@ fn service_of_host(host: &str) -> (&'static str, &'static str) {
         })
 }
 
-/// reqwest's message without the URL part.
 trait WithoutUrlText {
     fn without_url_text(&self) -> String;
 }
@@ -160,9 +146,7 @@ mod tests {
         assert_eq!(msg("is it?"), "Is it?");
         assert_eq!(msg("already a sentence."), "Already a sentence.");
         assert_eq!(msg("über"), "Über.");
-        // Some capitals are two letters.
         assert_eq!(msg("ßtraße"), "SStraße.");
-        // Nothing to say still ends a sentence.
         assert_eq!(msg(""), ".");
     }
 
@@ -177,7 +161,6 @@ mod tests {
             Error::Db(rusqlite::Error::QueryReturnedNoRows).user_message(),
             "Database error: Query returned no rows."
         );
-        // Building a request with a bad URL fails before any network use.
         let http = reqwest::Client::new().get("not a url").build().unwrap_err();
         assert_eq!(
             Error::Http(http).user_message(),
@@ -187,8 +170,6 @@ mod tests {
 
     #[test]
     fn a_refused_connection_names_the_cause_and_hides_the_url() {
-        // Port 9 on this machine: nothing listens there, so the connection is
-        // refused at once, without touching the internet.
         let err = reqwest::blocking::Client::new()
             .get("http://127.0.0.1:9/search.json?q=my+private+search")
             .send()
@@ -208,8 +189,6 @@ mod tests {
 
     #[test]
     fn a_newer_journal_reads_as_it_always_did() {
-        // The startup screen's sentence, word for word as it was when this
-        // was an `Invalid` message.
         let err = Error::NewerJournal {
             found: 6,
             supported: 5,

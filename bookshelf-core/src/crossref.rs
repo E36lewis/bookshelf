@@ -1,13 +1,3 @@
-//! Crossref, a backup source for academic and research books (#43): its
-//! public works API, books only. No key, no account; no covers.
-//!
-//! Crossref asks clients for a `mailto` (its "polite pool"). It's never
-//! sent the profile's email: requests go anonymously, which Crossref
-//! allows (more slowly, and it turns some away when busy).
-//!
-//! Its search ranks loosely, so only results whose title and authors (or
-//! editors) hold every word searched for are kept, as with Inventaire.
-
 use std::time::Duration;
 
 use reqwest::blocking::Client;
@@ -20,16 +10,12 @@ use crate::openlibrary::{clip, MAX_FIELD_CHARS};
 use crate::sources::{Query, SearchBy, Source};
 use crate::{fetch, Result};
 
-/// Its name, for errors.
 const SOURCE: &str = "Crossref";
 const WORKS: &str = "https://api.crossref.org/works";
-/// The parts of a work we read. Asking for only these keeps answers small.
 const SELECT: &str = "DOI,type,title,subtitle,author,editor,publisher,ISBN,issued";
 const ROWS: &str = "10";
-/// Authors kept per book.
 const MAX_AUTHORS: usize = 5;
 
-/// Blocking client: call from a worker thread. Cheap to clone.
 #[derive(Clone)]
 pub struct Crossref {
     client: Client,
@@ -43,9 +29,6 @@ impl Crossref {
     }
 }
 
-/// A search's parameters: `query.bibliographic` (titles and the like),
-/// `query.author`, or an `isbn:` filter; always books only. None for an
-/// ISBN search that isn't one.
 pub(crate) fn params(query: &Query) -> Option<Vec<(&'static str, String)>> {
     let mut params = vec![];
     let mut filter = "type:book".to_owned();
@@ -69,8 +52,6 @@ pub(crate) fn params(query: &Query) -> Option<Vec<(&'static str, String)>> {
     Some(params)
 }
 
-/// The books in a works answer, keeping only what holds every word of a
-/// text search.
 pub(crate) fn parse(json: &Value, query: &Query) -> Vec<NewBook> {
     let words = if query.isbn().is_some() {
         vec![]
@@ -145,8 +126,6 @@ fn book(item: &Value) -> Option<NewBook> {
     })
 }
 
-/// A DOI as Crossref gives it: `10.` and a registrant, a `/`, and a
-/// suffix, without spaces or control characters, of a sane length.
 pub(crate) fn is_doi(doi: &str) -> bool {
     doi.starts_with("10.")
         && doi.contains('/')
@@ -205,14 +184,10 @@ mod tests {
         assert_eq!(param(&p, "query.author"), Some("Goodfellow"));
     }
 
-    /// The fixtures are Crossref's real answers (December 2026). Its
-    /// search for "deep learning goodfellow" found three books by other
-    /// Goodfellows, none about deep learning: all dropped.
     #[test]
     fn answers_are_books_that_hold_every_word() {
         let loose = Query::anything("deep learning goodfellow");
         assert!(parse(&fixture("crossref-search-loose.json"), &loose).is_empty());
-        // Unfiltered, they are books: the first has editors, no authors.
         let all = parse(&fixture("crossref-search-loose.json"), &Query::anything(""));
         assert_eq!(all.len(), 3);
         assert_eq!(

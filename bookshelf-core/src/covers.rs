@@ -5,18 +5,10 @@ use crate::paths::AppPaths;
 use crate::sources::Sources;
 use crate::{Error, Result};
 
-/// The most pixels a cover may have. A small file can still decode to
-/// gigabytes; refusing at download protects every app, not just the one
-/// that checks when it draws (GTK's `load_cover` has the same cap).
 pub const MAX_COVER_PIXELS: u64 = 40_000_000;
 
-/// The largest image file the user can pick as a cover: room for a photo
-/// from a phone.
 pub const MAX_USER_COVER_BYTES: u64 = 20 * 1024 * 1024;
 
-/// Downloads a cover into covers_dir as `<book_id>.<ext>`.
-/// Returns the bare filename to store in `books.cover_path`, or None if the
-/// image host had nothing.
 pub fn download(
     sources: &Sources,
     paths: &AppPaths,
@@ -30,9 +22,6 @@ pub fn download(
     store(paths, book_id, &bytes, &content_type).map(Some)
 }
 
-/// Downloads a cover to replace the one a book has, under a name of its
-/// own (`<book_id>-<random>.<ext>`), so the old file stays until the
-/// database has the new one, and no app shows the old one from a cache.
 pub fn download_new(
     sources: &Sources,
     paths: &AppPaths,
@@ -46,10 +35,6 @@ pub fn download_new(
     store_new(paths, book_id, &bytes).map(Some)
 }
 
-/// Saves an image the user picked (or one downloaded by `download_new`)
-/// as a book's new cover, under a new name. The bytes must be a JPEG,
-/// PNG, GIF or WebP of a sane size; the type comes from the bytes, never
-/// a file name. Returns the file name.
 pub fn store_new(paths: &AppPaths, book_id: &str, bytes: &[u8]) -> Result<String> {
     check_book_id(book_id)?;
     if bytes.len() as u64 > MAX_USER_COVER_BYTES {
@@ -73,8 +58,6 @@ pub fn store_new(paths: &AppPaths, book_id: &str, bytes: &[u8]) -> Result<String
     Ok(filename)
 }
 
-/// Reads an image file the user picked, refusing one over
-/// `MAX_USER_COVER_BYTES`. What it holds is checked by `store_new`.
 pub fn read_image_file(path: &Path) -> Result<Vec<u8>> {
     let file = std::fs::File::open(path)?;
     if !file.metadata()?.is_file() {
@@ -89,8 +72,6 @@ pub fn read_image_file(path: &Path) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-/// Deletes a cover file the book no longer uses. A failure is only
-/// logged: a stray file is harmless.
 pub fn remove(paths: &AppPaths, cover_path: &str) {
     if let Err(e) = std::fs::remove_file(paths.cover_file(cover_path)) {
         if e.kind() != std::io::ErrorKind::NotFound {
@@ -99,7 +80,6 @@ pub fn remove(paths: &AppPaths, cover_path: &str) {
     }
 }
 
-/// The id becomes a filename, so it must not be able to name a path.
 fn check_book_id(book_id: &str) -> Result<()> {
     if book_id.is_empty()
         || !book_id
@@ -111,8 +91,6 @@ fn check_book_id(book_id: &str) -> Result<()> {
     Ok(())
 }
 
-/// Refuses bytes whose header isn't an image's, or shows one of more than
-/// `max_pixels`.
 pub(crate) fn check_size(bytes: &[u8], max_pixels: u64) -> Result<()> {
     let size = imagesize::blob_size(bytes)
         .map_err(|_| Error::Invalid("the cover isn't an image we can read".into()))?;
@@ -125,9 +103,6 @@ pub(crate) fn check_size(bytes: &[u8], max_pixels: u64) -> Result<()> {
     Ok(())
 }
 
-/// Saves downloaded bytes, once their header shows an image of a sane
-/// size. They're written to `<name>.part` and renamed into place, so a
-/// crash or full disk midway never leaves half a cover where the app looks.
 fn store(paths: &AppPaths, book_id: &str, bytes: &[u8], content_type: &str) -> Result<String> {
     check_book_id(book_id)?;
     check_size(bytes, MAX_COVER_PIXELS)?;
@@ -142,7 +117,6 @@ fn store(paths: &AppPaths, book_id: &str, bytes: &[u8], content_type: &str) -> R
     Ok(filename)
 }
 
-/// Writes `<filename>.part` and renames it into place.
 fn write_whole(paths: &AppPaths, filename: &str, bytes: &[u8]) -> Result<()> {
     let target = paths.cover_file(filename);
     let part = paths.cover_file(&format!("{filename}.part"));
@@ -163,13 +137,11 @@ fn write_whole(paths: &AppPaths, filename: &str, bytes: &[u8]) -> Result<()> {
 mod tests {
     use super::*;
 
-    /// Just the start of a PNG: the signature and the header chunk with
-    /// the size, which is all a size check reads.
     fn png(width: u32, height: u32) -> Vec<u8> {
         let mut out = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR".to_vec();
         out.extend(width.to_be_bytes());
         out.extend(height.to_be_bytes());
-        out.extend([8, 6, 0, 0, 0, 0, 0, 0, 0]); // depth, colour..., CRC
+        out.extend([8, 6, 0, 0, 0, 0, 0, 0, 0]);
         out
     }
 
@@ -205,7 +177,6 @@ mod tests {
         assert_eq!(std::fs::read(paths.cover_file(&name)).unwrap(), bytes);
         assert_eq!(files_in(&paths), ["abc-1.png"], "no .part left behind");
 
-        // A new download replaces the old file.
         let again = gif(90, 135);
         let name = store(&paths, "abc-1", &again, "image/gif; x=y").unwrap();
         assert_eq!(name, "abc-1.gif");
@@ -217,7 +188,6 @@ mod tests {
     #[test]
     fn oversized_covers_are_refused() {
         let (_dir, paths) = setup();
-        // 40 megapixels exactly is fine; one row more is not.
         assert!(store(&paths, "a", &png(8_000, 5_000), "image/png").is_ok());
         let err = store(&paths, "b", &png(8_000, 5_001), "image/png").unwrap_err();
         assert!(err.to_string().contains("too large"), "{err}");

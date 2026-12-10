@@ -1,14 +1,3 @@
-//! The keyboard shortcuts list, per platform, in one table so the three
-//! apps' lists stay in step. Each app still wires up its own key handlers;
-//! this is what they show the user (GTK's Keyboard Shortcuts window is
-//! generated from the Linux list).
-//!
-//! Linux accelerators are GTK accelerator strings, exactly as
-//! `gtk::accelerator_parse` reads them (`<Control>n`, `F11`, `1`). Mac and
-//! Windows ones are a [`KeyCombo`]: a key plus modifier flags, which the
-//! apps map onto `NSEvent.ModifierFlags` + key equivalent and WinUI's
-//! `VirtualKeyModifiers` + `VirtualKey`.
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Platform {
     Linux,
@@ -26,43 +15,31 @@ pub struct ShortcutGroup {
 pub struct Shortcut {
     pub title: String,
     pub accel: Accel,
-    /// Other keys that do the same, listed after `accel` with "or"
-    /// between. Usually none.
     pub also: Vec<Accel>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Accel {
-    /// GTK accelerator syntax (Linux).
     Gtk(String),
-    /// A key and its modifiers (Mac and Windows).
     Keys(KeyCombo),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct KeyCombo {
     pub key: Key,
-    /// ⌘ on the Mac. Never set for Windows.
     pub command: bool,
-    /// ⌃ on the Mac, Ctrl on Windows.
     pub control: bool,
     pub shift: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Key {
-    /// The key that types this character: a lowercase letter, a digit or
-    /// punctuation (`,`, `?`). For `?` the Shift it takes is implied, not
-    /// in `shift`: AppKit takes "?" as the key equivalent as is; on Windows
-    /// it's Shift + the `/` key (VK_OEM_2) on most layouts.
     Char(char),
     Return,
     Escape,
-    /// F1 to F12.
     F(u8),
 }
 
-/// The shortcuts list for one platform, in the order it's shown.
 pub fn shortcuts(platform: Platform) -> Vec<ShortcutGroup> {
     TABLE
         .iter()
@@ -88,9 +65,6 @@ pub fn shortcuts(platform: Platform) -> Vec<ShortcutGroup> {
         .collect()
 }
 
-/// How a shortcut is written for people on that platform: "⇧⌘F" on the
-/// Mac (modifiers in Apple's ⌃⌥⇧⌘ order), "Ctrl+Shift+F" on Windows and
-/// Linux. The manual's shortcuts list is written with these.
 pub fn key_label(platform: Platform, accel: &Accel) -> String {
     match accel {
         Accel::Gtk(gtk) => gtk_label(gtk),
@@ -115,8 +89,6 @@ pub fn key_label(platform: Platform, accel: &Accel) -> String {
     }
 }
 
-/// All of a shortcut's keys, as [`key_label`] writes each, with "or"
-/// between: "F11 or Ctrl+Shift+Enter".
 pub fn keys_label(platform: Platform, shortcut: &Shortcut) -> String {
     std::iter::once(&shortcut.accel)
         .chain(&shortcut.also)
@@ -134,8 +106,6 @@ fn key_name(key: Key, enter: &str) -> String {
     }
 }
 
-/// "<Control>comma" → "Ctrl+,". Only the names the table uses need a
-/// spelling of their own; a letter is shown uppercase, as on the key.
 fn gtk_label(accel: &str) -> String {
     let mut rest = accel;
     let mut s = String::new();
@@ -160,19 +130,15 @@ fn gtk_label(accel: &str) -> String {
     s + &key
 }
 
-/// One action; `None` where a platform has no shortcut for it (or doesn't
-/// list it).
 struct Row {
     title: &'static str,
     linux: Option<&'static str>,
     mac: Option<KeyCombo>,
     windows: Option<KeyCombo>,
-    /// A second Windows key for the same action (see [`Row::or_on_windows`]).
     windows_also: Option<KeyCombo>,
 }
 
 impl Row {
-    /// Windows takes `combo` as well as its own column's key.
     const fn or_on_windows(self, combo: KeyCombo) -> Row {
         Row {
             windows_also: Some(combo),
@@ -205,17 +171,14 @@ const fn combo(key: Key, command: bool, control: bool, shift: bool) -> KeyCombo 
     }
 }
 
-/// ⌘ + key.
 const fn cmd(key: Key) -> Option<KeyCombo> {
     Some(combo(key, true, false, false))
 }
 
-/// Ctrl + key.
 const fn ctrl(key: Key) -> Option<KeyCombo> {
     Some(combo(key, false, true, false))
 }
 
-/// The key alone.
 const fn bare(key: Key) -> Option<KeyCombo> {
     Some(combo(key, false, false, false))
 }
@@ -224,8 +187,6 @@ const fn ch(c: char) -> Key {
     Key::Char(c)
 }
 
-// Keep the Linux column in step with the handlers in main.rs (home, help),
-// editor.rs, writer.rs and reader.rs of bookshelf-app.
 const TABLE: &[(&str, &[Row])] = &[
     (
         "Your shelves",
@@ -276,7 +237,6 @@ const TABLE: &[(&str, &[Row])] = &[
             ),
             row("Bold", Some("<Control>b"), cmd(ch('b')), ctrl(ch('b'))),
             row("Italic", Some("<Control>i"), cmd(ch('i')), ctrl(ch('i'))),
-            // Not on Linux yet.
             row("Link", None, cmd(ch('k')), ctrl(ch('k'))),
             row(
                 "Focus mode",
@@ -289,9 +249,6 @@ const TABLE: &[(&str, &[Row])] = &[
     (
         "Writing and reading",
         &[
-            // On many laptops F11 is a hardware key (brightness, or HP's
-            // network settings) unless Fn is held, so Windows has a second
-            // key that's never on the function row.
             row(
                 "Full screen",
                 Some("F11"),
@@ -311,7 +268,6 @@ const TABLE: &[(&str, &[Row])] = &[
         "Help",
         &[
             row("User manual", Some("F1"), cmd(ch('?')), bare(Key::F(1))),
-            // The Mac lists its shortcuts in the menus instead.
             row(
                 "Keyboard shortcuts",
                 Some("<Control>question"),
@@ -408,7 +364,6 @@ mod tests {
             keys(Platform::Windows, "Keyboard shortcuts"),
             combo(ch('?'), false, true, false)
         );
-        // Windows has no ⌘.
         for item in shortcuts(Platform::Windows).iter().flat_map(|g| &g.items) {
             assert!(
                 matches!(item.accel, Accel::Keys(k) if !k.command),
@@ -444,7 +399,6 @@ mod tests {
         assert_eq!(label(Platform::Linux, "Keyboard shortcuts"), "Ctrl+?");
         assert_eq!(label(Platform::Linux, "Leave full screen"), "Esc");
         assert_eq!(label(Platform::Linux, "Full screen"), "F11");
-        // Spellings the table doesn't use yet.
         assert_eq!(
             key_label(
                 Platform::Linux,
@@ -472,13 +426,11 @@ mod tests {
             keys_label(Platform::Windows, full),
             "F11 or Ctrl+Shift+Enter"
         );
-        // No other Windows shortcut has either key.
         for other in windows.iter().filter(|s| s.title != "Full screen") {
             assert!(other.also.is_empty(), "{}", other.title);
             assert_ne!(other.accel, enter, "{}", other.title);
             assert_ne!(other.accel, full.accel, "{}", other.title);
         }
-        // Linux and the Mac keep one key each.
         for p in [Platform::Linux, Platform::Mac] {
             for s in all(p) {
                 assert!(s.also.is_empty(), "{}", s.title);
