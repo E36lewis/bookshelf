@@ -784,7 +784,6 @@ mod tests {
     use std::collections::HashMap;
     use std::time::Instant;
 
-    use bookshelf_core::openlibrary::OpenLibrary;
     use bookshelf_core::paths::AppPaths;
 
     fn find<T: IsA<gtk::Widget>>(root: &impl IsA<gtk::Widget>) -> Option<T> {
@@ -884,7 +883,7 @@ mod tests {
             conn,
             paths,
             nav: nav.clone(),
-            ol: OpenLibrary::new().unwrap(), // never used: no network
+            sources: bookshelf_core::sources::Sources::new().unwrap(), // never used: no network
             toasts: toasts.clone(),
             home_refresher: RefCell::default(),
             covers: RefCell::new(HashMap::new()),
