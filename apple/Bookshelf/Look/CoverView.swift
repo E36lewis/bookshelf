@@ -71,7 +71,7 @@ struct CoverView: View {
 }
 
 struct SearchCoverView: View {
-    let coverId: Int64?
+    let url: String?
     let title: String
     let width: CGFloat
 
@@ -81,12 +81,12 @@ struct SearchCoverView: View {
 
     var body: some View {
         CoverFrame(image: image, title: title, author: nil, width: width)
-            .task(id: coverId) {
+            .task(id: url) {
                 image = nil
-                guard let coverId else { return }
+                guard let url else { return }
                 let pixels = Int((width * 1.5 * scale).rounded())
                 let model = model
-                guard let data = await SearchCoverLoads.shared.run({ await model.searchCover(coverId) }),
+                guard let data = await SearchCoverLoads.shared.run({ await model.searchThumbnail(url) }),
                     !Task.isCancelled
                 else { return }
                 image = await CoverCache.shared.thumbnail(of: data, pixels: pixels)

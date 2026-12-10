@@ -69,6 +69,12 @@ enum Palette {
     static let destructive = destructiveShade.mixed(with: black, 0.1).color
     static let destructiveHover = destructiveShade.mixed(with: black, 0.16).color
     static let onDestructive = Shade("#ffffff", "#0d181d").color
+
+    static let markerBlue = Shade("#2361c9", "#8fb4f5").color
+    static let selectedCard = Shade("#f4f7fd", "#222b38").color
+    static let warningFill = Shade("#fff4e5", "#33261a").color
+    static let warningEdge = Shade("#ba5e00", "#c9894a").color
+    static let warningInk = Shade("#8a4500", "#f0b66e").color
 }
 
 struct JournalAccent {
@@ -104,7 +110,7 @@ extension EnvironmentValues {
 
 struct PillButtonStyle: ButtonStyle {
     enum Kind {
-        case plain, primary, destructive
+        case plain, primary, destructive, selected
     }
 
     var kind: Kind = .plain
@@ -145,6 +151,7 @@ struct PillButtonStyle: ButtonStyle {
             case .plain: Palette.ink
             case .primary: accent.onFill
             case .destructive: Palette.onDestructive
+            case .selected: Palette.card
             }
         }
 
@@ -154,6 +161,7 @@ struct PillButtonStyle: ButtonStyle {
                 configuration.isPressed ? Palette.controlPressed : active ? Palette.controlHover : Palette.card
             case .primary: active ? accent.fillHover : accent.fill
             case .destructive: active ? Palette.destructiveHover : Palette.destructive
+            case .selected: active ? Palette.inkHover : Palette.ink
             }
         }
 

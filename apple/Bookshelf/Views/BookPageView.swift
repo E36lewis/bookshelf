@@ -41,6 +41,8 @@ struct BookPageView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
     @State private var aboutOpen = false
+    @State private var editing = false
+    @State private var updating = false
 
     private var book: BookInfo { entry.book }
 
@@ -50,13 +52,21 @@ struct BookPageView: View {
                 header
                 if let about = book.description, !about.isEmpty {
                     DisclosureGroup(isExpanded: $aboutOpen) {
-                        Text(about)
-                            .font(Typeface.text(model.headingFont, size: 14))
-                            .foregroundStyle(Palette.ink)
-                            .lineSpacing(3)
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.top, 10)
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(about)
+                                .font(Typeface.text(model.headingFont, size: 14))
+                                .foregroundStyle(Palette.ink)
+                                .lineSpacing(3)
+                                .textSelection(.enabled)
+                            if let credit = Wording.descriptionCredit(book) {
+                                Text(credit)
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(Color.quietText)
+                                    .accessibilityIdentifier("book.credit")
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 10)
                     } label: {
                         Text("About this book")
                             .font(.system(size: 14, weight: .semibold))
@@ -93,6 +103,9 @@ struct BookPageView: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 Menu {
+                    Button("Edit Details…") { editing = true }
+                    Button("Update from a Source…") { updating = true }
+                    Divider()
                     Button("Read It Again") { model.readAgain() }
                     Divider()
                     Button("Remove from My Shelf", role: .destructive) { model.removeSelected() }
@@ -104,12 +117,18 @@ struct BookPageView: View {
                 .tint(Palette.ink)
                 .fixedSize()
                 .modifier(CircleChrome())
-                .help("Read it again, or remove it from your shelf")
+                .help("Edit or update the book's details, read it again, or remove it from your shelf")
                 .accessibilityLabel("More")
                 .accessibilityIdentifier("book.more")
             }
         }
         .frame(minWidth: 600, minHeight: 480)
+        .sheet(isPresented: $editing) {
+            EditDetailsSheet(book: book)
+        }
+        .sheet(isPresented: $updating) {
+            UpdateFromSourceSheet(book: book)
+        }
     }
 
     private var header: some View {
@@ -142,6 +161,21 @@ struct BookPageView: View {
                     Text(facts)
                         .font(.system(size: 13))
                         .foregroundStyle(Color.quietText)
+                }
+                HStack(spacing: 8) {
+                    SourcePill(text: model.words.pill(book.source), marker: model.words.marker(book.source))
+                        .accessibilityIdentifier("book.source")
+                    if book.isEdited {
+                        EditedPill()
+                            .accessibilityIdentifier("book.edited")
+                    }
+                }
+                .padding(.top, 6)
+                if !model.editNote.isEmpty {
+                    Text(model.editNote)
+                        .font(.system(size: 12))
+                        .foregroundStyle(Color.quietText)
+                        .accessibilityIdentifier("book.editNote")
                 }
                 Spacer(minLength: 0)
             }

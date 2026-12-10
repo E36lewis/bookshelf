@@ -43,6 +43,7 @@ final class AppModel {
     private(set) var accentChoices: [Accent] = []
     private(set) var layout: PageLayout?
     private(set) var keys: [String: KeyCombo] = [:]
+    private(set) var words = BookWords.empty
 
     private(set) var shelf: Shelf = .reading
     private(set) var shelves: [Shelf: ShelfView] = [:]
@@ -57,6 +58,7 @@ final class AppModel {
     private(set) var entry: EntryDetail?
     private(set) var summaryBlocks: [Block] = []
     private(set) var summaryPrompts = ""
+    private(set) var editNote = ""
     private(set) var page: Page = .shelves
     private(set) var writer: WritingSession?
     var focusMode = false
@@ -75,7 +77,7 @@ final class AppModel {
     @ObservationIgnored private var openingWriter = false
     @ObservationIgnored private(set) var worker: JournalWorker?
     @ObservationIgnored private var backups: Task<Void, Never>?
-    @ObservationIgnored private var settingsWrites = SerialTasks()
+    @ObservationIgnored var settingsWrites = SerialTasks()
     @ObservationIgnored private var entryWrites = SerialTasks()
     @ObservationIgnored private var shelvesStamp: (token: UInt64, day: String)?
     let backupFolder = BackupFolderAccess()
@@ -94,6 +96,7 @@ final class AppModel {
             self.worker = worker
             keys = await JournalWorker.macShortcuts()
             accentChoices = await JournalWorker.accentChoices()
+            words = await JournalWorker.bookWords()
             if options.journal == .demo {
                 let avery = try await DemoJournal.seed(worker, theme: options.appearance ?? .system)
                 UserDefaults.standard.set(avery.id, forKey: Self.lastProfileKey)
@@ -235,7 +238,10 @@ final class AppModel {
         settingsWrites.enqueue { [weak self] in
             do {
                 try await worker.updateSettings(new)
-                if datesChanged { try await self?.reloadShelves() }
+                if datesChanged {
+                    try await self?.reloadShelves()
+                    if let id = self?.selectedEntryID { await self?.loadEntry(id) }
+                }
             } catch {
                 self?.show(error, title: "Couldn't save that setting")
                 if let self, self.settings == new { await self.apply(current) }
@@ -360,6 +366,7 @@ final class AppModel {
             selectedEntryID = id
             entry = nil
             summaryBlocks = []
+            editNote = ""
         }
         page = .book
         Task { await loadEntry(id) }
@@ -369,6 +376,7 @@ final class AppModel {
         selectedEntryID = nil
         entry = nil
         summaryBlocks = []
+        editNote = ""
         lastRemoval = nil
     }
 
@@ -378,10 +386,13 @@ final class AppModel {
             let loaded = try await worker.entry(id)
             let blocks = await JournalWorker.blocks(for: loaded.body)
             let prompts = await JournalWorker.writingPrompts(for: loaded.shelf)
+            let note = await JournalWorker.editNote(
+                for: loaded.book, format: settings?.dateFormat ?? .long, calendar: calendar)
             guard selectedEntryID == id else { return }
             entry = loaded
             summaryBlocks = blocks
             summaryPrompts = prompts
+            editNote = note
         } catch {
             guard selectedEntryID == id else { return }
             show(error, title: "Couldn't open this book")
@@ -515,18 +526,6 @@ final class AppModel {
     }
 
     // MARK: Adding a book
-
-    func searchOpenLibrary(_ query: String) async throws -> [SearchResult] {
-        guard let worker, let profile else { return [] }
-        if options.journal == .demo { return DemoJournal.searchResults }
-        return try await worker.searchBooks(for: profile.id, query: query)
-    }
-
-    func searchCover(_ coverId: Int64) async -> Data? {
-        if options.journal == .demo { return DemoJournal.searchCover(coverId) }
-        guard let worker, let profile else { return nil }
-        return try? await worker.searchCoverThumbnail(coverId, for: profile.id)
-    }
 
     func pick(_ result: SearchResult) async throws -> PickedBook {
         guard let worker, let profile else { throw CoreError.NotFound(message: "No profile is open.") }

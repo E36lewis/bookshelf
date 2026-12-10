@@ -168,6 +168,8 @@ struct ShelfGrid: View {
                 hasher.combine(entry.meta)
                 hasher.combine(entry.excerpt)
                 hasher.combine(entry.emptyNote)
+                hasher.combine(entry.coverPath)
+                hasher.combine(entry.isEdited)
             }
         }
         return hasher.finalize()
@@ -390,6 +392,13 @@ struct EntryCard: View {
             }
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
+            .overlay(alignment: .topTrailing) {
+                if entry.isEdited {
+                    EditedBadge()
+                        .offset(x: 6, y: -6)
+                        .accessibilityIdentifier("entry.edited.\(entry.title)")
+                }
+            }
             .background(GeometryReader { geometry in
                 Color.clear.preference(key: CardHeightKey.self, value: geometry.size.height)
             })
@@ -424,6 +433,7 @@ struct EntryCard: View {
     private var accessibilityText: String {
         var parts = [entry.title]
         if let author = entry.author, !author.isEmpty { parts.append("By \(author)") }
+        if entry.isEdited { parts.append(Wording.editedByYou) }
         if !entry.meta.isEmpty { parts.append(entry.meta) }
         if !entry.excerpt.isEmpty {
             parts.append(entry.excerpt)
