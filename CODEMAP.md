@@ -46,7 +46,7 @@ Rules that cut across files:
   other source.
 - No user-facing API keys or accounts for any book source.
 - DB migrations are append-only (`bookshelf-core/src/db.rs` `MIGRATIONS`;
-  index+1 = `PRAGMA user_version`). There are 6 so far.
+  index+1 = `PRAGMA user_version`). There are 7 so far.
 
 ## Skip these (large, generated or data)
 
@@ -66,8 +66,11 @@ Rules that cut across files:
 |---|---|
 | Add/change a DB column | `bookshelf-core/src/db.rs` (new migration), `models.rs` (struct + queries) |
 | New call for Mac/Windows | `bookshelf-ffi/src/journal.rs` (method), `types.rs` or `books.rs` (records), then run `scripts/gen-bindings.sh` and commit the generated files |
-| Book search / sources (#43) | `bookshelf-core/src/sources.rs`, `openlibrary.rs`, second source (`googlebooks.rs`, being replaced by `inventaire.rs`), `thumbnails.rs`, `service.rs`; FFI `books.rs`; spec `docs/api-issue-43.md` |
+| Book search / sources (#43) | `bookshelf-core/src/sources.rs` (query, search-by, merge, per-source state), one client per source (`openlibrary.rs`, `inventaire.rs`, `loc.rs`, `dnb.rs`, `bnf.rs`, `crossref.rs`, `hathitrust.rs`), shared `fetch.rs`, `marc.rs`; `models.rs` `Provider`; FFI `books.rs` + `journal.rs` (`search_books`, `start_search`/`SearchHandle`); spec `docs/api-issue-43.md` |
+| Add a new book source | client file like `dnb.rs`, a `Provider` value (`models.rs`, append-only number), wire into `sources.rs` `ask`, FFI `BookSource` in `books.rs`, fixtures, then regen bindings |
+| Add a book by hand | `edits.rs` `add_book`; FFI `Journal::add_book` |
 | Edit book details / update from source | `bookshelf-core/src/edits.rs`; FFI `journal.rs` (`edit_book`, `find_source_match`, `apply_source_match`) |
+| Profile's "search these every time" | `models.rs` `search_sources`/`set_search_sources` (migration 7); FFI `search_sources`/`set_search_sources` |
 | Covers | `bookshelf-core/src/covers.rs` (download, size caps, user-picked image), `service.rs` |
 | Writing page behaviour (all apps) | core `text/{edit,lists,highlight}.rs`, `writer.rs`; then GTK `bookshelf-app/src/writer.rs` + `format.rs`; Mac `apple/Bookshelf/Writer/*` + `BookshelfKit/Writing/*`; Windows `windows/Bookshelf/WritingBox.cs`, `Writing/*`, `Bookshelf.Core/Editing/*` |
 | Caret room / typewriter scroll (#44) | GTK `writer.rs` (`keep_caret_clear`); Windows `Writing/Typewriter.cs`, `WritingBox.cs`; Mac `Writer/WritingTextView.swift` |
@@ -83,17 +86,24 @@ Rules that cut across files:
 | File | What it does |
 |---|---|
 | `lib.rs` | module list; re-exports `rusqlite`, `Error`, `Result` |
-| `db.rs` | open DB, `MIGRATIONS` (users, user_settings, books, summaries, app_settings; #6 `books.edited_fields`/`edited_at`), WAL checkpoint on quit |
-| `models.rs` | `Provider` (books.provider: 0 Open Library, 1 second source; 2 planned for "Added by hand"), `User`, `UserSettings`, `NewBook` (search hit), `Book`, `BookUpdate`, `Summary`, `Milestone`; all CRUD queries; email validation |
+| `db.rs` | open DB, `MIGRATIONS` (users, user_settings, books, summaries, app_settings; #6 `books.edited_fields`/`edited_at`; #7 `user_settings.search_sources`), WAL checkpoint on quit |
+| `models.rs` | `Provider` (books.provider: 0 Open Library, 1 Inventaire, 2 Added by hand, 3 LoC, 4 DNB, 5 BnF, 6 Crossref, 7 HathiTrust; unknown reads as 0; pill/note/marker/usual), search sources setting, `User`, `UserSettings`, `NewBook` (search hit), `Book`, `BookUpdate`, `Summary`, `Milestone`; all CRUD queries; email validation |
 | `error.rs` | `Error`; `user_message()` sentences; network errors that name the service without leaking the URL |
 | `paths.rs` | `AppPaths`, per-OS data dir (Linux `~/.local/share/bookshelf`), `BOOKSHELF_DIR` override, preview channel, dir made 0700 |
 | `openlibrary.rs` | Open Library client: search (`SEARCH_FIELDS` with editions), work/edition details, covers, `with_contact` (email in UA, OL hosts only) |
-| `googlebooks.rs` | Google Books client. Being replaced by `inventaire.rs` (in progress) |
-| `sources.rs` | `Sources`: all book sources together; parallel search + `merge`, thumbnails, `details`, `refresh`, `best_match` by provider |
+| `inventaire.rs` | Inventaire (usual source #2): text search + word filter, ISBN lookup, works → editions, WebP covers from `/img/entities/` only |
+| `loc.rs` | Library of Congress backup (JSON; no ISBN search; slow, 45 s timeout) |
+| `dnb.rs` | German National Library backup (SRU, MARCXML, text records only) |
+| `bnf.rs` | French National Library backup (SRU) |
+| `crossref.rs` | Crossref backup (`type:book`; no mailto, rate-limited) |
+| `hathitrust.rs` | HathiTrust backup (ISBN only) |
+| `fetch.rs` | shared backup-client rules: https only, same-site redirects, size cap, no email/cookie/referer |
+| `marc.rs` | MARC 21 XML parsing (roxmltree, DTDs refused, node cap) |
+| `sources.rs` | `Sources`: all sources together. `Query`/`SearchBy`, `ask` one source, `search` many, `Search` with per-source state (streaming), `merge` (ISBN / OL work), `details`, `refresh`, `best_match`, thumbnails |
 | `thumbnails.rs` | search-list cover thumbnails cached in memory by URL, few downloads at a time |
 | `covers.rs` | cover files: download, replace, user-picked (≤20 MB, ≤40 MP), header-sniffed type, atomic `.part` write |
 | `service.rs` | the "jobs": fetch details, save a book from search, cover download/backfill, find/apply update. Network steps never touch the DB |
-| `edits.rs` | #43 hand edits: `BookField`, edited-field set, `edit_book`/`save_edit`, `compare` with a source match, `apply_match` with picked fields, ISBN helpers |
+| `edits.rs` | #43 hand edits: `BookField`, edited-field set, `edit_book`/`save_edit`, `add_book` (by hand), `compare` with a source match, `apply_match` with picked fields, ISBN helpers |
 | `present.rs` | home shelves: dated lines, excerpts, year headings, counts, shelf search |
 | `render.rs` | Markdown → neutral block model (all apps); never interprets HTML |
 | `text/edit.rs` | formatting-bar edits (bold, heading, …) as one replacement |
@@ -116,8 +126,8 @@ Rules that cut across files:
 | File | What it does |
 |---|---|
 | `lib.rs` | UniFFI setup, free functions (`query_terms`, `matches`, `validate_email`, `display_path`, `core_version`), error mapping |
-| `journal.rs` | `Journal` object: one locked connection + `Sources`. Profiles, settings, shelf, entries, dates, save/rescue body, remove/restore, `search_books`, thumbnails, `save_search_result`, `book`, `edit_book`, `find_source_match`, `apply_source_match`, backups, export |
-| `books.rs` | #43 records: `BookSource`, `BookField`, `BookSearch`, `SourceProblem`, `BookEdit`, `CoverChange`, `FieldComparison`, `BookComparison`, `SourceMatch` |
+| `journal.rs` | `Journal` object: one locked connection + `Sources` (network never under the lock). Profiles, settings, shelf, entries, dates, save/rescue body, remove/restore, `search_books`, `start_search` → `SearchHandle` (`next_update`/`latest`/`cancel`), `search_sources`/`set_search_sources`, `add_book`, thumbnails, `save_search_result`, `book`, `edit_book`, `find_source_match`, `apply_source_match`, backups, export |
+| `books.rs` | #43 records: `BookSource`, `SourceMarker`, `SearchBy`, `SourceState`, `SourceInfo`, `SourceStatus`, `BookField`, `BookSearch`, `BookEdit`, `SearchHandle` (streamed search), free fns `book_sources`/`book_source_name`/`book_source_pill`/`book_source_marker`/`book_field_label`/`edited_line`, `CoverChange`, `FieldComparison`, `BookComparison`, `SourceMatch` |
 | `types.rs` | `Channel`, `Profile`, `ProfileSettings`, `SearchResult`, `BookInfo`, `EntryDetail`, `ShelfView`/`ShelfRow`/`ShelfEntry`, `SaveResult`, `BackupStatus`, `ExportResult`; core ↔ FFI mapping |
 | `text.rs` | highlighting, format edits, list keys, render blocks (UTF-16 offsets) |
 | `look.rs` | accents, page measurements, prompts, word count, autosave delay |
