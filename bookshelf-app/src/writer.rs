@@ -95,7 +95,7 @@ pub fn writer_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
         .pixels_inside_wrap(wrap_gap)
         .pixels_below_lines(line_gap)
         .top_margin(40)
-        .bottom_margin(360) // room to scroll the last line to mid-screen
+        .bottom_margin(360) // room to scroll the last line to mid-screen (more in a tall window, below)
         .left_margin(24)
         .right_margin(24)
         .vexpand(true)
@@ -224,18 +224,15 @@ pub fn writer_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
     }
 
     // ---- focus mode -----------------------------------------------------
+    // Keeping the line mid-page is done with the room around the caret, below.
     {
         let tags = tags.clone();
         let focus = focus.clone();
-        let text_view = text_view.downgrade(); // the view owns the buffer: no cycle
         buffer.connect_cursor_position_notify(move |b| {
             // Turning focus off clears the dimming (see the button), so
             // there's nothing to do here unless it's on.
             if focus.get() {
                 apply_focus(b, &tags, true);
-                if let Some(tv) = text_view.upgrade() {
-                    center_cursor(&tv);
-                }
             }
         });
     }
@@ -248,13 +245,9 @@ pub fn writer_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
         let tags = tags.clone();
         let focus = focus.clone();
         let buffer = buffer.clone();
-        let text_view = text_view.clone();
         focus_btn.connect_toggled(move |btn| {
             focus.set(btn.is_active());
             apply_focus(&buffer, &tags, btn.is_active());
-            if btn.is_active() {
-                center_cursor(&text_view);
-            }
         });
     }
 
@@ -353,44 +346,67 @@ pub fn writer_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
     // After an edit or a caret move from the keyboard (never a scroll of the
     // mouse's), a few lines stay clear between the caret and the page's top
     // and bottom; the view's bottom margin makes that room below the last
-    // line. Focus mode keeps the line mid-page instead.
+    // line. Focus mode keeps the line mid-page instead, on the same cue and
+    // when it's turned on. A click never scrolls: in a drag, the page would
+    // move under the pointer.
     {
         let queued = Rc::new(Cell::new(false));
         // The room wanted reaches past the page as it was last laid out (the
         // text grew): finished once the page has grown too.
         let unfinished = Rc::new(Cell::new(false));
-        let focus = focus.clone();
         let view = text_view.downgrade(); // weak: the handlers live on the view, buffer and page
         let page = scroll.downgrade();
         let keep_room: Rc<dyn Fn()> = {
             let unfinished = unfinished.clone();
             let view = view.clone();
             let page = page.clone();
+            let focus = focus.clone();
             Rc::new(move || {
-                if focus.get() || queued.replace(true) {
+                if queued.replace(true) {
                     return;
                 }
                 let queued = queued.clone();
                 let unfinished = unfinished.clone();
                 let view = view.clone();
                 let page = page.clone();
+                let focus = focus.clone();
                 // Once per burst of changes and moves.
                 glib::idle_add_local_once(move || {
                     queued.set(false);
                     if let (Some(tv), Some(scroll)) = (view.upgrade(), page.upgrade()) {
-                        unfinished.set(!keep_caret_clear(&tv, &scroll));
+                        unfinished.set(!keep_caret_clear(&tv, &scroll, focus.get()));
                     }
                 });
             })
         };
         let on_change = keep_room.clone();
         buffer.connect_changed(move |_| on_change());
-        text_view.connect_move_cursor(move |_, _, _, _| keep_room());
-        scroll.vadjustment().connect_changed(move |_| {
+        {
+            let keep_room = keep_room.clone();
+            text_view.connect_move_cursor(move |_, _, _, _| keep_room());
+        }
+        if focus.get() {
+            keep_room(); // opened in focus mode: done once the page is laid out
+        }
+        focus_btn.connect_toggled(move |btn| {
+            if btn.is_active() {
+                keep_room();
+            }
+        });
+        let focus = focus.clone();
+        scroll.vadjustment().connect_changed(move |adj| {
+            // However tall the window gets, the last line can still scroll
+            // to mid-page (only ever grown, so it can't go back and forth).
+            if let Some(tv) = view.upgrade() {
+                let half = (adj.page_size() / 2.0) as i32;
+                if tv.bottom_margin() < half {
+                    tv.set_bottom_margin(half);
+                }
+            }
             if let (true, Some(tv), Some(scroll)) =
                 (unfinished.get(), view.upgrade(), page.upgrade())
             {
-                unfinished.set(!keep_caret_clear(&tv, &scroll));
+                unfinished.set(!keep_caret_clear(&tv, &scroll, focus.get()));
             }
         });
     }
@@ -640,23 +656,39 @@ const CARET_ROOM_LINES: f64 = 3.0;
 /// above and below the caret's line (as far as the window allows). False
 /// if the page, as last laid out, ends too soon for that: the text has just
 /// grown, and it's worth another go once the page has too.
-fn keep_caret_clear(tv: &gtk::TextView, scroll: &gtk::ScrolledWindow) -> bool {
+///
+/// `centre` (focus mode) puts the caret's line mid-page instead: typewriter
+/// scrolling. The view's own `scroll_to_mark` can't do that here: the view
+/// is as tall as its text and a viewport scrolls it, so to the view every
+/// line is already showing.
+fn keep_caret_clear(tv: &gtk::TextView, scroll: &gtk::ScrolledWindow, centre: bool) -> bool {
     let buffer = tv.buffer();
     let caret = tv.iter_location(&buffer.iter_at_mark(&buffer.get_insert()));
     let (x, y) = tv.buffer_to_window_coords(gtk::TextWindowType::Widget, caret.x(), caret.y());
-    // The text view sits in a clamp in the scrolled window, so the caret is
-    // found in the scrolled window's own coordinates: 0 is the page's top.
+    // The text view sits in a clamp in the scrolled window's viewport. The
+    // caret is found on the clamp, the whole page, whose layout doesn't move
+    // as the page scrolls; less the adjustment's value, that's where it is in
+    // the window (0 is the page's top). Its place on screen read from the
+    // widgets would lag: they move at the next frame, so a second key before
+    // then (or the retry below) would count the same scroll twice.
+    let content = scroll
+        .child()
+        .and_downcast::<gtk::Viewport>()
+        .and_then(|viewport| viewport.child());
     let at = gtk::graphene::Point::new(x as f32, y as f32);
-    let Some(at) = tv.compute_point(scroll, &at) else {
+    let Some(at) = content.and_then(|c| tv.compute_point(&c, &at)) else {
         return true;
     };
+    let adj = scroll.vadjustment();
+    let at = f64::from(at.y()) - adj.value();
     let line = f64::from(caret.height().max(1));
     // A line of the page is the caret's height and the gap below a line.
     let room = CARET_ROOM_LINES * (line + f64::from(tv.pixels_below_lines().max(0)));
-    let adj = scroll.vadjustment();
     let page = adj.page_size();
-    let (top, bottom) = (f64::from(at.y()) - room, f64::from(at.y()) + line + room);
-    let by = if bottom > page && top - (bottom - page) >= 0.0 {
+    let (top, bottom) = (at - room, at + line + room);
+    let by = if centre {
+        at + line / 2.0 - page / 2.0
+    } else if bottom > page && top - (bottom - page) >= 0.0 {
         bottom - page
     } else if top < 0.0 && bottom - top <= page {
         top
@@ -664,21 +696,11 @@ fn keep_caret_clear(tv: &gtk::TextView, scroll: &gtk::ScrolledWindow) -> bool {
         return true; // already clear, or a window too short for the room
     };
     let wanted = adj.value() + by;
-    let value = wanted.clamp(adj.lower(), adj.upper() - page);
+    let value = wanted.min(adj.upper() - page).max(adj.lower());
     if (value - adj.value()).abs() >= 1.0 {
         adj.set_value(value);
     }
     wanted <= adj.upper() - page + 1.0
-}
-
-/// Typewriter scrolling: keep the line being written in the middle.
-fn center_cursor(tv: &gtk::TextView) {
-    let tv = tv.clone();
-    glib::idle_add_local_once(move || {
-        if let Some(insert) = tv.buffer().mark("insert") {
-            tv.scroll_to_mark(&insert, 0.0, true, 0.0, 0.5);
-        }
-    });
 }
 
 // ------------------------------------------------------------ styling
@@ -741,5 +763,217 @@ fn style_lines(buf: &gtk::TextBuffer, t: &Tags, chars: &[char], base: usize) {
         let s = buf.iter_at_offset((base + span.start) as i32);
         let e = buf.iter_at_offset((base + span.end) as i32);
         buf.apply_tag(tag, &s, &e);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    //! The room around the caret, on the real writing page in a real
+    //! window. It needs a display, so it only runs with
+    //! BOOKSHELF_GTK_TESTS=1. CI sets it and gives it an off-screen X
+    //! server; it doesn't run by default so a window doesn't pop up on
+    //! your desktop. To run it locally (Xvfb is in the xvfb package):
+    //!
+    //!     BOOKSHELF_GTK_TESTS=1 GDK_BACKEND=x11 xvfb-run -a \
+    //!         cargo test -p bookshelf-app caret
+    //!
+    //! Not broadway: with no browser watching, it sometimes stops drawing.
+
+    use super::*;
+    use std::cell::RefCell;
+    use std::collections::HashMap;
+    use std::time::Instant;
+
+    use bookshelf_core::openlibrary::OpenLibrary;
+    use bookshelf_core::paths::AppPaths;
+
+    fn find<T: IsA<gtk::Widget>>(root: &impl IsA<gtk::Widget>) -> Option<T> {
+        let mut child = root.as_ref().first_child();
+        while let Some(w) = child {
+            if let Ok(t) = w.clone().downcast::<T>() {
+                return Some(t);
+            }
+            if let Some(t) = find::<T>(&w) {
+                return Some(t);
+            }
+            child = w.next_sibling();
+        }
+        None
+    }
+
+    /// Runs the app's main loop until `done`, for at most `secs`.
+    fn run_until(secs: f64, mut done: impl FnMut() -> bool) -> bool {
+        let main = glib::MainContext::default();
+        let start = Instant::now();
+        while start.elapsed().as_secs_f64() < secs {
+            if done() {
+                return true;
+            }
+            while main.iteration(false) {}
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        done()
+    }
+
+    fn settle(secs: f64) {
+        run_until(secs, || false);
+    }
+
+    /// Only what's ready now: idle callbacks, but rarely a new frame. Keys
+    /// pressed this close together (a held key, a fast typist on a busy
+    /// machine) come before the widgets have moved.
+    fn pump() {
+        let main = glib::MainContext::default();
+        while main.iteration(false) {}
+    }
+
+    /// Whole lines of the page showing above and below the caret's line, as
+    /// the widgets are drawn (not as `keep_caret_clear` works it out).
+    fn lines_clear(tv: &gtk::TextView, scroll: &gtk::ScrolledWindow) -> (f64, f64) {
+        let buffer = tv.buffer();
+        let caret = tv.iter_location(&buffer.iter_at_mark(&buffer.get_insert()));
+        let (x, y) = tv.buffer_to_window_coords(gtk::TextWindowType::Widget, caret.x(), caret.y());
+        let at = gtk::graphene::Point::new(x as f32, y as f32);
+        let at = f64::from(tv.compute_point(scroll, &at).expect("on the page").y());
+        let height = f64::from(caret.height());
+        let pitch = height + f64::from(tv.pixels_below_lines());
+        let page = scroll.vadjustment().page_size();
+        (at / pitch, (page - at - height) / pitch)
+    }
+
+    #[test]
+    fn caret_keeps_room_while_typing_and_focus_mode_centres_it() {
+        if std::env::var_os("BOOKSHELF_GTK_TESTS").is_none() {
+            eprintln!("skipped: needs a display; set BOOKSHELF_GTK_TESTS=1 (see the module)");
+            return;
+        }
+        gtk::init().expect("a display (see the module's note)");
+        adw::init().expect("libadwaita");
+        if let Some(settings) = gtk::Settings::default() {
+            settings.set_gtk_enable_animations(false);
+            settings.set_gtk_xft_dpi(96 * 1024); // broadway reports none
+        }
+
+        let dir = std::env::temp_dir().join(format!("bookshelf-caret-{}", std::process::id()));
+        let paths = AppPaths::in_dir(&dir).unwrap();
+        let conn = bookshelf_core::db::open(&paths.db_path).unwrap();
+        let user = create_user(&conn, "Test", None).unwrap();
+        let book = find_or_create_book(
+            &conn,
+            &NewBook {
+                external_id: "/works/TEST1W".into(),
+                title: "A long one".into(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let body: Vec<String> = (1..=60)
+            .map(|i| format!("Paragraph {i}, with a few words in it."))
+            .collect();
+        let input = SummaryInput {
+            body: body.join("\n\n"),
+            started_on: None,
+            finished_on: None,
+        };
+        let summary = create_summary(&conn, &user.id, &book.id, &input).unwrap();
+
+        let nav = adw::NavigationView::new();
+        let toasts = adw::ToastOverlay::new();
+        toasts.set_child(Some(&nav));
+        let ctx = Rc::new(crate::Ctx {
+            conn,
+            paths,
+            nav: nav.clone(),
+            ol: OpenLibrary::new().unwrap(), // never used: no network
+            toasts: toasts.clone(),
+            home_refresher: RefCell::default(),
+            covers: RefCell::new(HashMap::new()),
+        });
+        let window = adw::Window::builder()
+            .default_width(1000)
+            .default_height(700)
+            .content(&toasts)
+            .build();
+        let page = writer_page(&ctx, &summary.id);
+        nav.push(&page);
+        window.present();
+
+        let tv = find::<gtk::TextView>(&page).unwrap();
+        let scroll = find::<gtk::ScrolledWindow>(&page).unwrap();
+        let focus_btn = find::<gtk::ToggleButton>(&page).unwrap();
+        tv.grab_focus();
+        settle(1.0);
+
+        // Each step, once the page has been drawn and nothing moves.
+        let check = |what: &str, ok: &dyn Fn(f64, f64) -> bool| {
+            run_until(5.0, || {
+                let (above, below) = lines_clear(&tv, &scroll);
+                ok(above, below)
+            });
+            settle(0.1);
+            let (above, below) = lines_clear(&tv, &scroll);
+            let adj = scroll.vadjustment();
+            assert!(
+                ok(above, below),
+                "{what}: {above:.2} lines above the caret, {below:.2} below \
+                 (scrolled to {:.0} of {:.0}, page {:.0})",
+                adj.value(),
+                adj.upper(),
+                adj.page_size()
+            );
+        };
+        let room = |_: f64, below: f64| (below - CARET_ROOM_LINES).abs() < 0.1;
+        let room_above = |above: f64, _: f64| (above - CARET_ROOM_LINES).abs() < 0.1;
+        let centred = |above: f64, below: f64| (above - below).abs() < 0.1;
+
+        // Ctrl+End, then write on at the end: words that wrap, and new lines.
+        tv.emit_move_cursor(gtk::MovementStep::BufferEnds, 1, false);
+        check("the end of the text", &room);
+        for line in 0..2 {
+            tv.emit_insert_at_cursor("\n");
+            check(&format!("Enter {line}"), &room);
+            for word in 0..12 {
+                tv.emit_insert_at_cursor("words ");
+                check(&format!("line {line}, word {word}"), &room);
+            }
+        }
+        // The same, faster than the page is drawn: one scroll mustn't be
+        // counted twice.
+        for _ in 0..3 {
+            tv.emit_insert_at_cursor("\n");
+            pump();
+            for _ in 0..12 {
+                tv.emit_insert_at_cursor("words ");
+                pump();
+            }
+        }
+        check("quick typing", &room);
+        // Back up the page by keyboard, a held arrow key: the room is kept
+        // above too.
+        for _ in 0..25 {
+            tv.emit_move_cursor(gtk::MovementStep::DisplayLines, -1, false);
+            pump();
+        }
+        check("up 25 lines", &room_above);
+        // A scroll of the mouse's is left where it is.
+        scroll.vadjustment().set_value(0.0);
+        settle(0.5);
+        assert_eq!(scroll.vadjustment().value(), 0.0, "the page scrolled back");
+
+        // Focus mode: the line being written stays mid-page.
+        focus_btn.set_active(true);
+        check("focus mode on", &centred);
+        tv.emit_move_cursor(gtk::MovementStep::BufferEnds, 1, false);
+        check("focus mode, the end", &centred);
+        for word in 0..12 {
+            tv.emit_insert_at_cursor("words ");
+            check(&format!("focus mode, word {word}"), &centred);
+        }
+        tv.emit_insert_at_cursor("\n");
+        check("focus mode, Enter", &centred);
+
+        window.destroy();
+        drop(ctx);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
