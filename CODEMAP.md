@@ -159,18 +159,19 @@ Rules that cut across files:
 |---|---|
 | `project.yml` | XcodeGen project |
 | `Bookshelf/BookshelfApp.swift` | app entry, window |
-| `Bookshelf/App/AppModel.swift` (+`+Data`, `+Writer`) | main-actor state; all core calls go through `JournalWorker`; export/backups; writer menu commands |
+| `Bookshelf/App/AppModel.swift` (+`+Data`, `+Writer`, `+Books`) | main-actor state; all core calls go through `JournalWorker`; export/backups; writer menu commands; `+Books`: book search (streamed), sources to search, add by hand, edit details, update from a source (demo journal stand-ins) |
 | `Bookshelf/App/Commands.swift`, `WriterCommands.swift` | menu bar from core shortcut table |
 | `Bookshelf/App/AppDelegate.swift`, `LaunchOptions.swift`, `SystemBridges.swift` | quit/save/checkpoint; UI-test launch options; light/dark |
 | `Bookshelf/Views/RootView.swift` | one-page-at-a-time navigation |
-| `Bookshelf/Views/ProfilesView.swift`, `ShelfPage.swift`, `BookPageView.swift`, `AddBookSheet.swift`, `ReaderView.swift` | profiles, shelves (cards), book page, add-a-book search, reader |
+| `Bookshelf/Views/ProfilesView.swift`, `ShelfPage.swift`, `BookPageView.swift`, `AddBookSheet.swift`, `ReaderView.swift` | profiles, shelves (cards, pencil badge on edited books), book page (source pill, "Edited by you", Wikipedia credit, Edit/Update menu), add-a-book search (advanced search, per-source status, backups, add by hand), reader |
+| `Bookshelf/Views/SourceViews.swift`, `BookFormView.swift`, `UpdateFromSourceSheet.swift` | source markers/pills/status row and a wrapping layout; the book details form and Edit Details sheet; Update Details from a Source sheet (compare table, ticks, warning) |
 | `Bookshelf/Writer/*` | writing page: `WriterView`, `WritingEditor`, `WritingTextView` (TextKit 1, caret room, typewriter), `RescueAlert`, `FullScreenToolbar`, `WritingPreferences` |
 | `Bookshelf/Settings/*` | Settings window; Data tab (export, backups) |
 | `Bookshelf/Look/*` | `JournalStyle` (palette), `CoverView` (cover cache), `BlocksView` (Markdown blocks), `Typeface` |
 | `Bookshelf/Help/HelpView.swift` | manual |
-| `BookshelfKit/Sources/BookshelfKit/` | non-view Swift: `JournalWorker` (+`Text`), `Presentation`, `DemoJournal`, `BuildChannel`, `CoreLog`, `Conveniences`, `Highlighting`, `Writing/*` (styler, live highlighter, session/autosave, look, format commands) |
+| `BookshelfKit/Sources/BookshelfKit/` | non-view Swift: `JournalWorker` (+`Text`; search handle loop `nextUpdate`, `SourceUpdate`), `Presentation` (wording; `BookWords`, `SearchPicture`, `BookForm`, `UpdateTicks`), `DemoJournal` (offline demo books, search, comparison), `BuildChannel`, `CoreLog`, `Conveniences`, `Highlighting`, `Writing/*` (styler, live highlighter, session/autosave, look, format commands) |
 | `BookshelfKit/Tests/` | `swift test` unit tests |
-| `BookshelfUITests/` | XCUITests: `ScreenshotTests`, `WriterTests`, `UITestSupport` |
+| `BookshelfUITests/` | XCUITests: `ScreenshotTests` (tour, sources and edits, grid, accessibility), `WriterTests`, `UITestSupport` |
 | `scripts/` | `build-xcframework.sh`, `build-dmg.sh`, `make-icons.sh` |
 
 ## Windows: windows/

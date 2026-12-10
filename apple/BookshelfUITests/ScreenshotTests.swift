@@ -163,6 +163,91 @@ final class ScreenshotTests: XCTestCase {
         app.typeKey("w", modifierFlags: .command)
     }
 
+    // MARK: Book sources and edits
+
+    @MainActor func testSourcesAndEditsLight() throws { try sourcesAndEdits(.light) }
+    @MainActor func testSourcesAndEditsDark() throws { try sourcesAndEdits(.dark) }
+
+    @MainActor
+    private func sourcesAndEdits(_ look: Look) throws {
+        let app = launch(.demo, look)
+        XCTAssertTrue(entry(app, "The Left Hand of Darkness").waitForExistence(timeout: 30))
+
+        app.typeKey("n", modifierFlags: .command)
+        let query = app.textFields["addBook.query"]
+        XCTAssertTrue(query.waitForExistence(timeout: 5))
+        app.typeText("le guin")
+        let lathe = app.descendants(matching: .any)["addBook.result.The Lathe of Heaven"].firstMatch
+        XCTAssertTrue(lathe.waitForExistence(timeout: 5))
+        let advanced = app.descendants(matching: .any)["addBook.advanced"].firstMatch
+        advanced.click()
+        let congress = app.checkBoxes["addBook.source.Library of Congress"].firstMatch
+        XCTAssertTrue(congress.waitForExistence(timeout: 5))
+        congress.click()
+        let backup = app.descendants(matching: .any)["addBook.result.Always Coming Home"].firstMatch
+        XCTAssertTrue(backup.waitForExistence(timeout: 5))
+        sleep(1)
+        keep(app, "36-add-book-advanced", look)
+
+        app.descendants(matching: .any)["addBook.usual"].firstMatch.click()
+        XCTAssertTrue(backup.waitForNonExistence(timeout: 5))
+        advanced.click()
+        query.click()
+        app.typeKey("a", modifierFlags: .command)
+        app.typeText("der hund der unterwegs zu einem stern war")
+        let nothing = app.descendants(matching: .any)["addBook.nothingFound"].firstMatch
+        XCTAssertTrue(nothing.waitForExistence(timeout: 5))
+        sleep(1)
+        keep(app, "37-add-book-backups", look)
+
+        app.descendants(matching: .any)["addBook.byHandLink"].firstMatch.click()
+        XCTAssertTrue(app.descendants(matching: .any)["addBook.handTitle"].firstMatch.waitForExistence(timeout: 5))
+        sleep(1)
+        keep(app, "38-add-by-hand", look)
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        XCTAssertTrue(query.waitForExistence(timeout: 5))
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        XCTAssertTrue(query.waitForNonExistence(timeout: 5))
+
+        app.typeKey("2", modifierFlags: .command)
+        let piranesi = entry(app, "Piranesi")
+        XCTAssertTrue(piranesi.waitForExistence(timeout: 5))
+        XCTAssertTrue(piranesi.label.contains("Edited by you"), piranesi.label)
+        piranesi.click()
+        XCTAssertTrue(app.staticTexts["book.title"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["book.edited"].firstMatch.waitForExistence(timeout: 5))
+        sleep(1)
+        keep(app, "39-book-edited", look)
+
+        let more = app.descendants(matching: .any)["book.more"].firstMatch
+        more.click()
+        let editItem = app.menuItems["Edit Details…"].firstMatch
+        XCTAssertTrue(editItem.waitForExistence(timeout: 5))
+        editItem.click()
+        let save = app.descendants(matching: .any)["form.save"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        sleep(1)
+        keep(app, "40-edit-details", look)
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        XCTAssertTrue(save.waitForNonExistence(timeout: 5))
+
+        more.click()
+        let updateItem = app.menuItems["Update from a Source…"].firstMatch
+        XCTAssertTrue(updateItem.waitForExistence(timeout: 5))
+        updateItem.click()
+        let publisher = app.checkBoxes["update.use.Publisher"].firstMatch
+        XCTAssertTrue(publisher.waitForExistence(timeout: 5))
+        sleep(1)
+        keep(app, "41-update-from-source", look)
+        publisher.click()
+        XCTAssertTrue(app.descendants(matching: .any)["update.warning"].firstMatch.waitForExistence(timeout: 5))
+        let apply = app.descendants(matching: .any)["update.apply"].firstMatch
+        XCTAssertTrue(waitFor(apply) { $0.hasPrefix("Replace my edit") }, apply.label)
+        keep(app, "42-update-replaces-edit", look)
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        XCTAssertTrue(apply.waitForNonExistence(timeout: 5))
+    }
+
     // MARK: The book grid
 
     @MainActor
