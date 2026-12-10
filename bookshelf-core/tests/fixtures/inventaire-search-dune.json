@@ -1,0 +1,94 @@
+{
+ "results": [
+  {
+   "id": "Q190192",
+   "type": "work",
+   "uri": "wd:Q190192",
+   "label": "Dune",
+   "description": "1965 science fiction novel by Frank Herbert",
+   "image": "/img/entities/a936e0978d400fb13e0c0a2527d345a56b799e54",
+   "claims": {}
+  },
+  {
+   "id": "Q437383",
+   "type": "work",
+   "uri": "wd:Q437383",
+   "label": "Dune Messiah",
+   "description": "1969 novel by Frank Herbert",
+   "image": "/img/entities/7a7bd155f1d3fdabac10564adaefface13635039",
+   "claims": {}
+  },
+  {
+   "id": "Q437365",
+   "type": "work",
+   "uri": "wd:Q437365",
+   "label": "Children of Dune",
+   "description": "1976 novel by Frank Herbert",
+   "image": "/img/entities/f42728c3a4a0732a978c40f8cb3f1fea2941c38f",
+   "claims": {}
+  },
+  {
+   "id": "Q282814",
+   "type": "work",
+   "uri": "wd:Q282814",
+   "label": "Chapterhouse: Dune",
+   "description": "1985 novel by Frank Herbert",
+   "image": "/img/entities/bf8e63f674a81c1785cebdaaa8be37246526db8f",
+   "claims": {}
+  },
+  {
+   "id": "Q437353",
+   "type": "work",
+   "uri": "wd:Q437353",
+   "label": "Heretics of Dune",
+   "description": "1984 novel by Frank Herbert",
+   "image": "/img/entities/51eeabb823c5ebad39ad6b2137c105fc798a3d12",
+   "claims": {}
+  },
+  {
+   "id": "Q401619",
+   "type": "work",
+   "uri": "wd:Q401619",
+   "label": "God Emperor of Dune",
+   "description": "1981 novel by Frank Herbert",
+   "image": "/img/entities/2585f8591733809969b4205c3066adcaeaaeb963",
+   "claims": {}
+  },
+  {
+   "id": "Q3212482",
+   "type": "work",
+   "uri": "wd:Q3212482",
+   "label": "The Road to Dune",
+   "description": "2005 written work collection",
+   "image": "/img/entities/a9dcca8f6859577c40453f5cc9bab2a010a6d60b",
+   "claims": {}
+  },
+  {
+   "id": "Q5306564",
+   "type": "work",
+   "uri": "wd:Q5306564",
+   "label": "Dreamer of Dune",
+   "description": "book by Brian Herbert",
+   "image": "/img/entities/f7209039f5e587e3659740ea70a5ff5fb30a48ca",
+   "claims": {}
+  },
+  {
+   "id": "Q141305742",
+   "type": "work",
+   "uri": "wd:Q141305742",
+   "label": "Dune",
+   "description": "2007 full-cast audiobook of Frank Herbert's novel",
+   "claims": {}
+  },
+  {
+   "id": "bb44c0ccdc5f74241cc67a75f86e4a05",
+   "type": "work",
+   "uri": "inv:bb44c0ccdc5f74241cc67a75f86e4a05",
+   "label": "Dune : Frank Herbert",
+   "description": "",
+   "claims": {}
+  }
+ ],
+ "total": 10000,
+ "continue": 10
+}

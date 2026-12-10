@@ -1,0 +1,47 @@
+{
+ "status": "ok",
+ "message-type": "work-list",
+ "message-version": "1.0.0",
+ "message": {
+  "total-results": 1,
+  "items": [
+   {
+    "DOI": "10.1007/978-1-349-11044-5",
+    "type": "book",
+    "title": [
+     "Molecular Dynamics"
+    ],
+    "editor": [
+     {
+      "given": "Julia M.",
+      "family": "Goodfellow",
+      "sequence": "first",
+      "role": [
+       {
+        "vocabulary": "crossref",
+        "role": "editor"
+       }
+      ]
+     }
+    ],
+    "publisher": "Macmillan Education UK",
+    "ISBN": [
+     "9781349110469",
+     "9781349110445"
+    ],
+    "issued": {
+     "date-parts": [
+      [
+       1991
+      ]
+     ]
+    }
+   }
+  ],
+  "items-per-page": 2,
+  "query": {
+   "start-index": 0,
+   "search-terms": null
+  }
+ }
+}

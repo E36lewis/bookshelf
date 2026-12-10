@@ -1,0 +1,51 @@
+{
+ "entities": {
+  "inv:487ab70e45468fde3d8580a218f35a7d": {
+   "uri": "inv:487ab70e45468fde3d8580a218f35a7d",
+   "invId": "487ab70e45468fde3d8580a218f35a7d",
+   "type": "edition",
+   "originalLang": "en",
+   "labels": {
+    "fromclaims": "Halo"
+   },
+   "descriptions": {
+    "fromclaims": "New Blood"
+   },
+   "claims": {
+    "wdt:P648": [
+     "OL33532221M"
+    ],
+    "wdt:P1104": [
+     200
+    ],
+    "wdt:P1476": [
+     "Halo"
+    ],
+    "wdt:P1680": [
+     "New Blood"
+    ],
+    "wdt:P577": [
+     "2015"
+    ],
+    "wdt:P212": [
+     "978-1-4767-9670-3"
+    ],
+    "wdt:P957": [
+     "1-4767-9670-X"
+    ],
+    "wdt:P31": [
+     "wd:Q3331189"
+    ],
+    "wdt:P629": [
+     "inv:487ab70e45468fde3d8580a218f3528c"
+    ]
+   },
+   "image": {
+    "url": "/img/entities/c056eef38119185e888898b0549ed7346ba3a246"
+   }
+  }
+ },
+ "redirects": {
+  "isbn:9781476796703": "inv:487ab70e45468fde3d8580a218f35a7d"
+ }
+}

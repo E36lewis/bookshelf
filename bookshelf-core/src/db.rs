@@ -98,6 +98,12 @@ const MIGRATIONS: &[&str] = &[
     ALTER TABLE books ADD COLUMN edited_fields TEXT NOT NULL DEFAULT '';
     ALTER TABLE books ADD COLUMN edited_at TEXT;
     "#,
+    // 7: the sources a profile searches every time (#43), by name,
+    // comma-separated (`open_library,crossref`; see models::Provider::key).
+    // Empty is the usual ones.
+    r#"
+    ALTER TABLE user_settings ADD COLUMN search_sources TEXT NOT NULL DEFAULT '';
+    "#,
 ];
 
 pub fn open(path: &Path) -> Result<Connection> {

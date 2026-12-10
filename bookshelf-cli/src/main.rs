@@ -10,7 +10,7 @@ use bookshelf_core::models::*;
 use bookshelf_core::paths::AppPaths;
 use bookshelf_core::rusqlite::Connection;
 use bookshelf_core::service;
-use bookshelf_core::sources::Sources;
+use bookshelf_core::sources::{Query, Sources};
 use chrono::NaiveDate;
 
 type Res<T> = Result<T, Box<dyn Error>>;
@@ -190,13 +190,15 @@ const MILESTONES: [(&str, Milestone); 3] = [
     ("eventually", Milestone::Eventually),
 ];
 
-/// Both sources' results; a source that failed is named on stderr.
+/// The usual sources' results; a source that failed is named on stderr.
 fn search(sources: &Sources, query: &str) -> Res<Vec<NewBook>> {
-    let outcome = sources.search(query)?;
-    for (source, e) in &outcome.failures {
+    let search = sources
+        .search(&Query::anything(query), &Provider::usual())
+        .into_result()?;
+    for (source, e) in search.failures() {
         eprintln!("{} unavailable: {}", source.name(), e.user_message());
     }
-    Ok(outcome.results)
+    Ok(search.results())
 }
 
 fn print_list(conn: &Connection, user_id: &str, label: &str, m: Milestone) -> Res<()> {

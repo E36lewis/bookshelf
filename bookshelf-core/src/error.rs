@@ -89,17 +89,27 @@ fn network_sentence(e: &reqwest::Error) -> String {
 
 /// Which service a failed request was for, and its site, by the URL's
 /// host (never the rest of the URL, which can hold a search). Open Library
-/// unless it's plainly Google's.
+/// unless it's plainly another source's.
 fn service_of(e: &reqwest::Error) -> (&'static str, &'static str) {
     let host = e.url().and_then(|u| u.host_str()).unwrap_or_default();
-    let google = ["google.com", "googleapis.com", "googleusercontent.com"]
+    service_of_host(host)
+}
+
+fn service_of_host(host: &str) -> (&'static str, &'static str) {
+    const SERVICES: [(&str, &str); 6] = [
+        ("inventaire.io", "Inventaire"),
+        ("loc.gov", "the Library of Congress"),
+        ("dnb.de", "the German National Library"),
+        ("bnf.fr", "the French National Library"),
+        ("crossref.org", "Crossref"),
+        ("hathitrust.org", "HathiTrust"),
+    ];
+    SERVICES
         .iter()
-        .any(|d| host == *d || host.ends_with(&format!(".{d}")));
-    if google {
-        ("Google Books", "www.googleapis.com")
-    } else {
-        ("Open Library", "openlibrary.org")
-    }
+        .find(|(site, _)| host == *site || host.ends_with(&format!(".{site}")))
+        .map_or(("Open Library", "openlibrary.org"), |&(site, name)| {
+            (name, site)
+        })
 }
 
 /// reqwest's message without the URL part.
@@ -120,6 +130,24 @@ impl WithoutUrlText for reqwest::Error {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_failed_request_names_its_source() {
+        assert_eq!(service_of_host("inventaire.io").0, "Inventaire");
+        assert_eq!(service_of_host("www.loc.gov").0, "the Library of Congress");
+        assert_eq!(
+            service_of_host("services.dnb.de").0,
+            "the German National Library"
+        );
+        assert_eq!(
+            service_of_host("catalogue.bnf.fr").0,
+            "the French National Library"
+        );
+        assert_eq!(service_of_host("api.crossref.org").0, "Crossref");
+        assert_eq!(service_of_host("catalog.hathitrust.org").0, "HathiTrust");
+        assert_eq!(service_of_host("covers.openlibrary.org").0, "Open Library");
+        assert_eq!(service_of_host("notinventaire.io").0, "Open Library");
+    }
 
     #[test]
     fn invalid_shows_its_own_message() {

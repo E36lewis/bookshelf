@@ -9,6 +9,7 @@ use serde_json::Value;
 
 use crate::edits::plain_isbn;
 use crate::models::{Book, BookUpdate, NewBook, Provider};
+use crate::sources::{Query, SearchBy, Source};
 use crate::thumbnails::Thumbnails;
 use crate::{covers, Error, Result};
 
@@ -124,27 +125,31 @@ impl OpenLibrary {
         Ok(same(self.search_with(&[("q", &key)], 1)?))
     }
 
-    /// The best match for an ISBN (10 or 13 digits, any spacing).
-    pub fn find_by_isbn(&self, isbn: &str) -> Result<Option<NewBook>> {
-        let Some(isbn) = plain_isbn(isbn) else {
-            return Ok(None);
-        };
-        Ok(self
-            .search_with(&[("q", &format!("isbn:{isbn}"))], 1)?
-            .into_iter()
-            .next())
-    }
-
-    /// The best match for a title and, if known, an author.
-    pub fn find_by_title(&self, title: &str, author: Option<&str>) -> Result<Option<NewBook>> {
-        if title.trim().is_empty() {
-            return Ok(None);
+    /// A search by anything, title (and author), author or ISBN, with its
+    /// own fields: `q`, `title` and `author`, and `isbn:` in `q`.
+    pub fn search_query(&self, query: &Query, limit: usize) -> Result<Vec<NewBook>> {
+        let text = query.text.as_str();
+        if text.is_empty() {
+            return Ok(vec![]);
         }
-        let mut params = vec![("title", title)];
-        if let Some(author) = author.filter(|a| !a.trim().is_empty()) {
+        let isbn;
+        let mut params = vec![];
+        match query.by {
+            SearchBy::Anything => params.push(("q", text)),
+            SearchBy::Title => params.push(("title", text)),
+            SearchBy::Author => params.push(("author", text)),
+            SearchBy::Isbn => {
+                let Some(plain) = plain_isbn(text) else {
+                    return Ok(vec![]);
+                };
+                isbn = format!("isbn:{plain}");
+                params.push(("q", &isbn));
+            }
+        }
+        if let Some(author) = query.author.as_deref() {
             params.push(("author", author));
         }
-        Ok(self.search_with(&params, 1)?.into_iter().next())
+        self.search_with(&params, limit)
     }
 
     fn search_with(&self, params: &[(&str, &str)], limit: usize) -> Result<Vec<NewBook>> {
@@ -200,7 +205,7 @@ impl OpenLibrary {
     /// once; more wait their turn. Call from a worker thread.
     ///
     /// The same as `Sources::thumbnail` with the cover's URL, which also
-    /// takes Google Books covers; they share what's kept.
+    /// takes the other sources' covers; they share what's kept.
     pub fn search_thumbnail(&self, cover_id: i64) -> Result<Option<Vec<u8>>> {
         if cover_id <= 0 {
             return Err(Error::Invalid(format!("not a cover id: {cover_id}")));
@@ -251,6 +256,70 @@ impl OpenLibrary {
             return Ok(None);
         }
         Ok(Some(read_json(resp, SOURCE)?))
+    }
+}
+
+impl Source for OpenLibrary {
+    fn search(&self, query: &Query) -> Result<Vec<NewBook>> {
+        self.search_query(query, 12)
+    }
+
+    fn first(&self, query: &Query) -> Result<Option<NewBook>> {
+        Ok(self.search_query(query, 1)?.into_iter().next())
+    }
+
+    fn find_by_id(&self, book: &Book) -> Result<Option<NewBook>> {
+        self.find_by_key(&book.external_id, book.isbn.as_deref())
+    }
+
+    /// The long description, and a cover when the edition it matched has
+    /// none (from another edition of the same title and subtitle).
+    fn details(&self, mut picked: NewBook) -> NewBook {
+        if picked.description.is_none() {
+            picked.description = self
+                .description_for(&picked.external_id)
+                .unwrap_or_else(|e| {
+                    log::warn!("description fetch failed: {e}");
+                    None
+                });
+        }
+        if picked.cover_url.is_none() && picked.edition_key.is_some() {
+            let found = self
+                .edition_cover(
+                    &picked.external_id,
+                    &picked.title,
+                    picked.subtitle.as_deref(),
+                )
+                .unwrap_or_else(|e| {
+                    log::warn!("edition cover lookup failed: {e}");
+                    None
+                });
+            if let Some(id) = found {
+                picked.cover_id = Some(id);
+                picked.cover_url = Some(cover_url(id));
+                picked.thumbnail_url = picked.cover_url.clone();
+            }
+        }
+        picked
+    }
+
+    fn refresh(&self, book: &Book) -> Result<Option<BookUpdate>> {
+        self.refresh_work(book)
+    }
+
+    /// An Open Library cover image, as search results give them.
+    fn owns_image(&self, url: &str) -> bool {
+        reqwest::Url::parse(url).is_ok_and(|u| {
+            u.scheme() == "https"
+                && u.port().is_none()
+                && u.username().is_empty()
+                && u.password().is_none()
+                && u.host_str() == Some("covers.openlibrary.org")
+        })
+    }
+
+    fn fetch_image_capped(&self, url: &str, max: u64) -> Result<Option<(Vec<u8>, String)>> {
+        OpenLibrary::fetch_image_capped(self, url, max)
     }
 }
 
@@ -407,6 +476,7 @@ fn parse_doc(doc: &Value) -> NewBook {
             .and_then(|e| e["key"].as_str())
             .filter(|k| is_edition_key(k))
             .map(str::to_owned),
+        open_library_ids: vec![],
     }
 }
 
@@ -806,8 +876,8 @@ mod tests {
         assert_eq!(agent("https://openlibrary.org/search.json"), with);
         assert_eq!(agent("https://covers.openlibrary.org/b/id/1-M.jpg"), with);
         for elsewhere in [
-            "https://books.google.com/books/content?id=X",
-            "https://www.googleapis.com/books/v1/volumes",
+            "https://inventaire.io/api/search",
+            "https://www.loc.gov/books/",
             "https://openlibrary.org.evil.example/x",
             "https://archive.org/x.jpg",
         ] {

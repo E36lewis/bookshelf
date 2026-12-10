@@ -1,5 +1,5 @@
-//! Bookshelf core: database, models, Open Library and Google Books
-//! clients, cover storage.
+//! Bookshelf core: database, models, the book sources (Open Library,
+//! Inventaire and the backups) and cover storage.
 //! No UI code lives here. The GTK front end calls into this crate.
 //!
 //! Threading: `rusqlite::Connection` is not `Sync`. Each thread (UI thread,
@@ -7,14 +7,21 @@
 //! mode makes that safe.
 
 pub mod backup;
+pub mod bnf;
 pub mod covers;
+pub mod crossref;
 pub mod db;
+pub mod dnb;
 pub mod edits;
 pub mod error;
 pub mod export;
-pub mod googlebooks;
+mod fetch;
+pub mod hathitrust;
+pub mod inventaire;
+pub mod loc;
 pub mod logging;
 pub mod manual;
+mod marc;
 pub mod mdedit;
 pub mod models;
 pub mod openlibrary;

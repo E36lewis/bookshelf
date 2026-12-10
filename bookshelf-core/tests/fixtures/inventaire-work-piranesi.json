@@ -1,0 +1,76 @@
+{
+ "entities": {
+  "wd:Q99434216": {
+   "uri": "wd:Q99434216",
+   "wdId": "Q99434216",
+   "type": "work",
+   "originalLang": "en",
+   "labels": {
+    "en": "Piranesi"
+   },
+   "descriptions": {
+    "en": "2020 novel by Susanna Clarke"
+   },
+   "claims": {
+    "wdt:P31": [
+     "wd:Q7725634"
+    ],
+    "wdt:P577": [
+     "2020-09-15"
+    ],
+    "wdt:P648": [
+     "OL20893680W"
+    ],
+    "wdt:P50": [
+     "wd:Q232772"
+    ],
+    "wdt:P1476": [
+     "Piranesi"
+    ]
+   },
+   "image": {
+    "url": "/img/entities/d5066fbbb034b11388ef098622c95dbdb07c89e9"
+   },
+   "sitelinks": {
+    "enwiki": {
+     "title": "Piranesi (novel)",
+     "badges": []
+    }
+   }
+  },
+  "wd:Q568642": {
+   "uri": "wd:Q568642",
+   "wdId": "Q568642",
+   "type": "publisher",
+   "labels": {
+    "en": "Bloomsbury Publishing"
+   },
+   "descriptions": {
+    "en": "British worldwide publishing house founded in 1986"
+   },
+   "claims": {
+    "wdt:P31": [
+     "wd:Q1320047",
+     "wd:Q891723",
+     "wd:Q167037",
+     "wd:Q219577"
+    ]
+   },
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Bloomsbury%20wordmark.svg?width=1280",
+    "file": "Bloomsbury wordmark.svg",
+    "credits": {
+     "text": "Wikimedia Commons",
+     "url": "https://commons.wikimedia.org/wiki/File:Bloomsbury wordmark.svg"
+    }
+   },
+   "sitelinks": {
+    "enwiki": {
+     "title": "Bloomsbury Publishing",
+     "badges": []
+    }
+   }
+  }
+ },
+ "redirects": {}
+}

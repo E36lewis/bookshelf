@@ -11,24 +11,75 @@ use crate::{Error, Result};
 /// Value of the Rails `provider` enum for Open Library.
 /// TODO: confirm against the Rails Book model when we migrate data.
 pub const PROVIDER_OPEN_LIBRARY: i32 = 0;
-/// Google Books. The Rails import defines no other value (it reads the
-/// column as a number and defaults a missing one to 0), so 1 is free.
-pub const PROVIDER_GOOGLE_BOOKS: i32 = 1;
+/// Inventaire. The Rails import defines no other value (it reads the
+/// column as a number and defaults a missing one to 0), so the rest are
+/// free. A new source takes the next number; a number is never reused.
+pub const PROVIDER_INVENTAIRE: i32 = 1;
+/// A book the user added by hand, from no source.
+pub const PROVIDER_BY_HAND: i32 = 2;
+pub const PROVIDER_LIBRARY_OF_CONGRESS: i32 = 3;
+pub const PROVIDER_GERMAN_NATIONAL_LIBRARY: i32 = 4;
+pub const PROVIDER_FRENCH_NATIONAL_LIBRARY: i32 = 5;
+pub const PROVIDER_CROSSREF: i32 = 6;
+pub const PROVIDER_HATHITRUST: i32 = 7;
 
-/// Where a book's details came from: the `provider` column.
+/// Where a book's details came from: the `provider` column. Every one
+/// but `ByHand` is a source to search. Adding a source means a variant
+/// here (with its stored number, names, note and marker below), a client
+/// (see `sources::Source`), and its arm in `Sources::client`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Provider {
     #[default]
     OpenLibrary,
-    GoogleBooks,
+    Inventaire,
+    /// Added by hand: from no source (see `edits::add_book`).
+    ByHand,
+    LibraryOfCongress,
+    GermanNationalLibrary,
+    FrenchNationalLibrary,
+    Crossref,
+    HathiTrust,
+}
+
+/// How a source's results are marked in the result list, beside "From
+/// Open Library" and the like, so the two usual sources' results can be
+/// told apart at a glance without relying on color alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Marker {
+    /// A filled round dot: Open Library.
+    Dot,
+    /// A filled square: Inventaire.
+    Square,
+    /// An outline only (a ring): the backup sources.
+    Outline,
+    /// No marker: a book added by hand.
+    Hidden,
 }
 
 impl Provider {
+    /// Every source to search, in the order the apps list them and merge
+    /// their results: the usual two first. (`ByHand` is no source.)
+    pub const ALL: [Provider; 7] = [
+        Provider::OpenLibrary,
+        Provider::Inventaire,
+        Provider::LibraryOfCongress,
+        Provider::GermanNationalLibrary,
+        Provider::FrenchNationalLibrary,
+        Provider::Crossref,
+        Provider::HathiTrust,
+    ];
+
     /// The value kept in `books.provider`.
     pub fn as_stored(self) -> i32 {
         match self {
             Provider::OpenLibrary => PROVIDER_OPEN_LIBRARY,
-            Provider::GoogleBooks => PROVIDER_GOOGLE_BOOKS,
+            Provider::Inventaire => PROVIDER_INVENTAIRE,
+            Provider::ByHand => PROVIDER_BY_HAND,
+            Provider::LibraryOfCongress => PROVIDER_LIBRARY_OF_CONGRESS,
+            Provider::GermanNationalLibrary => PROVIDER_GERMAN_NATIONAL_LIBRARY,
+            Provider::FrenchNationalLibrary => PROVIDER_FRENCH_NATIONAL_LIBRARY,
+            Provider::Crossref => PROVIDER_CROSSREF,
+            Provider::HathiTrust => PROVIDER_HATHITRUST,
         }
     }
 
@@ -36,24 +87,113 @@ impl Provider {
     /// as Open Library, where every older book came from.
     pub fn from_stored(n: i32) -> Self {
         match n {
-            PROVIDER_GOOGLE_BOOKS => Provider::GoogleBooks,
+            PROVIDER_INVENTAIRE => Provider::Inventaire,
+            PROVIDER_BY_HAND => Provider::ByHand,
+            PROVIDER_LIBRARY_OF_CONGRESS => Provider::LibraryOfCongress,
+            PROVIDER_GERMAN_NATIONAL_LIBRARY => Provider::GermanNationalLibrary,
+            PROVIDER_FRENCH_NATIONAL_LIBRARY => Provider::FrenchNationalLibrary,
+            PROVIDER_CROSSREF => Provider::Crossref,
+            PROVIDER_HATHITRUST => Provider::HathiTrust,
             _ => Provider::OpenLibrary,
         }
     }
 
-    /// Its name for people: "Open Library", "Google Books".
+    /// Its name in settings (the "search these every time" list).
+    pub fn key(self) -> &'static str {
+        match self {
+            Provider::OpenLibrary => "open_library",
+            Provider::Inventaire => "inventaire",
+            Provider::ByHand => "by_hand",
+            Provider::LibraryOfCongress => "library_of_congress",
+            Provider::GermanNationalLibrary => "german_national_library",
+            Provider::FrenchNationalLibrary => "french_national_library",
+            Provider::Crossref => "crossref",
+            Provider::HathiTrust => "hathitrust",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .chain([Provider::ByHand])
+            .find(|p| p.key() == key)
+    }
+
+    /// Its name for people: "Open Library", "Inventaire". For the pill,
+    /// "From {name}"; a book added by hand reads "Added by hand" instead
+    /// (see [`Provider::pill`]).
     pub fn name(self) -> &'static str {
         match self {
             Provider::OpenLibrary => "Open Library",
-            Provider::GoogleBooks => "Google Books",
+            Provider::Inventaire => "Inventaire",
+            Provider::ByHand => "Added by hand",
+            Provider::LibraryOfCongress => "Library of Congress",
+            Provider::GermanNationalLibrary => "German National Library",
+            Provider::FrenchNationalLibrary => "French National Library",
+            Provider::Crossref => "Crossref",
+            Provider::HathiTrust => "HathiTrust",
         }
+    }
+
+    /// The source pill's words: "From Open Library", or "Added by hand".
+    pub fn pill(self) -> String {
+        match self {
+            Provider::ByHand => self.name().to_owned(),
+            _ => format!("From {}", self.name()),
+        }
+    }
+
+    /// One line about it, for the list of sources to pick from.
+    pub fn note(self) -> &'static str {
+        match self {
+            Provider::OpenLibrary => "Most books, with covers and descriptions",
+            Provider::Inventaire => "Open data from Wikidata · best for well-known books",
+            Provider::ByHand => "Details you entered yourself",
+            Provider::LibraryOfCongress => "US library catalogue · slow, up to 30 s · no covers",
+            Provider::GermanNationalLibrary => "Best for German books · no covers",
+            Provider::FrenchNationalLibrary => "Best for French books · no covers",
+            Provider::Crossref => "Academic and research books",
+            Provider::HathiTrust => "ISBN searches only",
+        }
+    }
+
+    /// Whether it's one of the usual sources: searched every time unless
+    /// the profile picked others (`models::search_sources`). The rest are
+    /// the backups.
+    pub fn is_usual(self) -> bool {
+        matches!(self, Provider::OpenLibrary | Provider::Inventaire)
+    }
+
+    /// Whether it's a source to search (everything but `ByHand`).
+    pub fn is_searchable(self) -> bool {
+        self != Provider::ByHand
+    }
+
+    /// How its results are marked (see [`Marker`]).
+    pub fn marker(self) -> Marker {
+        match self {
+            Provider::OpenLibrary => Marker::Dot,
+            Provider::Inventaire => Marker::Square,
+            Provider::ByHand => Marker::Hidden,
+            _ => Marker::Outline,
+        }
+    }
+
+    /// The usual sources, in order.
+    pub fn usual() -> Vec<Provider> {
+        Self::ALL.into_iter().filter(|p| p.is_usual()).collect()
+    }
+
+    /// The backup sources: every one that isn't usual.
+    pub fn backups() -> Vec<Provider> {
+        Self::ALL.into_iter().filter(|p| !p.is_usual()).collect()
     }
 }
 
 /// Default accent color: the link blue from the shared palette.
 pub const DEFAULT_ACCENT: &str = "#2d71e5";
 
-fn new_id() -> String {
+pub(crate) fn new_id() -> String {
     Uuid::new_v4().to_string()
 }
 
@@ -226,6 +366,55 @@ pub fn set_app_setting(conn: &Connection, key: &str, value: Option<&str>) -> Res
 
 // ------------------------------------------------------------- settings
 
+/// The sources a profile searches every time ("search these every
+/// time"), in `Provider::ALL` order: the usual ones unless it picked
+/// others. Names it doesn't know (a source since removed) are skipped.
+pub fn search_sources(conn: &Connection, user_id: &str) -> Result<Vec<Provider>> {
+    let stored: String = conn
+        .query_row(
+            "SELECT search_sources FROM user_settings WHERE user_id = ?1",
+            [user_id],
+            |r| r.get(0),
+        )
+        .optional()?
+        .unwrap_or_default();
+    let picked: Vec<Provider> = stored.split(',').filter_map(Provider::from_key).collect();
+    let sources: Vec<Provider> = Provider::ALL
+        .into_iter()
+        .filter(|p| picked.contains(p))
+        .collect();
+    Ok(if sources.is_empty() {
+        Provider::usual()
+    } else {
+        sources
+    })
+}
+
+/// Saves the sources a profile searches every time. At least one;
+/// `ByHand` (no source) is ignored. The usual ones are saved as no
+/// choice, so the profile follows them if they change.
+pub fn set_search_sources(conn: &Connection, user_id: &str, sources: &[Provider]) -> Result<()> {
+    let picked: Vec<Provider> = Provider::ALL
+        .into_iter()
+        .filter(|p| sources.contains(p))
+        .collect();
+    if picked.is_empty() {
+        return Err(Error::Invalid("pick at least one source to search".into()));
+    }
+    let stored = if picked == Provider::usual() {
+        String::new()
+    } else {
+        picked.iter().map(|p| p.key()).collect::<Vec<_>>().join(",")
+    };
+    match conn.execute(
+        "UPDATE user_settings SET search_sources = ?2 WHERE user_id = ?1",
+        params![user_id, stored],
+    )? {
+        0 => Err(Error::NotFound),
+        _ => Ok(()),
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct UserSettings {
     pub user_id: String,
@@ -348,7 +537,7 @@ pub fn update_settings(conn: &Connection, s: &UserSettings) -> Result<()> {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct NewBook {
     /// Where it was found. `external_id` is that source's id: an Open
-    /// Library work key, or a Google Books volume id.
+    /// Library work key, or an Inventaire entity (`wd:Q190192`, `inv:…`).
     #[serde(default)]
     pub provider: Provider,
     pub external_id: String,
@@ -373,6 +562,11 @@ pub struct NewBook {
     /// host), for `Sources::thumbnail`. Not stored.
     #[serde(default)]
     pub thumbnail_url: Option<String>,
+    /// Open Library ids another source links this book to (a work's
+    /// `OL…W`, an edition's `OL…M`), so a search can list a book both
+    /// found once. Not stored.
+    #[serde(default)]
+    pub open_library_ids: Vec<String>,
 }
 
 impl NewBook {
@@ -465,14 +659,22 @@ pub fn find_or_create_book(conn: &Connection, nb: &NewBook) -> Result<Book> {
     if let Some(book) = existing {
         return Ok(book);
     }
+    insert_book(conn, &new_id(), nb, None)
+}
 
-    let id = new_id();
+/// Adds a book with this id, and its cover file if it has one already.
+pub(crate) fn insert_book(
+    conn: &Connection,
+    id: &str,
+    nb: &NewBook,
+    cover_path: Option<&str>,
+) -> Result<Book> {
     let now = Utc::now();
     conn.execute(
         "INSERT INTO books (id, title, subtitle, author, isbn, publisher, description,
                             published_date, page_count, cover_url, provider, external_id,
-                            created_at, updated_at)
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?13)",
+                            created_at, updated_at, cover_path)
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?13,?14)",
         params![
             id,
             nb.title,
@@ -486,10 +688,11 @@ pub fn find_or_create_book(conn: &Connection, nb: &NewBook) -> Result<Book> {
             nb.cover_url,
             nb.provider.as_stored(),
             nb.external_id,
-            now
+            now,
+            cover_path
         ],
     )?;
-    get_book(conn, &id)
+    get_book(conn, id)
 }
 
 /// Fields from a refresh. `None` means "leave what we have", so a partial
@@ -839,6 +1042,67 @@ mod tests {
             title: "Dune".into(),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn a_profile_picks_the_sources_it_searches() {
+        let conn = db::open_in_memory().unwrap();
+        let user = create_user(&conn, "Avery", None).unwrap();
+        assert_eq!(search_sources(&conn, &user.id).unwrap(), Provider::usual());
+        // Kept in the usual order, each once, without "by hand".
+        let picked = [
+            Provider::Crossref,
+            Provider::OpenLibrary,
+            Provider::ByHand,
+            Provider::Crossref,
+        ];
+        set_search_sources(&conn, &user.id, &picked).unwrap();
+        assert_eq!(
+            search_sources(&conn, &user.id).unwrap(),
+            [Provider::OpenLibrary, Provider::Crossref]
+        );
+        let stored: String = conn
+            .query_row(
+                "SELECT search_sources FROM user_settings WHERE user_id = ?1",
+                [&user.id],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(stored, "open_library,crossref");
+        // The usual ones are stored as no choice.
+        set_search_sources(&conn, &user.id, &Provider::usual()).unwrap();
+        assert_eq!(search_sources(&conn, &user.id).unwrap(), Provider::usual());
+        assert!(set_search_sources(&conn, &user.id, &[]).is_err());
+        assert!(set_search_sources(&conn, &user.id, &[Provider::ByHand]).is_err());
+        assert!(matches!(
+            set_search_sources(&conn, "nobody", &[Provider::Crossref]),
+            Err(Error::NotFound)
+        ));
+        // A name it doesn't know is skipped.
+        conn.execute(
+            "UPDATE user_settings SET search_sources = 'gone,hathitrust' WHERE user_id = ?1",
+            [&user.id],
+        )
+        .unwrap();
+        assert_eq!(
+            search_sources(&conn, &user.id).unwrap(),
+            [Provider::HathiTrust]
+        );
+    }
+
+    #[test]
+    fn every_provider_keeps_its_number_and_name() {
+        for p in Provider::ALL.into_iter().chain([Provider::ByHand]) {
+            assert_eq!(Provider::from_stored(p.as_stored()), p);
+            assert_eq!(Provider::from_key(p.key()), Some(p));
+        }
+        assert_eq!(Provider::Inventaire.as_stored(), 1, "fixed forever");
+        assert_eq!(Provider::ByHand.as_stored(), 2);
+        assert_eq!(Provider::from_stored(99), Provider::OpenLibrary);
+        assert_eq!(Provider::ByHand.pill(), "Added by hand");
+        assert_eq!(Provider::Inventaire.pill(), "From Inventaire");
+        assert!(!Provider::ALL.contains(&Provider::ByHand));
+        assert_eq!(Provider::backups().len(), 5);
     }
 
     #[test]

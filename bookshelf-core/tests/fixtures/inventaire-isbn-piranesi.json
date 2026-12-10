@@ -1,0 +1,53 @@
+{
+ "entities": {
+  "wd:Q126022208": {
+   "uri": "wd:Q126022208",
+   "invId": "bc897598715ff40f8c3306339a245a2b",
+   "wdId": "Q126022208",
+   "type": "edition",
+   "originalLang": "en",
+   "labels": {
+    "en": "Piranesi"
+   },
+   "descriptions": {
+    "en": "first edition hardcover"
+   },
+   "claims": {
+    "wdt:P31": [
+     "wd:Q3331189"
+    ],
+    "wdt:P123": [
+     "wd:Q568642"
+    ],
+    "wdt:P212": [
+     "978-1-63557-563-7"
+    ],
+    "wdt:P577": [
+     "2020-09-15"
+    ],
+    "wdt:P629": [
+     "wd:Q99434216"
+    ],
+    "wdt:P648": [
+     "OL28439584M"
+    ],
+    "wdt:P957": [
+     "1-63557-563-X"
+    ],
+    "wdt:P1104": [
+     272
+    ],
+    "wdt:P1476": [
+     "Piranesi"
+    ]
+   },
+   "image": {
+    "url": "/img/entities/223bd3b5eb4f0ae769891578e74be75d2413a8cc"
+   },
+   "sitelinks": {}
+  }
+ },
+ "redirects": {
+  "isbn:9781635575637": "wd:Q126022208"
+ }
+}

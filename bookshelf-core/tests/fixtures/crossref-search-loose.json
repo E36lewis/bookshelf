@@ -1,0 +1,138 @@
+{
+ "status": "ok",
+ "message-type": "work-list",
+ "message-version": "1.0.0",
+ "message": {
+  "total-results": 10492,
+  "items": [
+   {
+    "publisher": "Routledge",
+    "DOI": "10.4324/9780203074510",
+    "type": "book",
+    "title": [
+     "Literacy in the Digital University"
+    ],
+    "subtitle": [
+     "Critical perspectives on learning, scholarship and technology"
+    ],
+    "editor": [
+     {
+      "given": "Robin",
+      "family": "Goodfellow",
+      "sequence": "first",
+      "role": [
+       {
+        "vocabulary": "crossref",
+        "role": "editor"
+       }
+      ]
+     },
+     {
+      "given": "Mary R.",
+      "family": "Lea",
+      "sequence": "additional",
+      "role": [
+       {
+        "vocabulary": "crossref",
+        "role": "editor"
+       }
+      ]
+     }
+    ],
+    "issued": {
+     "date-parts": [
+      [
+       2013,
+       10,
+       8
+      ]
+     ]
+    },
+    "ISBN": [
+     "9780203074510"
+    ]
+   },
+   {
+    "publisher": "Macmillan Education UK",
+    "DOI": "10.1007/978-1-349-11044-5",
+    "type": "book",
+    "title": [
+     "Molecular Dynamics"
+    ],
+    "editor": [
+     {
+      "given": "Julia M.",
+      "family": "Goodfellow",
+      "sequence": "first",
+      "role": [
+       {
+        "vocabulary": "crossref",
+        "role": "editor"
+       }
+      ]
+     }
+    ],
+    "issued": {
+     "date-parts": [
+      [
+       1991
+      ]
+     ]
+    },
+    "ISBN": [
+     "9781349110469",
+     "9781349110445"
+    ]
+   },
+   {
+    "publisher": "Routledge",
+    "DOI": "10.4324/9781315815527",
+    "type": "book",
+    "title": [
+     "Cities and Development"
+    ],
+    "author": [
+     {
+      "given": "Sean",
+      "family": "Fox",
+      "sequence": "first",
+      "role": [
+       {
+        "vocabulary": "crossref",
+        "role": "author"
+       }
+      ]
+     },
+     {
+      "given": "Tom",
+      "family": "Goodfellow",
+      "sequence": "additional",
+      "role": [
+       {
+        "vocabulary": "crossref",
+        "role": "author"
+       }
+      ]
+     }
+    ],
+    "issued": {
+     "date-parts": [
+      [
+       2016,
+       2,
+       11
+      ]
+     ]
+    },
+    "ISBN": [
+     "9781315815527"
+    ]
+   }
+  ],
+  "items-per-page": 3,
+  "query": {
+   "start-index": 0,
+   "search-terms": null
+  }
+ }
+}

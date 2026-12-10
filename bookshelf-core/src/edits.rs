@@ -12,7 +12,7 @@
 use chrono::Utc;
 use rusqlite::{params, Connection};
 
-use crate::models::{self, Book, NewBook};
+use crate::models::{self, Book, NewBook, Provider};
 use crate::paths::AppPaths;
 use crate::{covers, Error, Result};
 
@@ -368,6 +368,58 @@ pub fn save_edit(
     }
 }
 
+/// Adds a book by hand, from the details the user entered (the edit
+/// form's fields and checks, cover included). Its source is "Added by
+/// hand" (`Provider::ByHand`), with a new id of its own, so it's never
+/// one source's book. Every field it has is the user's own; it isn't
+/// marked as edited, as nothing was changed (see `compare`).
+pub fn add_book(conn: &Connection, paths: &AppPaths, edit: &BookEdit) -> Result<Book> {
+    let (book_id, cover) = prepare_new_book(paths, edit)?;
+    save_new_book(conn, paths, &book_id, edit, cover)
+}
+
+/// `add_book`'s file step, for callers that hold a lock for the database
+/// (the FFI): checks the details, picks the new book's id, and stores its
+/// cover image. Returns the id and the cover's file name, for
+/// `save_new_book`.
+pub fn prepare_new_book(paths: &AppPaths, edit: &BookEdit) -> Result<(String, Option<String>)> {
+    let book_id = models::new_id();
+    let cover = prepare_edit(paths, &book_id, edit)?;
+    Ok((book_id, cover))
+}
+
+/// `add_book`'s database step. If it fails, the cover file is deleted.
+pub fn save_new_book(
+    conn: &Connection,
+    paths: &AppPaths,
+    book_id: &str,
+    edit: &BookEdit,
+    cover: Option<String>,
+) -> Result<Book> {
+    let saved = checked(edit).and_then(|v| {
+        let book = NewBook {
+            provider: Provider::ByHand,
+            external_id: book_id.to_owned(),
+            title: v.title.unwrap_or_default(),
+            subtitle: v.subtitle,
+            author: v.author,
+            isbn: v.isbn,
+            publisher: v.publisher,
+            description: v.description,
+            published_date: v.published_date,
+            page_count: v.page_count,
+            ..NewBook::default()
+        };
+        models::insert_book(conn, book_id, &book, cover.as_deref())
+    });
+    if saved.is_err() {
+        if let Some(file) = &cover {
+            covers::remove(paths, file);
+        }
+    }
+    saved
+}
+
 /// Writes an edit. Returns the book and the cover file it no longer uses.
 fn write_edit(
     conn: &Connection,
@@ -525,7 +577,9 @@ pub fn compare(book: &Book, candidate: &NewBook) -> Vec<FieldComparison> {
                 )
             };
             let offered = !same && then.is_some();
-            let edited = book.edited.contains(field);
+            // A book added by hand is all the user's own.
+            let edited =
+                book.edited.contains(field) || (book.source() == Provider::ByHand && now.is_some());
             // The cover counts as empty without a file, even with a URL.
             let empty = now.is_none();
             FieldComparison {
@@ -831,6 +885,83 @@ mod tests {
     }
 
     #[test]
+    fn a_book_added_by_hand_is_all_the_users() {
+        let (_dir, paths, conn) = setup();
+        let edit = BookEdit {
+            title: "  The Notebook  ".into(),
+            author: Some("Ann Example".into()),
+            isbn: Some("978-0-441-01359-3".into()),
+            page_count: Some(120),
+            cover: CoverEdit::Image(png(180, 270)),
+            ..BookEdit::default()
+        };
+        let book = add_book(&conn, &paths, &edit).unwrap();
+        assert_eq!(book.source(), Provider::ByHand);
+        assert_eq!(book.external_id, book.id, "an id of its own");
+        assert_eq!(book.title, "The Notebook");
+        assert_eq!(book.isbn.as_deref(), Some("9780441013593"));
+        assert!(book.edited.is_empty(), "not shown as edited");
+        assert_eq!(book.edited_at, None);
+        let file = book.cover_path.clone().unwrap();
+        assert!(file.starts_with(&book.id), "{file}");
+        assert!(paths.cover_file(&file).exists());
+        // Another with the same details is another book.
+        let again = add_book(
+            &conn,
+            &paths,
+            &BookEdit {
+                cover: CoverEdit::Keep,
+                ..edit.clone()
+            },
+        )
+        .unwrap();
+        assert_ne!(again.id, book.id);
+
+        // "Update from a source…": what the user entered is theirs (offered,
+        // not ticked); gaps are ticked.
+        let rows = compare(&book, &candidate());
+        let author = by_field(&rows, BookField::Author);
+        assert!(author.offered && author.edited && !author.ticked);
+        let publisher = by_field(&rows, BookField::Publisher);
+        assert!(publisher.ticked && !publisher.edited);
+        let b = apply_match(
+            &conn,
+            &paths,
+            &book.id,
+            &candidate(),
+            &[BookField::Publisher],
+            None,
+        )
+        .unwrap();
+        assert_eq!(b.publisher.as_deref(), Some("Ace"));
+        assert_eq!(b.source(), Provider::ByHand, "still added by hand");
+
+        // Bad details are refused whole: no book, no file.
+        let before = std::fs::read_dir(&paths.covers_dir).unwrap().count();
+        for bad in [
+            BookEdit {
+                title: " ".into(),
+                cover: CoverEdit::Image(png(10, 10)),
+                ..BookEdit::default()
+            },
+            BookEdit {
+                isbn: Some("123".into()),
+                ..edit.clone()
+            },
+        ] {
+            assert!(add_book(&conn, &paths, &bad).is_err());
+        }
+        assert_eq!(
+            std::fs::read_dir(&paths.covers_dir).unwrap().count(),
+            before
+        );
+        let n: i64 = conn
+            .query_row("SELECT COUNT(*) FROM books", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(n, 2);
+    }
+
+    #[test]
     fn a_refresh_never_replaces_an_edit() {
         let (_dir, paths, conn) = setup();
         let book = saved(&conn);
@@ -860,8 +991,8 @@ mod tests {
 
     fn candidate() -> NewBook {
         NewBook {
-            provider: models::Provider::GoogleBooks,
-            external_id: "abcDEF123".into(),
+            provider: models::Provider::Inventaire,
+            external_id: "wd:Q190192".into(),
             title: "Dune".into(),
             subtitle: Some("Deluxe Edition".into()),
             author: Some("Frank  Herbert".into()),
@@ -869,7 +1000,7 @@ mod tests {
             published_date: Some("1990".into()),
             page_count: Some(896),
             isbn: Some("0441013597".into()),
-            cover_url: Some("https://books.google.com/books/content?id=abcDEF123".into()),
+            cover_url: Some("https://inventaire.io/img/entities/600x900/a936e0978d400fb13e0c0a2527d345a56b799e54".into()),
             ..NewBook::default()
         }
     }
