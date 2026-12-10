@@ -6,6 +6,22 @@ move a responsibility, update its line here in the same commit.
 
 `docs/code-guide/` is the human code guide. Agents must not read or edit it.
 
+## The code is the truth
+
+This map only says where to look. It does not prove what the code does.
+- Before you change a file, or say what it does, read the code itself: the
+  function bodies, their callers and their tests. Never act on a line here
+  or on a comment alone.
+- If the code disagrees with this map, the code wins. Fix the map in the
+  same commit.
+- Comments are being removed from the code, and they may be stale until
+  then. Don't trust them, and don't add explanatory comments. Make the code
+  say it with clear names, small functions and tests. Only comments that
+  tools need stay: lint switches, `SAFETY:`, licence headers and Actions
+  `# vX` pins.
+- To see whether a change is safe, find every caller (`grep -rn name`) and
+  the tests that cover it before you edit.
+
 ## Shape
 
 One Rust core with three native front ends:
