@@ -130,7 +130,7 @@ public sealed partial class WriterPage : BookshelfPage, IGuardsClose
             Editor.Document.Selection.SetRange(writing.Text.Length, writing.Text.Length);
             if (settings.FocusDefault) SetFocusMode(true, announce: false);
             // Ready to type. After layout: focus asked for during navigation can be lost.
-            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => Editor.Focus(FocusState.Keyboard));
+            FocusEditorOnceLoaded();
         }
         catch (CoreException ex)
         {
@@ -153,6 +153,31 @@ public sealed partial class WriterPage : BookshelfPage, IGuardsClose
     {
         base.OnNavigatedFrom(e);
         Shell.SetFullScreen(false);
+    }
+
+    /// <summary>
+    /// Puts the focus in the editor once it's in the window. A low-priority
+    /// callback alone can run before the page's first layout, when the editor
+    /// can't take the focus yet; it then stayed on the header's Back button,
+    /// where the last page's focus had fallen (seen in CI, now and then). So
+    /// it waits for the editor to load, and asks again a few times if refused.
+    /// </summary>
+    private void FocusEditorOnceLoaded(int tries = 5)
+    {
+        if (!Editor.IsLoaded)
+        {
+            void OnLoaded(object sender, RoutedEventArgs e)
+            {
+                Editor.Loaded -= OnLoaded;
+                FocusEditorOnceLoaded(tries);
+            }
+            Editor.Loaded += OnLoaded;
+            return;
+        }
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            if (Editor.IsEnabled && !Editor.Focus(FocusState.Keyboard) && tries > 1) FocusEditorOnceLoaded(tries - 1);
+        });
     }
 
     // ---- layout -----------------------------------------------------------------
