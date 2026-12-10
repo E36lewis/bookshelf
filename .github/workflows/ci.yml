@@ -91,7 +91,8 @@ jobs:
         with:
           persist-credentials: false
       - name: GTK 4 and libadwaita
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgtk-4-dev libadwaita-1-dev
+        # Xvfb, xauth and a font: an off-screen display for the writer's GTK test.
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgtk-4-dev libadwaita-1-dev xvfb xauth fonts-dejavu-core
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
           toolchain: 1.98.1
@@ -100,7 +101,13 @@ jobs:
       - name: Clippy (all crates, all features)
         run: cargo clippy --workspace --all-targets --all-features -- -D warnings
       - name: Test (all crates, all features)
-        run: cargo test --workspace --all-features
+        # BOOKSHELF_GTK_TESTS turns on the tests that open a window
+        # (bookshelf-app/src/writer.rs); Xvfb gives them a display.
+        env:
+          BOOKSHELF_GTK_TESTS: "1"
+          GDK_BACKEND: x11
+          GSK_RENDERER: cairo
+        run: xvfb-run -a --server-args="-screen 0 1280x1024x24" cargo test --workspace --all-features
 
   dotnet-linux:
     # Draft PRs don't build on every push; run the workflow by hand when ready.

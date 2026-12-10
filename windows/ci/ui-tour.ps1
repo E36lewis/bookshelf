@@ -991,6 +991,8 @@ Step 'Writer: lists carry on with Enter, nest with Tab, un-nest with Shift+Tab, 
     Wait-EditorEnd "`n`n- apples" | Out-Null
 }
 Step 'Writer: the caret keeps a few lines clear of the bottom and the top' {
+    # Typing elsewhere would only show as a wrong text below; say so instead.
+    Wait-Focused 'Editor'
     # Out of the list (Enter on its new, empty item), then line after line.
     Keys '^{END}{ENTER}{ENTER}'
     Keys ((1..30 | ForEach-Object { 'row{0:D2}{{ENTER}}' -f $_ }) -join '')
