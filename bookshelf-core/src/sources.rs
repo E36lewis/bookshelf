@@ -1,23 +1,3 @@
-//! Every place to find a book (#43). Two usual sources, Open Library and
-//! Inventaire, searched every time unless the profile picked others
-//! (`models::search_sources`), and backups the user can pick: the
-//! Library of Congress, the German and French national libraries,
-//! Crossref and HathiTrust. None needs an account or a key.
-//!
-//! A search asks every picked source at once and merges what they find;
-//! each source's progress is kept apart ([`Search`]), so the apps can show
-//! it per source and list results as each answers. The other network
-//! steps (thumbnails, covers, a picked result's details, a saved book's
-//! best match) go to whichever source they're about.
-//!
-//! Each source is a client behind [`Source`]; adding one is a client, a
-//! `Provider` variant, and its arm in [`Sources::client`].
-//!
-//! Privacy: the profile's contact email goes to Open Library alone
-//! (`with_contact`). Every other source is only ever sent search text, an
-//! ISBN, a title and an author (and ids from its own answers), and image
-//! requests go to the host the image is on, with that source's client.
-
 use std::collections::HashMap;
 
 use crate::bnf::FrenchNationalLibrary;
@@ -31,10 +11,8 @@ use crate::models::{Book, BookUpdate, NewBook, Provider};
 use crate::openlibrary::{self, OpenLibrary, MAX_BODY_BYTES, MAX_THUMBNAIL_BYTES};
 use crate::{Error, Result};
 
-/// What a search looks in.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum SearchBy {
-    /// Anything: title, author, ISBN, words.
     #[default]
     Anything,
     Title,
@@ -42,8 +20,6 @@ pub enum SearchBy {
     Isbn,
 }
 
-/// One search: the text, and what to look for it in. A title search can
-/// also name an author, to narrow it ("Update from a source…" does).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Query {
     pub by: SearchBy,
@@ -64,7 +40,6 @@ impl Query {
         Self::new(SearchBy::Anything, text)
     }
 
-    /// A title, and an author if one is known.
     pub fn title_and_author(title: &str, author: Option<&str>) -> Self {
         Self {
             author: author
@@ -79,8 +54,6 @@ impl Query {
         self.text.is_empty()
     }
 
-    /// The ISBN searched for: an ISBN search's, or an "anything" search
-    /// that's only an ISBN. None for anything else (or a malformed one).
     pub fn isbn(&self) -> Option<String> {
         match self.by {
             SearchBy::Isbn | SearchBy::Anything => plain_isbn(&self.text),
@@ -88,8 +61,6 @@ impl Query {
         }
     }
 
-    /// The words a found book must hold (see `inventaire::is_relevant`),
-    /// for the sources whose search is loose.
     pub(crate) fn words(&self) -> Vec<String> {
         let mut text = self.text.clone();
         if let Some(author) = &self.author {
@@ -100,18 +71,13 @@ impl Query {
     }
 }
 
-/// Why a source wasn't asked: it can't do that kind of search. Shown as
-/// that source's status.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CantSearch {
-    /// It only looks up ISBNs (HathiTrust), and this isn't one.
     NeedsIsbn,
-    /// It can't search by this.
     By(SearchBy),
 }
 
 impl CantSearch {
-    /// As a sentence for the status: "Needs an ISBN".
     pub fn sentence(self) -> &'static str {
         match self {
             CantSearch::NeedsIsbn => "Needs an ISBN",
@@ -123,40 +89,25 @@ impl CantSearch {
     }
 }
 
-/// One place to find books: a blocking client, called from a worker
-/// thread. Every answer is untrusted: ids are checked before they go into
-/// a request, text is clipped, images come only from the source's own
-/// image host.
 pub(crate) trait Source: Send + Sync {
-    /// Why it can't run this search, if it can't. It isn't asked then.
     fn cant_search(&self, _query: &Query) -> Option<CantSearch> {
         None
     }
 
-    /// Its results for a search, best first. An error status is an
-    /// error, not "nothing found".
     fn search(&self, query: &Query) -> Result<Vec<NewBook>>;
 
-    /// Its best result for a search, when only one is wanted.
     fn first(&self, query: &Query) -> Result<Option<NewBook>> {
         Ok(self.search(query)?.into_iter().next())
     }
 
-    /// A book saved from it, looked up by its `external_id`. None if it
-    /// can't look books up by id (the ISBN, then title and author, are
-    /// tried next).
     fn find_by_id(&self, _book: &Book) -> Result<Option<NewBook>> {
         Ok(None)
     }
 
-    /// What a picked result needs that search doesn't give (a
-    /// description, a larger cover). Failures are logged, not errors.
     fn details(&self, picked: NewBook) -> NewBook {
         picked
     }
 
-    /// A saved book's details again ("Refresh"): only what the source has,
-    /// never the title or subtitle, and a cover only if the book has none.
     fn refresh(&self, book: &Book) -> Result<Option<BookUpdate>> {
         let Some(found) = best_in(self, book)? else {
             return Ok(None);
@@ -173,13 +124,10 @@ pub(crate) trait Source: Send + Sync {
         }))
     }
 
-    /// Whether an image URL is on its own image host.
     fn owns_image(&self, _url: &str) -> bool {
         false
     }
 
-    /// An image from its own image host: bytes and content type, None if
-    /// there's none, at most `max` bytes.
     fn fetch_image_capped(&self, url: &str, _max: u64) -> Result<Option<(Vec<u8>, String)>> {
         Err(Error::Invalid(format!(
             "not a cover from a book source: {url}"
@@ -187,8 +135,6 @@ pub(crate) trait Source: Send + Sync {
     }
 }
 
-/// A source's best match for a saved book: by its id if it came from
-/// there, else by its ISBN, then its title and author.
 fn best_in<S: Source + ?Sized>(source: &S, book: &Book) -> Result<Option<NewBook>> {
     let mut found = source.find_by_id(book)?;
     if found.is_none() {
@@ -208,8 +154,6 @@ fn best_in<S: Source + ?Sized>(source: &S, book: &Book) -> Result<Option<NewBook
     Ok(found)
 }
 
-/// Blocking clients for every source: call from a worker thread. Cheap
-/// to clone; clones share connections and the session's thumbnails.
 #[derive(Clone)]
 pub struct Sources {
     ol: OpenLibrary,
@@ -234,8 +178,6 @@ impl Sources {
         })
     }
 
-    /// Same clients, with the profile's contact email sent to Open Library
-    /// (see `OpenLibrary::with_contact`). Never to any other source.
     pub fn with_contact(&self, contact: Option<&str>) -> Self {
         Self {
             ol: self.ol.with_contact(contact),
@@ -251,7 +193,6 @@ impl Sources {
         &self.inventaire
     }
 
-    /// The client for a source; None for `ByHand`, which is none.
     pub(crate) fn client(&self, provider: Provider) -> Option<&dyn Source> {
         match provider {
             Provider::OpenLibrary => Some(&self.ol),
@@ -265,7 +206,6 @@ impl Sources {
         }
     }
 
-    /// Asks one source (a network call): its answer for a [`Search`].
     pub fn ask(&self, provider: Provider, query: &Query) -> Answer {
         let Some(client) = self.client(provider) else {
             return Answer::Failed(Error::Invalid(format!(
@@ -288,9 +228,6 @@ impl Sources {
         }
     }
 
-    /// Searches these sources at once and waits for them all (see
-    /// [`Search`]). For the apps that stream results instead, see
-    /// [`Search::new`] and [`Sources::ask`].
     pub fn search(&self, query: &Query, providers: &[Provider]) -> Search {
         let mut search = Search::new(providers);
         let answers: Vec<(Provider, Answer)> = std::thread::scope(|s| {
@@ -315,11 +252,6 @@ impl Sources {
         search
     }
 
-    /// A search result's small cover (its `thumbnail_url`), for the result
-    /// list: the image bytes, or None if the source has no image. Kept for
-    /// the session, so searching again asks for nothing; at most a few are
-    /// fetched at once, and more wait their turn. Only the sources' own
-    /// image hosts are asked.
     pub fn thumbnail(&self, url: &str) -> Result<Option<Vec<u8>>> {
         let Some(client) = self.image_owner(url) else {
             return Err(Error::Invalid("that isn't a search result's cover".into()));
@@ -329,10 +261,6 @@ impl Sources {
         })
     }
 
-    /// A cover image (see `OpenLibrary::fetch_image`), through the source
-    /// whose image host it's on (so it never carries the contact email
-    /// anywhere but Open Library); any other https URL through Open
-    /// Library's client, as before.
     pub fn fetch_image(&self, url: &str) -> Result<Option<(Vec<u8>, String)>> {
         match self.image_owner(url) {
             Some(client) => client.fetch_image_capped(url, MAX_BODY_BYTES),
@@ -347,12 +275,6 @@ impl Sources {
             .find(|c| c.owns_image(url))
     }
 
-    /// Network step, when a search result is picked: what search doesn't
-    /// give, from its source (a description, a cover). Then, if it has an
-    /// ISBN and still lacks a page count, publisher or cover, those are
-    /// filled in from Inventaire's edition with that ISBN (and Open
-    /// Library's, for a backup source's result). Failures are logged and
-    /// the book is saved without.
     pub fn details(&self, picked: NewBook) -> NewBook {
         let provider = picked.provider;
         let isbn = picked.isbn.as_deref().and_then(plain_isbn);
@@ -393,8 +315,6 @@ impl Sources {
         picked
     }
 
-    /// Network step: re-fetches a saved book's details from where it came
-    /// from. Nothing for a book added by hand.
     pub fn refresh(&self, book: &Book) -> Result<Option<BookUpdate>> {
         match self.client(book.source()) {
             Some(client) => client.refresh(book),
@@ -402,11 +322,6 @@ impl Sources {
         }
     }
 
-    /// Network step for "Update from a source…": `provider`'s best match
-    /// for a saved book, with its details (as the source's own
-    /// `details`), or None. From the book's own source it's looked up by
-    /// its id; otherwise, or if that finds nothing, by its ISBN, then by
-    /// its title and author. Works for a book added by hand too.
     pub fn best_match(&self, provider: Provider, book: &Book) -> Result<Option<NewBook>> {
         let Some(client) = self.client(provider) else {
             return Err(Error::Invalid(format!(
@@ -417,7 +332,6 @@ impl Sources {
         let found = if book.source() == provider {
             best_in(client, book)?
         } else {
-            // Its id is another source's: skip straight to the ISBN.
             let mut other = book.clone();
             other.external_id.clear();
             best_in(client, &other)?
@@ -426,28 +340,19 @@ impl Sources {
     }
 }
 
-/// One source's answer to a search.
 #[derive(Debug)]
 pub enum Answer {
-    /// Its results, best first; maybe none.
     Found(Vec<NewBook>),
-    /// It wasn't asked: it can't do that kind of search.
     Skipped(CantSearch),
-    /// It couldn't be searched (offline, an error, too slow).
     Failed(Error),
 }
 
-/// How one source's part of a search stands.
 #[derive(Debug)]
 pub enum SourceState<'a> {
-    /// Still waiting for its answer.
     Searching,
-    /// It found this many (some may be merged with another source's).
     Found(usize),
     NothingFound,
-    /// Not asked: it can't do that kind of search.
     Skipped(CantSearch),
-    /// It couldn't be searched; its results are missing.
     Unavailable(&'a Error),
 }
 
@@ -464,10 +369,6 @@ impl PartialEq for SourceState<'_> {
     }
 }
 
-/// A search of several sources, as their answers come in: each source's
-/// state, and the results so far, merged. Record each answer as it
-/// arrives (from [`Sources::ask`], on its own thread); [`Sources::search`]
-/// does it all and waits.
 #[derive(Debug)]
 pub struct Search {
     asked: Vec<Provider>,
@@ -475,9 +376,6 @@ pub struct Search {
 }
 
 impl Search {
-    /// A search of these sources, none answered yet. They're kept in
-    /// `Provider::ALL` order (so the merged list doesn't depend on who
-    /// answers first), each once; an empty list means the usual ones.
     pub fn new(providers: &[Provider]) -> Self {
         let mut asked: Vec<Provider> = Provider::ALL
             .into_iter()
@@ -494,7 +392,6 @@ impl Search {
         &self.asked
     }
 
-    /// Records a source's answer. One it wasn't asked is ignored.
     pub fn record(&mut self, provider: Provider, answer: Answer) {
         if let Some(i) = self.asked.iter().position(|&p| p == provider) {
             self.answers[i] = Some(answer);
@@ -512,7 +409,6 @@ impl Search {
         })
     }
 
-    /// Every asked source and its state, in order.
     pub fn states(&self) -> Vec<(Provider, SourceState<'_>)> {
         self.asked
             .iter()
@@ -520,12 +416,10 @@ impl Search {
             .collect()
     }
 
-    /// Whether every source has answered (or been skipped).
     pub fn is_finished(&self) -> bool {
         self.answers.iter().all(Option::is_some)
     }
 
-    /// The sources that couldn't be searched, and why.
     pub fn failures(&self) -> Vec<(Provider, &Error)> {
         self.states()
             .into_iter()
@@ -536,7 +430,6 @@ impl Search {
             .collect()
     }
 
-    /// The results so far, merged (see [`merge`]).
     pub fn results(&self) -> Vec<NewBook> {
         let lists: Vec<Vec<NewBook>> = self
             .answers
@@ -549,8 +442,6 @@ impl Search {
         merge(lists)
     }
 
-    /// The finished search, or, when every source asked failed, the
-    /// first one's error (for apps that show one message for "offline").
     pub fn into_result(mut self) -> Result<Self> {
         let all_failed = !self.answers.is_empty()
             && self
@@ -566,16 +457,8 @@ impl Search {
     }
 }
 
-/// Several sources' results as one list, best match first: each one's
-/// first, then each one's second, and so on (in the order given), so
-/// none crowds the others out. A book two sources found (the same ISBN,
-/// in either form, or the same Open Library work or edition) is listed
-/// once, where it first appears, as whichever copy has more details
-/// filled in (the earlier one on a tie), with the other's details filling
-/// its gaps. Two results from the same source are never merged.
 pub fn merge(lists: Vec<Vec<NewBook>>) -> Vec<NewBook> {
     let mut out: Vec<NewBook> = vec![];
-    // Which sources each listed book came from.
     let mut from: Vec<Vec<Provider>> = vec![];
     let mut seen: HashMap<String, usize> = HashMap::new();
     let mut lists: Vec<std::vec::IntoIter<NewBook>> =
@@ -617,8 +500,6 @@ pub fn merge(lists: Vec<Vec<NewBook>>) -> Vec<NewBook> {
     }
 }
 
-/// What makes two sources' results the same book: its ISBN (as an
-/// ISBN-13), and the Open Library works and editions it is or links to.
 fn merge_keys(book: &NewBook) -> Vec<String> {
     let mut keys = vec![];
     if let Some(isbn) = book.isbn.as_deref().and_then(isbn_key) {
@@ -637,9 +518,6 @@ fn merge_keys(book: &NewBook) -> Vec<String> {
     keys
 }
 
-/// Fills a result's empty details from another copy of the same book.
-/// The cover comes with its thumbnail (and Open Library cover id), so
-/// they always match.
 fn fill_gaps(book: &mut NewBook, other: &NewBook) {
     fn take<T: Clone>(mine: &mut Option<T>, theirs: &Option<T>) {
         if mine.is_none() {
@@ -659,8 +537,6 @@ fn fill_gaps(book: &mut NewBook, other: &NewBook) {
     }
 }
 
-/// The details an ISBN lookup can fill in: the edition's page count,
-/// publisher and cover.
 fn fill_edition_gaps(book: &mut NewBook, other: &NewBook) {
     if book.page_count.is_none() {
         book.page_count = other.page_count;
@@ -728,7 +604,6 @@ mod tests {
         let ol = vec![
             dune,
             book(Provider::OpenLibrary, "o2", Some("9780441172697")),
-            // Same ISBN, same source: both stay.
             book(Provider::OpenLibrary, "o3", Some("9780441172697")),
         ];
         let inv = vec![
@@ -738,18 +613,12 @@ mod tests {
             book(Provider::Inventaire, "i4", None),
         ];
         let merged = merge(vec![ol, inv]);
-        // Dune is where Open Library's copy was, as Inventaire's fuller
-        // one, with Open Library's cover; Dune Messiah is a tie, so the
-        // first copy stays. Results without an ISBN are never merged.
         assert_eq!(ids(&merged), ["i1", "o2", "o3", "i3", "i4"]);
         assert_eq!(merged[0].provider, Provider::Inventaire);
         assert!(merged[0].cover_url.is_some(), "filled from Open Library's");
         assert_eq!(merged[1].provider, Provider::OpenLibrary);
     }
 
-    /// Open Library's Halo results and Inventaire's edition of Halo: New
-    /// Blood (its US ISBN, which Open Library's results don't carry) are
-    /// one book: Inventaire links it to Open Library's work.
     #[test]
     fn fixtures_merge_by_open_library_work() {
         let ol = openlibrary::parse_search(&fixture("halo-search.json"));
@@ -772,8 +641,6 @@ mod tests {
         assert!(halo.open_library_ids.contains(&"OL33532221M".to_owned()));
     }
 
-    /// The Halo case end to end: Open Library finds it, Inventaire's loose
-    /// search finds only unrelated books, and they're all dropped.
     #[test]
     fn the_halo_search_lists_only_halo() {
         let query = Query::anything("halo new blood");
@@ -884,8 +751,6 @@ mod tests {
         ] {
             assert!(sources.thumbnail(bad).is_err(), "{bad}");
         }
-        // Kept answers are given without a request, from any source, and
-        // every clone shares them.
         let ol = openlibrary::cover_url(7);
         let inv =
             "https://inventaire.io/img/entities/128x192/a936e0978d400fb13e0c0a2527d345a56b799e54";

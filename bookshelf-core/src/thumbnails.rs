@@ -1,17 +1,8 @@
-//! The search list's cover thumbnails, by their image's URL, kept in
-//! memory for the session, and the turns that keep their downloads to a
-//! few at a time. One for both sources: used by `Sources::thumbnail` and
-//! `OpenLibrary::search_thumbnail`.
-
 use std::collections::VecDeque;
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 
-/// How many thumbnails download at once; the rest wait their turn.
 const MAX_FETCHES: usize = 3;
-/// The most thumbnail bytes kept. A medium cover is about 20 KB, so this
-/// holds a good many searches' worth.
 const MAX_KEPT_BYTES: usize = 4 * 1024 * 1024;
-/// The most thumbnails kept, counting "no cover" answers.
 const MAX_KEPT: usize = 200;
 
 #[derive(Default)]
@@ -21,19 +12,15 @@ pub(crate) struct Thumbnails {
     turn_freed: Condvar,
 }
 
-/// Oldest first. A short list searched in order: a few hundred at most.
 #[derive(Default)]
 struct Kept {
     entries: VecDeque<(String, Option<Vec<u8>>)>,
     bytes: usize,
 }
 
-/// A download's turn, given back when dropped.
 pub(crate) struct Turn<'a>(&'a Thumbnails);
 
 impl Thumbnails {
-    /// `Some(answer)` if this cover was fetched before: its bytes, or None
-    /// for no cover.
     pub(crate) fn get(&self, url: &str) -> Option<Option<Vec<u8>>> {
         let kept = lock(&self.kept);
         kept.entries
@@ -42,7 +29,6 @@ impl Thumbnails {
             .map(|(_, bytes)| bytes.clone())
     }
 
-    /// Keeps an answer, letting go of the oldest ones past the limits.
     pub(crate) fn keep(&self, url: &str, bytes: Option<Vec<u8>>) {
         let mut kept = lock(&self.kept);
         let size = bytes.as_ref().map_or(0, Vec::len);
@@ -59,7 +45,6 @@ impl Thumbnails {
         kept.entries.push_back((url.to_owned(), bytes));
     }
 
-    /// Waits until fewer than `MAX_FETCHES` downloads are running.
     pub(crate) fn take_turn(&self) -> Turn<'_> {
         let mut fetching = lock(&self.fetching);
         while *fetching >= MAX_FETCHES {
@@ -72,8 +57,6 @@ impl Thumbnails {
         Turn(self)
     }
 
-    /// The kept answer for `url`, or `fetch`'s, kept for next time. The
-    /// fetch waits its turn. An error is not kept: the next ask tries again.
     pub(crate) fn get_or_fetch(
         &self,
         url: &str,
@@ -83,7 +66,6 @@ impl Thumbnails {
             return Ok(kept);
         }
         let _turn = self.take_turn();
-        // Another thread may have fetched it while this one waited.
         if let Some(kept) = self.get(url) {
             return Ok(kept);
         }
@@ -100,7 +82,6 @@ impl Drop for Turn<'_> {
     }
 }
 
-/// A panic while holding either lock leaves its contents usable.
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -120,7 +101,6 @@ mod tests {
         assert_eq!(thumbs.get("1"), Some(Some(vec![1; 10])));
         assert_eq!(thumbs.get("2"), Some(None), "no cover is an answer too");
 
-        // Past the byte limit, the oldest go first.
         let big = MAX_KEPT_BYTES / 2;
         thumbs.keep("3", Some(vec![3; big]));
         thumbs.keep("4", Some(vec![4; big]));
@@ -128,12 +108,10 @@ mod tests {
         assert_eq!(thumbs.get("2"), Some(None), "it took no room");
         assert!(thumbs.get("3").is_some() && thumbs.get("4").is_some());
         assert!(lock(&thumbs.kept).bytes <= MAX_KEPT_BYTES);
-        // Something bigger than the whole budget isn't kept at all.
         thumbs.keep("5", Some(vec![5; MAX_KEPT_BYTES + 1]));
         assert_eq!(thumbs.get("5"), None);
         assert!(thumbs.get("4").is_some());
 
-        // And past the count limit.
         for id in 100..100 + MAX_KEPT as i64 {
             thumbs.keep(&id.to_string(), None);
         }
@@ -145,7 +123,7 @@ mod tests {
     #[test]
     fn only_a_few_fetch_at_once() {
         let thumbs = Arc::new(Thumbnails::default());
-        let peak = Arc::new(Mutex::new((0usize, 0usize))); // (now, most)
+        let peak = Arc::new(Mutex::new((0usize, 0usize)));
         let workers: Vec<_> = (0..10)
             .map(|_| {
                 let (thumbs, peak) = (thumbs.clone(), peak.clone());

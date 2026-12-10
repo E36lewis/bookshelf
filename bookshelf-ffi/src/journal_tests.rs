@@ -1,10 +1,3 @@
-//! The journal as the apps use it, end to end, without the network.
-//!
-//! Books are added from a `SearchResult` that already has a description and
-//! no `cover_url`: `service::fetch_book_details` only asks Open Library
-//! when the description is missing, and a cover is only downloaded when
-//! there's a URL, so nothing is fetched.
-
 use std::path::Path;
 use std::sync::Arc;
 
@@ -33,7 +26,6 @@ fn fixture() -> Fixture {
     }
 }
 
-/// A search result that needs nothing from the network.
 fn offline_book(key: &str, title: &str) -> SearchResult {
     SearchResult {
         source: BookSource::OpenLibrary,
@@ -89,8 +81,6 @@ fn is_invalid(e: &CoreError) -> bool {
     matches!(e, CoreError::Invalid { .. })
 }
 
-// ---------------------------------------------------------------- opening
-
 #[test]
 fn opening_needs_an_absolute_folder() {
     let e = Journal::open_at("relative/journal".into()).err().unwrap();
@@ -135,7 +125,6 @@ fn close_checkpoints_and_can_be_called_twice() {
     f.journal.close().unwrap();
     assert_eq!(std::fs::metadata(&wal).unwrap().len(), 0);
     f.journal.close().unwrap();
-    // Still usable: a late autosave lands.
     f.journal
         .rename_profile(f.user.id.clone(), "Ave".into())
         .unwrap();
@@ -158,7 +147,6 @@ fn the_change_token_moves_with_every_write() {
     let b = f.journal.change_token().unwrap();
     assert_ne!(a, b);
 
-    // A write on another connection (as a backup or another process makes).
     let other =
         bookshelf_core::db::open(&Path::new(&f.journal.data_dir()).join("bookshelf.sqlite3"))
             .unwrap();
@@ -170,13 +158,10 @@ fn the_change_token_moves_with_every_write() {
 
 #[test]
 fn the_default_folder_comes_from_the_platform() {
-    // Only works out the folder: opening it would touch the real one.
     let stable = bookshelf_core::paths::platform_data_dir(Channel::Stable.into()).unwrap();
     let preview = bookshelf_core::paths::platform_data_dir(Channel::Preview.into()).unwrap();
     assert_ne!(stable, preview);
 }
-
-// --------------------------------------------------------------- profiles
 
 #[test]
 fn profiles_with_and_without_email() {
@@ -192,7 +177,6 @@ fn profiles_with_and_without_email() {
         .unwrap();
     assert_eq!(blank.email, None);
 
-    // A bad email makes nothing.
     let e = f
         .journal
         .create_profile("Kim".into(), Some("nope".into()))
@@ -296,8 +280,6 @@ fn ids_are_checked_at_the_door() {
     assert_eq!(f.journal.profiles().unwrap().len(), 1);
 }
 
-// --------------------------------------------------------------- settings
-
 #[test]
 fn settings_round_trip_through_the_enums() {
     let f = fixture();
@@ -345,8 +327,6 @@ fn settings_round_trip_through_the_enums() {
         }
     );
 
-    // Stored as the strings the GTK app reads, and the fields the apps
-    // don't see are left alone.
     let conn =
         bookshelf_core::db::open(&Path::new(&f.journal.data_dir()).join("bookshelf.sqlite3"))
             .unwrap();
@@ -378,7 +358,6 @@ fn settings_round_trip_through_the_enums() {
         ("en", "12h")
     );
 
-    // Values from a newer version (or a hand edit) read as the defaults.
     stored.theme = "sepia".into();
     stored.writing_font = "comic".into();
     stored.date_format = "julian".into();
@@ -395,7 +374,6 @@ fn settings_round_trip_through_the_enums() {
     assert_eq!(read.writing_size, 28);
     assert_eq!(read.line_spacing, LineSpacing::Airy, "known values stay");
 
-    // Refused: what Settings can't produce.
     for bad in [
         ProfileSettings {
             writing_size: 9,
@@ -425,8 +403,6 @@ fn settings_round_trip_through_the_enums() {
         Err(CoreError::NotFound { .. })
     ));
 }
-
-// ---------------------------------------------------------------- shelves
 
 #[test]
 fn adding_books_to_each_shelf() {
@@ -458,7 +434,6 @@ fn adding_books_to_each_shelf() {
     assert_eq!(later.shelf, Shelf::Eventually);
     assert_eq!((later.started, later.finished), (None, None));
 
-    // Unknown profile or book: not found, not a database error.
     let missing = "00000000-0000-0000-0000-000000000000".to_string();
     assert!(matches!(
         f.journal
@@ -504,7 +479,6 @@ fn saving_a_book_twice_gives_the_same_book() {
             .unwrap(),
         Some(id)
     );
-    // Someone else's entry isn't theirs.
     let sam = f.journal.create_profile("Sam".into(), None).unwrap();
     assert_eq!(f.journal.existing_entry(sam.id, a.id).unwrap(), None);
 }
@@ -542,8 +516,6 @@ fn search_results_are_checked() {
         assert!(is_invalid(&err));
     }
     let missing = "00000000-0000-0000-0000-000000000000".to_string();
-    // Thumbnails: a cover id is checked, and so is the profile, before
-    // any request.
     assert!(is_invalid(
         &f.journal
             .search_cover_thumbnail(user.clone(), 0)
@@ -563,7 +535,6 @@ fn search_results_are_checked() {
             .save_search_result(missing.clone(), offline_book("/works/OL1W", "Dune")),
         Err(CoreError::NotFound { .. })
     ));
-    // Nothing to search for: no request.
     assert!(f
         .journal
         .search_books(user.clone(), "   ".into(), SearchBy::Anything, vec![])
@@ -587,7 +558,6 @@ fn a_cover_that_cant_be_fetched_is_logged_not_fatal() {
     let f = fixture();
     let seen = crate::logging::tests::captured();
     let mut book = offline_book("/works/OL9W", "Dune");
-    // Not https, so it's refused before any request is made.
     book.cover_url = Some("http://example.invalid/cover.jpg".into());
     let saved = f
         .journal
@@ -658,14 +628,12 @@ fn the_shelf_view() {
     assert!(r[0].meta.ends_with("· day 1"), "{}", r[0].meta);
     assert!(f.shelf(Shelf::Eventually).rows.is_empty());
 
-    // The date follows the profile's setting.
     let mut s = f.journal.settings(f.user.id.clone()).unwrap();
     s.date_format = DateFormat::YearMonthDay;
     f.journal.update_settings(s).unwrap();
     let view = f.shelf(Shelf::Finished);
     assert_eq!(entries(&view)[1].meta, "Finished 2024-03-04");
 
-    // Search with the shelf's own haystacks.
     let terms = query_terms("SPICE herbert".into());
     let found: Vec<&str> = entries(&view)
         .into_iter()
@@ -689,7 +657,6 @@ fn the_shelf_checks_today_and_the_offset() {
             .shelf(user.clone(), Shelf::Reading, today(), 24 * 60)
             .unwrap_err()
     ));
-    // "Day N" counts from the day passed in.
     f.add("/works/OL1W", "Dune", Shelf::Reading);
     let tomorrow = (Local::now().date_naive() + chrono::Days::new(1)).to_string();
     let view = f
@@ -697,7 +664,6 @@ fn the_shelf_checks_today_and_the_offset() {
         .shelf(user.clone(), Shelf::Reading, tomorrow, -300)
         .unwrap();
     assert!(entries(&view)[0].meta.ends_with("· day 2"));
-    // "Added" is the local date at the offset passed in.
     f.add("/works/OL2W", "Emma", Shelf::Eventually);
     for offset in [-720, 0, 840] {
         let view = f
@@ -707,8 +673,6 @@ fn the_shelf_checks_today_and_the_offset() {
         assert!(entries(&view)[0].meta.starts_with("Added "));
     }
 }
-
-// ---------------------------------------------------------------- entries
 
 #[test]
 fn dates_are_validated_and_move_the_entry() {
@@ -754,10 +718,8 @@ fn dates_are_validated_and_move_the_entry() {
                 .unwrap_err()
         ));
     }
-    // Refused changes leave the entry as it was.
     assert_eq!(f.journal.entry(id.clone()).unwrap().days, Some(10));
 
-    // The text is kept when the dates change.
     f.journal.save_body(id.clone(), "Kept.".into()).unwrap();
     let e = f.journal.set_dates(id.clone(), None, None).unwrap();
     assert_eq!(e.shelf, Shelf::Eventually);
@@ -865,12 +827,9 @@ fn removed_entries_can_be_restored() {
 
     f.journal.restore_entry(removed.clone()).unwrap();
     assert_eq!(f.journal.entry(id.clone()).unwrap(), before);
-    // A second Undo is harmless.
     f.journal.restore_entry(removed).unwrap();
     assert_eq!(f.shelf(Shelf::Finished).total, 1);
 }
-
-// ------------------------------------------------------------------- data
 
 #[test]
 fn backups_in_the_default_and_a_chosen_folder() {
@@ -902,7 +861,6 @@ fn backups_in_the_default_and_a_chosen_folder() {
     assert!(Path::new(&made).is_file());
     assert_eq!(f.journal.backup_status().unwrap().latest, Some(today()));
 
-    // Refused: not absolute, not there, not a folder.
     for bad in [
         "backups".to_string(),
         String::new(),
@@ -915,7 +873,6 @@ fn backups_in_the_default_and_a_chosen_folder() {
     }
     assert!(f.journal.backup_status().unwrap().is_custom);
 
-    // A chosen folder that goes away (a drive unplugged) pauses backups.
     drop(chosen);
     let status = f.journal.backup_status().unwrap();
     assert!(!status.available);
@@ -950,7 +907,6 @@ fn export_writes_markdown_files() {
     assert!(dune.ends_with("Sand.\n"), "{dune}");
     assert!(folder.join("emma.md").is_file());
 
-    // Again: nothing is overwritten.
     let again = f
         .journal
         .export_markdown(f.user.id.clone(), parent.clone())
@@ -992,9 +948,6 @@ fn the_page_layout_from_a_profiles_settings() {
     assert_eq!(writer_layout(s).column_width, 720);
 }
 
-// ------------------------------------------------ #43: sources and edits
-
-/// The start of a PNG: enough for the size check.
 fn png(width: u32, height: u32) -> Vec<u8> {
     let mut out = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR".to_vec();
     out.extend(width.to_be_bytes());
@@ -1003,7 +956,6 @@ fn png(width: u32, height: u32) -> Vec<u8> {
     out
 }
 
-/// The edit form, filled from a book as it is.
 fn form(book: &BookInfo) -> BookEdit {
     BookEdit {
         title: book.title.clone(),
@@ -1022,8 +974,6 @@ fn form(book: &BookInfo) -> BookEdit {
 fn every_book_knows_its_source() {
     let f = fixture();
     let user = f.user.id.clone();
-    // An Inventaire result with a description and no cover or ISBN needs
-    // no request.
     let inventaire = SearchResult {
         source: BookSource::Inventaire,
         ..offline_book("wd:Q190192", "Dune")
@@ -1039,7 +989,6 @@ fn every_book_knows_its_source() {
         .save_search_result(user.clone(), inventaire)
         .unwrap();
     assert_eq!(again.id, a.id);
-    // The same id from the other source is another book.
     let ol = f
         .journal
         .save_search_result(user.clone(), offline_book("wd:Q190192", "Dune"))
@@ -1055,7 +1004,6 @@ fn every_book_knows_its_source() {
     assert_eq!(book_field_label(BookField::PublishedDate), "year");
     assert_eq!(book_field_label(BookField::Isbn), "ISBN");
 
-    // Thumbnails only from the sources' cover hosts, refused before any request.
     for url in ["https://evil.example/c.jpg", "file:///etc/passwd", ""] {
         let err = f
             .journal
@@ -1080,7 +1028,6 @@ fn a_book_edited_by_hand_says_so_everywhere() {
     let summary = f.add("/works/OL1W", "Dune", Shelf::Reading);
     let book = f.journal.entry(summary.clone()).unwrap().book;
 
-    // Saving the form as it is changes nothing.
     let same = f.journal.edit_book(book.id.clone(), form(&book)).unwrap();
     assert!(!same.is_edited);
 
@@ -1097,7 +1044,6 @@ fn a_book_edited_by_hand_says_so_everywhere() {
     let cover = edited.cover_path.clone().unwrap();
     assert!(Path::new(&cover).is_file());
 
-    // The book page, the shelf card and the line under the title.
     let entry = f.journal.entry(summary.clone()).unwrap();
     assert_eq!(entry.book, edited);
     let card = entries(&f.shelf(Shelf::Reading))[0].clone();
@@ -1107,7 +1053,6 @@ fn a_book_edited_by_hand_says_so_everywhere() {
     assert!(line.starts_with("You changed: title, cover · "), "{line}");
     assert!(edited_line(vec![], at, DateFormat::Long, 24 * 60 * 60).is_err());
 
-    // A picked file: copied in under a new name; the old copy goes.
     let dir = tempfile::tempdir().unwrap();
     let picked = dir.path().join("cover.png");
     std::fs::write(&picked, png(90, 135)).unwrap();
@@ -1121,7 +1066,6 @@ fn a_book_edited_by_hand_says_so_everywhere() {
     assert!(!Path::new(&cover).exists());
     assert!(picked.exists(), "the user's file is left alone");
 
-    // Refused whole, with a sentence to show.
     let refused = |change: fn(&mut BookEdit)| {
         let mut edit = form(&again);
         change(&mut edit);
@@ -1163,7 +1107,6 @@ fn a_source_match_ticks_gaps_and_applies_only_what_was_picked() {
     edit.published_date = Some("1966".into());
     let book = f.journal.edit_book(book.id.clone(), edit).unwrap();
 
-    // What `find_source_match` makes from a source's answer.
     let candidate = bookshelf_core::models::NewBook {
         provider: bookshelf_core::models::Provider::Inventaire,
         external_id: "wd:Q190192".into(),
@@ -1192,7 +1135,6 @@ fn a_source_match_ticks_gaps_and_applies_only_what_was_picked() {
     assert!(row(BookField::Subtitle).offered && row(BookField::Subtitle).ticked);
     let year = row(BookField::PublishedDate);
     assert!(year.offered && year.edited_by_you && !year.ticked);
-    // Page counts differ (412 and 896): offered, but the book has one.
     assert!(row(BookField::PageCount).offered && !row(BookField::PageCount).ticked);
 
     let picked = vec![BookField::Subtitle, BookField::PublishedDate];
@@ -1202,7 +1144,6 @@ fn a_source_match_ticks_gaps_and_applies_only_what_was_picked() {
     );
     assert!(matched.edits_among(vec![BookField::Subtitle]).is_empty());
 
-    // No cover picked, so nothing is fetched.
     let applied = f
         .journal
         .apply_source_match(f.user.id.clone(), matched, picked)
@@ -1290,13 +1231,9 @@ fn a_profile_picks_the_sources_it_searches() {
             .set_search_sources(user.clone(), vec![BookSource::AddedByHand])
             .unwrap_err()
     ));
-    // Another profile has its own.
     let other = f.journal.create_profile("Blake".into(), None).unwrap();
     assert_eq!(f.journal.search_sources(other.id).unwrap().len(), 2);
 
-    // A search with no sources given asks the profile's. HathiTrust can't
-    // search for words, so it's skipped, with no request; Open Library
-    // isn't asked for a blank search.
     f.journal
         .set_search_sources(user.clone(), vec![BookSource::HathiTrust])
         .unwrap();
@@ -1316,9 +1253,6 @@ fn a_profile_picks_the_sources_it_searches() {
     );
 }
 
-/// A search in the background: each source's state as it changes, without
-/// the network (sources that can't do the search are skipped, and a
-/// blank search asks nobody).
 #[test]
 fn a_search_in_the_background_reports_each_source() {
     let f = fixture();
@@ -1405,13 +1339,11 @@ fn a_book_added_by_hand() {
         .unwrap();
     assert_eq!(f.journal.entry(summary).unwrap().book.id, book.id);
 
-    // Refused whole, like an edit.
     let blank = BookEdit {
         title: " ".into(),
         ..edit.clone()
     };
     assert!(is_invalid(&f.journal.add_book(blank).unwrap_err()));
-    // "Added by hand" isn't a search result, or a source to update from.
     let fake = SearchResult {
         source: BookSource::AddedByHand,
         ..offline_book("x", "X")

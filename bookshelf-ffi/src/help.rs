@@ -1,47 +1,27 @@
-//! The help pages: the user manual and the keyboard shortcuts list, from
-//! the same sources as the GTK app's, so every app says the same.
-
 use bookshelf_core::{manual as core_manual, shortcuts as core_shortcuts};
 
-/// The user manual, built in from `MANUAL.md` at the top of the repo.
 const MANUAL_MD: &str = include_str!("../../MANUAL.md");
 
-/// The user manual, split up for an in-app page.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, uniffi::Record)]
 pub struct Manual {
-    /// The title and opening paragraphs, in Markdown.
     pub intro: String,
-    /// The manual's own "Contents" list.
     pub contents: Vec<ManualEntry>,
-    /// Every `##`/`###` heading with the Markdown under it, in order.
     pub sections: Vec<ManualSection>,
 }
 
-/// A line of the manual's Contents.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, uniffi::Record)]
 pub struct ManualEntry {
-    /// The section's title.
     pub title: String,
-    /// The section it leads to (a `ManualSection.anchor`).
     pub anchor: String,
-    /// A subsection, indented in the Contents.
     pub nested: bool,
 }
 
-/// One section of the manual.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, uniffi::Record)]
 pub struct ManualSection {
-    /// The anchor GitHub gives the heading, so Contents links work in the
-    /// app and on GitHub alike.
     pub anchor: String,
-    /// The heading line and everything up to the next heading, in Markdown
-    /// (lay it out with `render_markdown`).
     pub markdown: String,
 }
 
-/// The user manual for the platform this library was built for: the
-/// Mac's in the macOS build, Windows' in the Windows build. Prefer
-/// `manual_for`, which says which one it wants.
 #[uniffi::export]
 pub fn manual() -> Manual {
     let platform = if cfg!(target_os = "macos") {
@@ -54,8 +34,6 @@ pub fn manual() -> Manual {
     manual_for(platform)
 }
 
-/// The user manual as one platform's app shows it: the text every app
-/// shares plus that platform's own (its keys, menus and folders).
 #[uniffi::export]
 pub fn manual_for(platform: Platform) -> Manual {
     let m = core_manual::manual_for(MANUAL_MD, platform.into());
@@ -81,14 +59,10 @@ pub fn manual_for(platform: Platform) -> Manual {
     }
 }
 
-/// Which app's shortcuts to list, or manual to show.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, uniffi::Enum)]
 pub enum Platform {
-    /// GTK accelerators.
     Linux,
-    /// Key combos with ⌘.
     Mac,
-    /// Key combos with Ctrl.
     Windows,
 }
 
@@ -102,77 +76,39 @@ impl From<Platform> for core_shortcuts::Platform {
     }
 }
 
-/// A titled group of shortcuts ("Writing").
 #[derive(Debug, Clone, PartialEq, Eq, Hash, uniffi::Record)]
 pub struct ShortcutGroup {
-    /// The group's title.
     pub title: String,
-    /// Its shortcuts, in the order shown.
     pub items: Vec<Shortcut>,
 }
 
-/// One action and its keys.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, uniffi::Record)]
 pub struct Shortcut {
-    /// What it does ("Bold").
     pub title: String,
-    /// The keys.
     pub accel: Accel,
-    /// Other keys that do the same, shown after `accel` with "or"
-    /// between: Windows' Ctrl+Shift+Enter for full screen, besides F11.
-    /// Usually empty.
     pub also: Vec<Accel>,
 }
 
-/// The keys for a shortcut.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, uniffi::Enum)]
 pub enum Accel {
-    /// A GTK accelerator string (Linux), like `<Control>n`.
-    Gtk {
-        /// As `gtk::accelerator_parse` reads it.
-        accelerator: String,
-    },
-    /// A key and its modifiers (Mac and Windows).
-    Keys {
-        /// The key and modifiers.
-        combo: KeyCombo,
-    },
+    Gtk { accelerator: String },
+    Keys { combo: KeyCombo },
 }
 
-/// A key plus modifier flags, for `NSEvent.ModifierFlags` + key equivalent
-/// on the Mac and `VirtualKeyModifiers` + `VirtualKey` on Windows.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, uniffi::Record)]
 pub struct KeyCombo {
-    /// The key.
     pub key: ShortcutKey,
-    /// ⌘ on the Mac. Never set for Windows.
     pub command: bool,
-    /// ⌃ on the Mac, Ctrl on Windows.
     pub control: bool,
-    /// Shift.
     pub shift: bool,
 }
 
-/// A key on the keyboard.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, uniffi::Enum)]
 pub enum ShortcutKey {
-    /// The key that types this character: a lowercase letter, a digit or
-    /// punctuation (`,`, `?`). For `?` the Shift it takes is implied, not
-    /// in `shift`: AppKit takes "?" as the key equivalent as is; on
-    /// Windows it's Shift + the `/` key (VK_OEM_2) on most layouts.
-    Character {
-        /// One character.
-        text: String,
-    },
-    /// Return (Enter).
+    Character { text: String },
     Return,
-    /// Escape.
     Escape,
-    /// F1 to F12.
-    Function {
-        /// 1 to 12.
-        number: u8,
-    },
+    Function { number: u8 },
 }
 
 impl From<core_shortcuts::Accel> for Accel {
@@ -199,7 +135,6 @@ impl From<core_shortcuts::Accel> for Accel {
     }
 }
 
-/// The keyboard shortcuts list for one platform, in the order it's shown.
 #[uniffi::export]
 pub fn shortcuts(platform: Platform) -> Vec<ShortcutGroup> {
     core_shortcuts::shortcuts(platform.into())
@@ -260,7 +195,6 @@ mod tests {
         assert!(text(&windows).contains("**Ctrl+E**"));
         assert!(text(&windows).contains("%LOCALAPPDATA%"));
         assert!(text(&linux).contains("~/.local/share/bookshelf"));
-        // manual() picks the platform it was built for (Linux, in tests here).
         let built_for = if cfg!(target_os = "macos") {
             mac
         } else if cfg!(windows) {
@@ -345,7 +279,6 @@ mod tests {
             find(Platform::Mac, "User manual"),
             combo(ch("?"), true, false, false)
         );
-        // The Mac lists its shortcuts in the menus instead.
         let mac = shortcuts(Platform::Mac);
         assert!(mac
             .iter()

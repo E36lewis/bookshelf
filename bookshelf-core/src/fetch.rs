@@ -1,7 +1,3 @@
-//! What the backup sources' clients share (#43): an https-only client
-//! that stays on the source's own site, and answers read with a size cap.
-//! None of them is ever sent the profile's email, a cookie or a referer.
-
 use std::time::Duration;
 
 use reqwest::blocking::{Client, RequestBuilder};
@@ -11,9 +7,6 @@ use serde_json::Value;
 use crate::openlibrary::{read_capped, read_json, APP_AGENT, MAX_BODY_BYTES, MAX_REDIRECTS};
 use crate::{Error, Result};
 
-/// A blocking client for one source: https only, redirects followed only
-/// within `site` (`loc.gov` and its subdomains), and this timeout for the
-/// whole request.
 pub(crate) fn client(site: &'static str, timeout: Duration) -> Result<Client> {
     let policy = redirect::Policy::custom(move |attempt| {
         let ours = attempt.url().scheme() == "https"
@@ -39,7 +32,6 @@ pub(crate) fn client(site: &'static str, timeout: Duration) -> Result<Client> {
         .build()?)
 }
 
-/// The answer's JSON; None for a 404. Any other error status is an error.
 pub(crate) fn json(request: RequestBuilder, source: &str) -> Result<Option<Value>> {
     let resp = request.send()?;
     if resp.status() == StatusCode::NOT_FOUND {
@@ -48,8 +40,6 @@ pub(crate) fn json(request: RequestBuilder, source: &str) -> Result<Option<Value
     Ok(Some(read_json(resp.error_for_status()?, source)?))
 }
 
-/// The answer as text (XML); None for a 404. Any other error status is
-/// an error, and so is an answer that isn't UTF-8.
 pub(crate) fn text(request: RequestBuilder, source: &str) -> Result<Option<String>> {
     let resp = request.send()?;
     if resp.status() == StatusCode::NOT_FOUND {
@@ -61,10 +51,6 @@ pub(crate) fn text(request: RequestBuilder, source: &str) -> Result<Option<Strin
         .map_err(|_| Error::Invalid(format!("bad response from {source}: not UTF-8")))
 }
 
-/// Search text as one quoted CQL term (`"der process"`) for the library
-/// catalogues' SRU searches. Quotes, backslashes and control characters
-/// are dropped, so the text can only ever be words to look for, never
-/// more of the query.
 pub(crate) fn cql_term(text: &str) -> String {
     let words: String = text
         .chars()

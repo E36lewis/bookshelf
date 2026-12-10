@@ -1,38 +1,11 @@
-//! The user manual (MANUAL.md at the top of the repo), split up for the
-//! in-app manual page: the intro, the Contents list and one section per
-//! heading, so a view can jump to each. The apps build the file in and pass
-//! its text here, so GitHub and every app show the same manual.
-//!
-//! One file serves three apps, so what differs per platform (keys, menus,
-//! folders) sits in platform blocks, which are HTML comments and so
-//! invisible on GitHub:
-//!
-//! ```markdown
-//! <!-- platform: mac -->
-//! Press **⌘N**.
-//! <!-- /platform -->
-//! <!-- platform: linux, windows -->
-//! Press **Ctrl+N**.
-//! <!-- /platform -->
-//! ```
-//!
-//! [`manual_for`] keeps the shared text and that platform's blocks, and
-//! drops every other block and every comment line. GitHub shows all of it.
-//! Headings stay outside blocks (see [`check_markup`]), so every platform
-//! has the same Contents and the same anchors as GitHub.
-
 use std::collections::HashMap;
 
 use crate::shortcuts::{self, Platform};
 
-/// The manual, split up for the in-app page.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Manual {
-    /// The title and opening paragraphs.
     pub intro: String,
-    /// The "Contents" list, read from the manual itself.
     pub contents: Vec<Entry>,
-    /// Every `##`/`###` heading with the text under it (Contents left out).
     pub sections: Vec<Section>,
 }
 
@@ -40,37 +13,26 @@ pub struct Manual {
 pub struct Entry {
     pub title: String,
     pub anchor: String,
-    /// A subsection, indented in the Contents.
     pub nested: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Section {
     pub anchor: String,
-    /// The heading line and everything up to the next heading.
     pub markdown: String,
 }
 
-/// The Linux manual, as the GTK app shows it: [`manual_for`] with
-/// [`Platform::Linux`].
 pub fn parse_manual(md: &str) -> Manual {
     manual_for(md, Platform::Linux)
 }
 
-/// The manual as one platform's app shows it: its own blocks kept, the
-/// other platforms' blocks and all comment lines dropped, then split up.
 pub fn manual_for(md: &str, platform: Platform) -> Manual {
     split(&platform_text(md, platform))
 }
 
-/// The manual's Markdown for one platform, before it's split up (see the
-/// module docs). Lenient: a mistake in the markup never loses the manual;
-/// [`check_markup`] is what catches it, in the tests.
 pub fn platform_text(md: &str, platform: Platform) -> String {
     let mut out = String::new();
     let mut keep = true;
-    // Something was left out since the last line kept: a blank line next
-    // would double up the one before it.
     let mut skipped = false;
     for line in md.lines() {
         match marker(line) {
@@ -105,7 +67,6 @@ pub fn platform_text(md: &str, platform: Platform) -> String {
     out
 }
 
-/// The name a platform has in `<!-- platform: … -->`.
 fn platform_name(platform: Platform) -> &'static str {
     match platform {
         Platform::Linux => "linux",
@@ -117,12 +78,8 @@ fn platform_name(platform: Platform) -> &'static str {
 const PLATFORM_NAMES: [&str; 3] = ["linux", "mac", "windows"];
 
 enum Marker<'a> {
-    /// `<!-- platform: mac, windows -->`
     Open(Vec<&'a str>),
-    /// `<!-- /platform -->`
     Close,
-    /// Any other comment on a line of its own: a note for whoever edits
-    /// the manual, never shown in an app.
     Comment,
 }
 
@@ -141,11 +98,6 @@ fn marker(line: &str) -> Option<Marker<'_>> {
     })
 }
 
-/// Checks the platform markup, so a slip can't hide text from an app or
-/// show a marker: blocks open and close on lines of their own, don't nest,
-/// name only known platforms, and hold no headings (which would give the
-/// platforms different Contents and anchors from GitHub's). Comments must
-/// be whole lines too, so none is left half in the text.
 pub fn check_markup(md: &str) -> Result<(), String> {
     let mut open: Option<usize> = None;
     for (i, line) in md.lines().enumerate() {
@@ -187,10 +139,6 @@ pub fn check_markup(md: &str) -> Result<(), String> {
     }
 }
 
-/// The keyboard shortcuts list as the manual writes it for one platform:
-/// a bold title per group and a line per shortcut, from the same table the
-/// apps' own lists come from. The manual's Keyboard shortcuts section must
-/// contain this exactly (a test checks), so the two can't disagree.
 pub fn shortcuts_markdown(platform: Platform) -> String {
     let mut out = String::new();
     for group in shortcuts::shortcuts(platform) {
@@ -210,13 +158,11 @@ pub fn shortcuts_markdown(platform: Platform) -> String {
     out
 }
 
-/// A `##` or `###` heading's title, the levels the manual is split at.
 fn heading_title(line: &str) -> Option<&str> {
     line.strip_prefix("## ")
         .or_else(|| line.strip_prefix("### "))
 }
 
-/// Splits one platform's manual into the intro, Contents and sections.
 fn split(md: &str) -> Manual {
     let mut intro = String::new();
     let mut contents_md = String::new();
@@ -247,7 +193,6 @@ fn split(md: &str) -> Manual {
         target.push('\n');
     }
 
-    // "- [Title](#anchor)", indented when it's a subsection.
     let contents = contents_md
         .lines()
         .filter_map(|line| {
@@ -267,10 +212,6 @@ fn split(md: &str) -> Manual {
     }
 }
 
-/// The anchor GitHub gives a heading: lowercase, spaces to dashes,
-/// punctuation dropped, and "-1", "-2", ... on repeats. Using the same rule
-/// means one Contents list works on GitHub and in the app. `seen` carries
-/// the repeats from one heading to the next.
 pub fn github_anchor(title: &str, seen: &mut HashMap<String, usize>) -> String {
     let base: String = title
         .trim()
@@ -296,7 +237,6 @@ mod tests {
 
     const PLATFORMS: [Platform; 3] = [Platform::Linux, Platform::Mac, Platform::Windows];
 
-    /// Everything, as GitHub shows it: every block, no markers.
     fn github_view(md: &str) -> String {
         md.lines()
             .filter(|l| marker(l).is_none())
@@ -323,7 +263,6 @@ mod tests {
                 "no section for {:?}",
                 entry.anchor
             );
-            // and it's the heading the entry names, not a same-named one elsewhere
             let section = manual
                 .sections
                 .iter()
@@ -340,7 +279,6 @@ mod tests {
                 entry.title
             );
         }
-        // Contents itself isn't repeated in the sections, and nothing is lost.
         assert!(!anchors.contains(&"contents"));
         let headings = md.lines().filter(|l| heading_title(l).is_some()).count();
         assert_eq!(manual.sections.len(), headings - 1);
@@ -404,7 +342,6 @@ mod tests {
             platform_text(md, Platform::Windows),
             "# Title\n\nShared.\n\nPC.\n\nWindows.\n\nAfter.\n"
         );
-        // Lines in a list stay one list once the markers go.
         let list = "1. One\n<!-- platform: mac -->\n2. Mac\n<!-- /platform -->\n\
                     <!-- platform: linux -->\n2. Linux\n<!-- /platform -->\n3. Three\n";
         assert_eq!(
@@ -420,7 +357,6 @@ mod tests {
         for platform in PLATFORMS {
             let manual = manual_for(MANUAL, platform);
             assert!(manual.intro.starts_with("# Bookshelf"), "{platform:?}");
-            // The same Contents and anchors everywhere, GitHub's included.
             assert_eq!(manual.contents, github.contents, "{platform:?}");
             let anchors = |m: &Manual| -> Vec<String> {
                 m.sections.iter().map(|s| s.anchor.clone()).collect()
@@ -476,13 +412,11 @@ mod tests {
         assert!(linux.contains("`~/.local/share/bookshelf`"));
         assert!(windows.contains(r"`%LOCALAPPDATA%\Bookshelf`"));
         assert!(windows.contains(r"`%LOCALAPPDATA%\Bookshelf Preview`"));
-        // The Mac's folder is in its sandbox container, named after the app id.
         use crate::paths::{APP_ID, PREVIEW_APP_ID};
         let container =
             format!("`~/Library/Containers/{APP_ID}/Data/Library/Application Support/{APP_ID}`");
         assert!(mac.contains(&container), "{container}");
         assert!(mac.contains(&format!("`{PREVIEW_APP_ID}`")));
-        // Restoring a backup: every platform clears the WAL files first.
         for text in [&linux, &mac, &windows] {
             let restore = &text[text.find("**Restoring a backup:**").unwrap()..];
             let wal = restore.find("bookshelf.sqlite3-wal").unwrap();

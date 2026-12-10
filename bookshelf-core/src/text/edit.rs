@@ -1,16 +1,5 @@
-//! The formatting bar's edits, shared by every app's writing page.
-//!
-//! Every button just edits the Markdown text (`**bold**`, `# Heading`, ...),
-//! so typing the marks by hand and using the buttons are interchangeable.
-//! Each press comes back as one replacement, which an app applies as one
-//! undo step and then sets the selection it names.
-//!
-//! The rules themselves live in `mdedit`; this module finds the text they
-//! work on and turns their answer into an edit.
-
 use crate::mdedit::{self, InlineEdit};
 
-/// A button on the formatting bar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FormatAction {
     Bold,
@@ -18,8 +7,6 @@ pub enum FormatAction {
     Strike,
     Code,
     Link,
-    /// `#` to `######` (the bar offers three). Pressing the same level
-    /// again removes it.
     Heading(u8),
     Quote,
     Bullets,
@@ -27,9 +14,6 @@ pub enum FormatAction {
 }
 
 impl FormatAction {
-    /// With nothing selected, inline marks and links act on the word around
-    /// the caret, which the app finds with its own word rules and passes in
-    /// as the selection. The line actions just take the caret's line.
     pub fn expands_to_word(self) -> bool {
         matches!(
             self,
@@ -48,10 +32,6 @@ impl FormatAction {
     }
 }
 
-/// Replace `start..end` with `replacement`, then select
-/// `new_sel_start..new_sel_end` (equal: just place the caret there).
-/// Offsets count characters (`format_edit`) or UTF-16 code units
-/// (`format_edit_utf16`); the new selection is in the edited text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TextEdit {
     pub start: usize,
@@ -61,9 +41,6 @@ pub struct TextEdit {
     pub new_sel_end: usize,
 }
 
-/// What pressing `action` does to `text` with `sel_start..sel_end` selected
-/// (equal: just the caret), in characters. `None` means leave the text and
-/// the selection alone (an inline mark on a selection of only spaces).
 pub fn format_edit(
     text: &str,
     sel_start: usize,
@@ -85,9 +62,6 @@ pub fn format_edit(
     }
 }
 
-/// Same as `format_edit`, with offsets in and out in UTF-16 code units: what
-/// NSTextView (macOS) and RichEditBox (Windows) count in. An offset inside a
-/// surrogate pair counts as the start of that character.
 pub fn format_edit_utf16(
     text: &str,
     sel_start: usize,
@@ -99,16 +73,12 @@ pub fn format_edit_utf16(
     })
 }
 
-/// Runs `edit`, which works in characters, with a selection given in UTF-16
-/// code units, and gives back its answer in UTF-16 code units too. An
-/// offset inside a surrogate pair counts as the start of that character.
 pub(super) fn in_utf16(
     text: &str,
     sel_start: usize,
     sel_end: usize,
     edit: impl FnOnce(usize, usize) -> Option<TextEdit>,
 ) -> Option<TextEdit> {
-    // utf16_at[i] = the UTF-16 offset of the i-th character (and one past the end).
     let mut utf16_at = Vec::with_capacity(text.len() + 1);
     let mut at = 0;
     for c in text.chars() {
@@ -119,8 +89,6 @@ pub(super) fn in_utf16(
     let to_char = |u: usize| utf16_at.partition_point(|&x| x <= u) - 1;
     let edit = edit(to_char(sel_start), to_char(sel_end))?;
 
-    // The new selection is in the edited text, so its offsets past the edit
-    // come from the old table, shifted by how much the edit grew or shrank.
     let old_len = utf16_at[edit.end] - utf16_at[edit.start];
     let new_len: usize = edit.replacement.chars().map(char::len_utf16).sum();
     let new_chars = edit.replacement.chars().count();
@@ -153,12 +121,9 @@ pub(super) fn string(chars: &[char]) -> String {
     chars.iter().collect()
 }
 
-// ------------------------------------------------------------ inline
-
 fn inline(chars: &[char], mut a: usize, mut b: usize, marker: &str) -> Option<TextEdit> {
     let m = marker.chars().count();
     if a == b {
-        // Nothing to wrap: drop in an empty pair and stand between them.
         return Some(TextEdit {
             start: a,
             end: a,
@@ -168,7 +133,6 @@ fn inline(chars: &[char], mut a: usize, mut b: usize, marker: &str) -> Option<Te
         });
     }
 
-    // Keep stray spaces outside the markers ("** word**" isn't bold).
     let text = &chars[a..b];
     let lead = text.iter().take_while(|c| c.is_whitespace()).count();
     let trail = text.iter().rev().take_while(|c| c.is_whitespace()).count();
@@ -178,8 +142,6 @@ fn inline(chars: &[char], mut a: usize, mut b: usize, marker: &str) -> Option<Te
     a += lead;
     b -= trail;
 
-    // One more character of context than the marker, so a lone `*` can
-    // tell itself apart from the `**` of bold.
     let before = string(&chars[a.saturating_sub(m + 1)..a]);
     let selected = string(&chars[a..b]);
     let after = string(&chars[b..(b + m + 1).min(chars.len())]);
@@ -221,7 +183,6 @@ fn link(chars: &[char], a: usize, b: usize) -> TextEdit {
             new_sel_end: a + 1,
         }
     } else {
-        // Caret inside the parentheses, ready for the URL.
         TextEdit {
             start: a,
             end: b,
@@ -232,11 +193,6 @@ fn link(chars: &[char], a: usize, b: usize) -> TextEdit {
     }
 }
 
-// ------------------------------------------------------------- lines
-
-/// One line of the text: `start..end` is its text, `end..next` its line
-/// break. Breaks are the ones GTK's text buffer counts (and Pango's):
-/// `\n`, `\r\n`, `\r` and U+2029, so Windows' `\r` paragraphs work too.
 pub(super) struct Line {
     pub start: usize,
     pub end: usize,
@@ -264,7 +220,6 @@ pub(super) fn split_lines(chars: &[char]) -> Vec<Line> {
         i += brk;
         start = i;
     }
-    // The last line has no break, and is empty when the text ends with one.
     out.push(Line {
         start,
         end: chars.len(),
@@ -273,20 +228,16 @@ pub(super) fn split_lines(chars: &[char]) -> Vec<Line> {
     out
 }
 
-/// The line holding offset `at`.
 pub(super) fn line_at(lines: &[Line], at: usize) -> usize {
     lines.partition_point(|l| l.start <= at) - 1
 }
 
-/// Runs `f` over every line the selection touches (or the caret's line).
-/// Afterwards those whole lines are selected, or with no selection the
-/// caret goes to the end of the last one, ready to type.
 fn lines(chars: &[char], a: usize, b: usize, f: impl Fn(&[String]) -> Vec<String>) -> TextEdit {
     let all = split_lines(chars);
     let first = line_at(&all, a);
     let mut last = line_at(&all, b);
     if a != b && b == all[last].start && last > first {
-        last -= 1; // selection ends at the start of a line: leave that line alone
+        last -= 1;
     }
     let touched = &all[first..=last];
     let old: Vec<String> = touched
@@ -295,7 +246,6 @@ fn lines(chars: &[char], a: usize, b: usize, f: impl Fn(&[String]) -> Vec<String
         .collect();
     let new = f(&old);
 
-    // Only the lines that changed are replaced, keeping their breaks.
     let changed: Vec<usize> = (0..old.len()).filter(|&i| new[i] != old[i]).collect();
     let (start, end, replacement) = match (changed.first(), changed.last()) {
         (Some(&i), Some(&j)) => {
@@ -331,8 +281,6 @@ mod tests {
     use super::FormatAction::*;
     use super::*;
 
-    /// Runs `action` on `marked`, where `«…»` is the selection and `‸` the
-    /// caret, and returns the result marked the same way.
     fn run(marked: &str, action: FormatAction) -> String {
         let (text, a, b) = parse(marked);
         let Some(edit) = format_edit(&text, a, b, action) else {
@@ -432,7 +380,6 @@ mod tests {
         assert_eq!(run("a **«word»** b", Italic), "a ***«word»*** b");
         assert_eq!(run("a «**word**» b", Italic), "a *«**word**»* b");
         assert_eq!(run("«**»", Italic), "*«**»*");
-        // Bold italic: bold comes off, italic can only be added again.
         assert_eq!(run("***«word»***", Bold), "*«word»*");
         assert_eq!(run("***«word»***", Italic), "****«word»****");
         assert_eq!(run("*«word»*", Bold), "***«word»***");
@@ -536,7 +483,6 @@ mod tests {
 
     #[test]
     fn utf16_offsets_count_emoji_as_two() {
-        // 📚 is one character but two UTF-16 code units.
         assert_eq!(
             format_edit_utf16("📚 word", 3, 7, Bold),
             Some(TextEdit {
@@ -557,7 +503,6 @@ mod tests {
                 new_sel_end: 6
             })
         );
-        // The new selection lands after an emoji added by the edit itself.
         assert_eq!(
             format_edit_utf16("a 📚", 2, 4, Link),
             Some(TextEdit {
@@ -568,7 +513,6 @@ mod tests {
                 new_sel_end: 7
             })
         );
-        // ...and past the end of the edit, after emoji it left alone.
         assert_eq!(
             format_edit_utf16("📚 a\n> 📚", 0, 9, Quote),
             Some(TextEdit {

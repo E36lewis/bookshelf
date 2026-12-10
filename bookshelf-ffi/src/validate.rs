@@ -1,6 +1,3 @@
-//! Checks on what the apps pass in, before it reaches the core: ids, dates,
-//! time zone offsets and folders.
-
 use std::path::PathBuf;
 
 use chrono::{FixedOffset, NaiveDate};
@@ -8,8 +5,6 @@ use chrono::{FixedOffset, NaiveDate};
 use crate::types::invalid;
 use crate::Result;
 
-/// Ids are UUIDs (made by the core, or by the old Rails app). Anything
-/// else can't name a row, so it's refused before it reaches a query.
 pub(crate) fn id(id: &str) -> Result<()> {
     let ok = !id.is_empty()
         && id.len() <= 64
@@ -21,8 +16,6 @@ pub(crate) fn id(id: &str) -> Result<()> {
     }
 }
 
-/// A calendar date written `YYYY-MM-DD`, exactly: no time, no time zone,
-/// a four-digit year.
 pub(crate) fn date(s: &str) -> Result<NaiveDate> {
     let b = s.as_bytes();
     let digits = |r: std::ops::Range<usize>| b[r].iter().all(u8::is_ascii_digit);
@@ -34,7 +27,6 @@ pub(crate) fn date(s: &str) -> Result<NaiveDate> {
         && digits(8..10);
     let parsed = shaped
         .then(|| {
-            // Only ASCII digits, so these slices are on character boundaries.
             let n = |r: std::ops::Range<usize>| s[r].parse::<u32>().ok();
             let year = i32::try_from(n(0..4)?).ok()?;
             NaiveDate::from_ymd_opt(year, n(5..7)?, n(8..10)?)
@@ -43,13 +35,10 @@ pub(crate) fn date(s: &str) -> Result<NaiveDate> {
     parsed.ok_or_else(|| invalid("dates must be written YYYY-MM-DD"))
 }
 
-/// An optional date; `None` clears it.
 pub(crate) fn optional_date(s: Option<&str>) -> Result<Option<NaiveDate>> {
     s.map(date).transpose()
 }
 
-/// The local time zone's offset from UTC, in minutes east (UTC+2 is 120).
-/// Real offsets run from -12 to +14 hours.
 pub(crate) fn utc_offset(minutes: i32) -> Result<FixedOffset> {
     if !(-18 * 60..=18 * 60).contains(&minutes) {
         return Err(invalid("that time zone offset isn't valid"));
@@ -57,7 +46,6 @@ pub(crate) fn utc_offset(minutes: i32) -> Result<FixedOffset> {
     FixedOffset::east_opt(minutes * 60).ok_or_else(|| invalid("that time zone offset isn't valid"))
 }
 
-/// A folder the user picked: an absolute path to a folder that exists.
 pub(crate) fn existing_dir(s: &str) -> Result<PathBuf> {
     let path = PathBuf::from(s);
     if s.is_empty() || !path.is_absolute() || !path.is_dir() {
@@ -66,7 +54,6 @@ pub(crate) fn existing_dir(s: &str) -> Result<PathBuf> {
     Ok(path)
 }
 
-/// A file the user picked: an absolute path to a file that exists.
 pub(crate) fn absolute_file(s: &str) -> Result<PathBuf> {
     let path = PathBuf::from(s);
     if s.is_empty() || !path.is_absolute() || !path.is_file() {
@@ -75,7 +62,6 @@ pub(crate) fn absolute_file(s: &str) -> Result<PathBuf> {
     Ok(path)
 }
 
-/// Where the journal lives: an absolute path. It's created if needed.
 pub(crate) fn absolute(s: &str) -> Result<PathBuf> {
     let path = PathBuf::from(s);
     if s.is_empty() || !path.is_absolute() {

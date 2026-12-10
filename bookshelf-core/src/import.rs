@@ -1,13 +1,3 @@
-//! One-shot import of the old Rails/Postgres data from CSV exports
-//! (one file per table, exported with psql \copy ... WITH (FORMAT csv, HEADER)).
-//!
-//! Files read from the export directory:
-//!   users.csv, user_settings.csv, books.csv, summaries.csv,
-//!   action_text_rich_texts.csv (optional: holds the summary text)
-//!
-//! Runs in a single transaction: either everything imports or nothing does.
-//! Refuses to run if the database already has data.
-
 use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 
@@ -23,7 +13,6 @@ pub struct ImportReport {
     pub books: usize,
     pub summaries: usize,
     pub summaries_without_text: usize,
-    /// Distinct Action Text `name` values seen on Summary rows.
     pub rich_text_names: Vec<String>,
 }
 
@@ -57,7 +46,6 @@ impl Table {
         }
     }
 
-    /// Blank cells (Postgres NULLs) come back as None.
     fn get<'a>(&self, row: &'a csv::StringRecord, col: &str) -> Option<&'a str> {
         let i = *self.headers.get(col)?;
         row.get(i).filter(|v| !v.is_empty())
@@ -106,7 +94,6 @@ pub fn import_rails_export(conn: &Connection, dir: &Path) -> Result<ImportReport
         Table::empty()
     };
 
-    // summary id -> markdown body
     let mut bodies: HashMap<String, String> = HashMap::new();
     let mut names: BTreeSet<String> = BTreeSet::new();
     for r in &rich.rows {
@@ -152,7 +139,6 @@ pub fn import_rails_export(conn: &Connection, dir: &Path) -> Result<ImportReport
             ],
         )?;
     }
-    // Any user without a settings row gets defaults.
     tx.execute(
         "INSERT INTO user_settings (id, user_id)
          SELECT lower(hex(randomblob(16))), id FROM users

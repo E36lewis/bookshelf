@@ -1,6 +1,3 @@
-//! Windows only: makes a file private to the current user, as `chmod 600`
-//! does elsewhere. Built and tested only on Windows (CI), so it's kept small.
-
 use std::io;
 use std::os::windows::ffi::OsStrExt;
 use std::path::Path;
@@ -19,13 +16,9 @@ use windows_sys::Win32::Security::{
 use windows_sys::Win32::Storage::FileSystem::FILE_ALL_ACCESS;
 use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 
-/// Replaces the file's access list with full access for the current user
-/// and SYSTEM, nobody else. The list is marked protected, so nothing is
-/// inherited from the folder (say a shared or synced one).
 pub fn restrict_to_owner(path: &Path) -> io::Result<()> {
     let wide = wide_path(path)?;
     let user = current_user()?;
-    // A SID's fields need 4-byte alignment, which u32s give.
     let mut system = [0u32; SECURITY_MAX_SID_SIZE as usize / 4];
     let mut size = SECURITY_MAX_SID_SIZE;
     // SAFETY: `system` is SECURITY_MAX_SID_SIZE bytes, the size passed.
@@ -98,8 +91,6 @@ fn wide_path(path: &Path) -> io::Result<Vec<u16>> {
     Ok(wide)
 }
 
-/// This process's TOKEN_USER, which holds the current user's SID. u64s
-/// give the buffer the alignment of the pointer inside it.
 struct CurrentUser(Vec<u64>);
 
 impl CurrentUser {
@@ -124,7 +115,6 @@ fn current_user() -> io::Result<CurrentUser> {
 
 fn token_user(token: HANDLE) -> io::Result<CurrentUser> {
     let mut len = 0u32;
-    // Asks for the size: fails with ERROR_INSUFFICIENT_BUFFER by design.
     // SAFETY: a null buffer of length 0 is allowed.
     unsafe { GetTokenInformation(token, TokenUser, null_mut(), 0, &mut len) };
     if len == 0 {
@@ -154,7 +144,6 @@ mod tests {
         let path = dir.path().join("b.sqlite3");
         std::fs::write(&path, "x").unwrap();
         restrict_to_owner(&path).unwrap();
-        // Still ours to write, read and (when the folder goes) delete.
         std::fs::write(&path, "y").unwrap();
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "y");
 

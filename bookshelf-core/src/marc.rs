@@ -1,18 +1,3 @@
-//! MARC 21 catalogue records, as XML (MARCXML), the way the German
-//! National Library and HathiTrust give them (#43): parsed with roxmltree,
-//! which refuses DTDs (so no outside files or entity expansion) and here
-//! stops at a node limit, and read into a book. Only the fields below are
-//! read; everything is clipped.
-//!
-//! - the leader's type: only text (books) is read
-//! - 001: the record's id
-//! - 020 $a: ISBN
-//! - 100 / 700 $a: authors (700 only with the relator `aut`)
-//! - 245 $a, $b: title, subtitle
-//! - 264 $b, $c (or 260): publisher, year
-//! - 300 $a: extent ("336 Seiten", "xiii, 281 p.")
-//! - 520 $a: summary
-
 use roxmltree::{Document, Node, ParsingOptions};
 
 use crate::edits::{plain_isbn, MAX_PAGES};
@@ -20,13 +5,9 @@ use crate::models::{NewBook, Provider};
 use crate::openlibrary::{clip, MAX_DESCRIPTION_CHARS, MAX_FIELD_CHARS};
 use crate::{Error, Result};
 
-/// Most XML nodes read from one answer: a page of records is a few
-/// thousand.
 const MAX_NODES: u32 = 200_000;
-/// Authors kept per book.
 const MAX_AUTHORS: usize = 5;
 
-/// One record's fields: control fields' values, and data fields' subfields.
 #[derive(Debug, Default)]
 pub(crate) struct Record {
     leader: String,
@@ -52,7 +33,6 @@ impl Record {
         self.fields.iter().filter(|f| f.tag == tag).collect()
     }
 
-    /// The first subfield `code` of the first field `tag` that has one.
     fn first(&self, tag: &str, code: &str) -> Option<&str> {
         self.fields
             .iter()
@@ -76,7 +56,6 @@ impl Field {
     }
 }
 
-/// Parses XML as a source's answer: no DTDs, at most `MAX_NODES` nodes.
 pub(crate) fn parse_xml<'a>(xml: &'a str, source: &str) -> Result<Document<'a>> {
     let options = ParsingOptions {
         allow_dtd: false,
@@ -87,8 +66,6 @@ pub(crate) fn parse_xml<'a>(xml: &'a str, source: &str) -> Result<Document<'a>> 
         .map_err(|e| Error::Invalid(format!("bad response from {source}: {e}")))
 }
 
-/// Every MARC record in an XML document (an SRU answer, a MARCXML
-/// collection), in order.
 pub(crate) fn records(doc: &Document) -> Vec<Record> {
     doc.descendants()
         .filter(|n| n.tag_name().name() == "record" && has_child(n, "controlfield"))
@@ -130,10 +107,6 @@ fn text_of(n: &Node) -> String {
     nfc(n.text().unwrap_or_default())
 }
 
-/// Text with its accented letters composed ("u" and a combining "¨" as
-/// "ü"), as people type them and the apps search them, and without
-/// control characters (MARC marks a leading article to skip in sorting
-/// with two: "\u{98}Der\u{9c} Wüstenplanet").
 pub(crate) fn nfc(s: &str) -> String {
     let plain: String = s.chars().filter(|c| !c.is_control()).collect();
     icu_normalizer::ComposingNormalizerBorrowed::new_nfc()
@@ -141,9 +114,6 @@ pub(crate) fn nfc(s: &str) -> String {
         .into_owned()
 }
 
-/// The book a record describes. None without an id or a title, or for a
-/// record of something else: a film, a recording, a map (the leader's
-/// seventh character says which; `a` and `t` are text).
 pub(crate) fn book(rec: &Record, provider: Provider) -> Option<NewBook> {
     let kind = rec.leader.chars().nth(6);
     if kind.is_some_and(|k| k != 'a' && k != 't') {
@@ -165,8 +135,6 @@ pub(crate) fn book(rec: &Record, provider: Provider) -> Option<NewBook> {
         .collect();
     authors.dedup();
     authors.truncate(MAX_AUTHORS);
-    // RDA records say who published in 264 (second indicator 1); older
-    // ones in 260.
     let publication = |code| rec.first("264", code).or_else(|| rec.first("260", code));
     Some(NewBook {
         provider,
@@ -196,17 +164,14 @@ pub(crate) fn book(rec: &Record, provider: Provider) -> Option<NewBook> {
     })
 }
 
-/// A record id: letters, digits, `-` (`1395285136`, `000578050`).
 pub(crate) fn is_record_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= 40 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
 }
 
-/// An ISBN as catalogues write it: `0030110408 (pbk.)`, `978-3-453-31717-8`.
 pub(crate) fn isbn_in(s: &str) -> Option<String> {
     s.split_whitespace().next().and_then(plain_isbn)
 }
 
-/// Catalogue punctuation trimmed off the ends: "Dune /" is "Dune".
 pub(crate) fn tidy(s: &str) -> String {
     s.trim()
         .trim_end_matches([' ', '/', ':', ';', ',', '=', '.'])
@@ -215,11 +180,7 @@ pub(crate) fn tidy(s: &str) -> String {
         .to_owned()
 }
 
-/// A name as catalogues write it, as people do: "Herbert, Frank" is
-/// "Frank Herbert"; "Lister, T. H. (Thomas Henry), 1800-1842." is
-/// "T. H. Lister". A name without a comma stays as it is.
 pub(crate) fn person(s: &str) -> String {
-    // Dates and roles follow a comma with a digit or a parenthesis.
     let mut parts: Vec<&str> = vec![];
     for part in s.split(',').map(str::trim) {
         let extra = part.starts_with(|c: char| c.is_ascii_digit() || c == '(' || c == '[')
@@ -241,8 +202,6 @@ pub(crate) fn person(s: &str) -> String {
     tidy(&name)
 }
 
-/// The year in a date as catalogues write it: "2026", "c1917", "[1907]",
-/// "2015-01-27". None without four digits in a row.
 pub(crate) fn year_in(s: &str) -> Option<String> {
     let b = s.as_bytes();
     (0..b.len().saturating_sub(3))
@@ -254,9 +213,6 @@ pub(crate) fn year_in(s: &str) -> Option<String> {
         .map(|i| s[i..i + 4].to_owned())
 }
 
-/// The page count in an extent: the largest number before the last word
-/// for pages ("p", "pages", "S", "Seiten"). "vi, 596, [4] p." is 596;
-/// "1 vol. (687 p.)" is 687; "1 online resource" has none.
 pub(crate) fn pages_in(extent: &str) -> Option<i64> {
     const PAGES: [&str; 6] = ["p", "pp", "pages", "page", "s", "seiten"];
     let words: Vec<String> = extent

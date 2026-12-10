@@ -1,9 +1,5 @@
-//! Accent colors: the choices offered in Settings and the shades each app
-//! derives from the one picked, so a profile's accent looks the same on
-//! every platform. Colors are `#rrggbb` strings, as stored in the settings.
-
 pub const ACCENTS: [(&str, &str); 8] = [
-    ("Blue", "#2d71e5"), // the shared palette's link color: the default
+    ("Blue", "#2d71e5"),
     ("Terracotta", "#b4532a"),
     ("Rose", "#b8475f"),
     ("Plum", "#8a4f7d"),
@@ -13,27 +9,15 @@ pub const ACCENTS: [(&str, &str); 8] = [
     ("Slate", "#56657a"),
 ];
 
-/// Used when the stored accent isn't a color (hand-edited, or from a newer
-/// version): the default blue.
 const FALLBACK: (u8, u8, u8) = (0x2d, 0x71, 0xe5);
 const WHITE: (u8, u8, u8) = (255, 255, 255);
 const BLACK: (u8, u8, u8) = (0, 0, 0);
 
-/// Everything an app needs to paint with one accent, as `#rrggbb`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AccentColors {
-    /// Filled things: suggested buttons, the selected swatch, switches.
     pub bg: String,
-    /// Text and icons on `bg`: near-black on light accents, else white.
     pub fg: String,
-    /// The accent as text (links, highlights) on the window background:
-    /// lightened in dark mode and darkened in light mode, so it reads.
     pub text: String,
-    /// WinUI's accent palette (SystemAccentColorLight1..3 / Dark1..3).
-    /// Not used by GTK. LightN is the accent mixed N quarters of the way
-    /// to white (25%, 50%, 75%); DarkN the same toward black. Windows' own
-    /// palette for its default blue lands close to those steps. They don't
-    /// depend on `dark`, as in Windows.
     pub light1: String,
     pub light2: String,
     pub light3: String,
@@ -42,8 +26,6 @@ pub struct AccentColors {
     pub dark3: String,
 }
 
-/// The accent `hex` (one of [`ACCENTS`], ideally) for a light or dark
-/// window.
 pub fn accent_colors(hex: &str, dark: bool) -> AccentColors {
     let base = parse_hex(hex).unwrap_or(FALLBACK);
     let text = if dark {
@@ -70,8 +52,6 @@ pub fn accent_colors(hex: &str, dark: bool) -> AccentColors {
     }
 }
 
-/// `#rrggbb` to bytes. Anything else, including non-ASCII that happens to
-/// be six bytes long, is `None` (and slicing it would panic).
 pub fn parse_hex(s: &str) -> Option<(u8, u8, u8)> {
     let s = s.strip_prefix('#')?;
     if s.len() != 6 || !s.is_ascii() {
@@ -88,14 +68,11 @@ pub fn to_hex((r, g, b): (u8, u8, u8)) -> String {
     format!("#{r:02x}{g:02x}{b:02x}")
 }
 
-/// `t` of the way from `a` to `b`, per channel, rounded.
 pub fn mix(a: (u8, u8, u8), b: (u8, u8, u8), t: f32) -> (u8, u8, u8) {
     let f = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;
     (f(a.0, b.0), f(a.1, b.1), f(a.2, b.2))
 }
 
-/// Rough perceived brightness, 0 to 1 (Rec. 709 weights on the raw
-/// channels; close enough to pick black or white text).
 pub fn luminance((r, g, b): (u8, u8, u8)) -> f32 {
     (0.2126 * r as f32 + 0.7152 * g as f32 + 0.0722 * b as f32) / 255.0
 }
@@ -104,8 +81,6 @@ pub fn luminance((r, g, b): (u8, u8, u8)) -> f32 {
 mod tests {
     use super::*;
 
-    /// WCAG 2 contrast ratio (the accessibility checks' measure, not
-    /// [`luminance`]'s rough one).
     fn contrast(a: (u8, u8, u8), b: (u8, u8, u8)) -> f64 {
         fn relative((r, g, b): (u8, u8, u8)) -> f64 {
             let c = |v: u8| {
@@ -124,8 +99,6 @@ mod tests {
 
     #[test]
     fn every_accents_text_reads_on_every_apps_background() {
-        // Window and list backgrounds of the three apps, from white to the
-        // grayest light one (WinUI's), and the darkest to the lightest dark.
         let light = [(0xff, 0xff, 0xff), (0xf3, 0xf3, 0xf3)];
         let dark = [(0x1e, 0x1e, 0x1e), (0x2d, 0x2d, 0x2d)];
         for (name, hex) in ACCENTS {
@@ -148,7 +121,7 @@ mod tests {
         assert_eq!(to_hex((0xb4, 0x53, 0x2a)), "#b4532a");
         assert_eq!(parse_hex("b4532a"), None);
         assert_eq!(parse_hex("#fff"), None);
-        assert_eq!(parse_hex("#ééé"), None); // 6 bytes, not 6 hex digits
+        assert_eq!(parse_hex("#ééé"), None);
     }
 
     #[test]
@@ -157,7 +130,6 @@ mod tests {
         assert_eq!(mix((10, 20, 30), (200, 200, 200), 0.0), (10, 20, 30));
     }
 
-    /// (bg, fg, text) as GTK has always drawn them.
     fn gtk_trio(hex: &str, dark: bool) -> (String, String, String) {
         let c = accent_colors(hex, dark);
         (c.bg, c.fg, c.text)
@@ -222,7 +194,6 @@ mod tests {
             [&c.dark1, &c.dark2, &c.dark3],
             ["#2255ac", "#173973", "#0b1c39"]
         );
-        // The same in dark mode.
         let d = accent_colors("#2d71e5", true);
         assert_eq!((d.light1, d.dark3), (c.light1, c.dark3));
     }

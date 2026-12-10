@@ -604,289 +604,81 @@ fileprivate struct FfiConverterData: FfiConverterRustBuffer {
 
 
 
-/**
- * One open journal: the database, its folder and the book sources.
- */
 public protocol JournalProtocol: AnyObject, Sendable {
     
-    /**
-     * Adds a book by hand, from the details the user entered: the edit
-     * form's fields, with the same checks and cover rules as `edit_book`
-     * (a title is required). Its source is `AddedByHand` (the pill reads
-     * "Added by hand", with no marker), with an id of its own. Every
-     * field is the user's own, so it isn't shown as edited
-     * (`edited_fields` is empty); "Update from a source…" works for it,
-     * by its ISBN or its title and author, and never ticks what the user
-     * entered. Add it to a shelf with `add_to_shelf`.
-     */
     func addBook(edit: BookEdit) throws  -> BookInfo
     
-    /**
-     * Puts a saved book on one of the profile's shelves, dated today
-     * (local): Reading starts today, Finished finishes today, Eventually
-     * has no dates. Returns the new entry's id.
-     */
     func addToShelf(userId: String, bookId: String, shelf: Shelf) throws  -> String
     
-    /**
-     * Step two: takes the `fields` the user ticked from the match, exactly
-     * those, and returns the book as saved. A field taken stops being the
-     * user's edit (warn first: `SourceMatch::edits_among`). The book's
-     * source and id stay as they were. A ticked cover is downloaded first,
-     * without the lock; if it can't be had, nothing is applied and the
-     * error says why.
-     */
     func applySourceMatch(userId: String, matched: SourceMatch, fields: [BookField]) throws  -> BookInfo
     
-    /**
-     * Makes today's backup if there isn't one yet, and drops all but the
-     * newest few. Returns the new file, or `None` if today's was already
-     * made. Uses a connection of its own, never the journal's lock, so
-     * call it at startup without holding anything up.
-     */
     func backUpNow() throws  -> String?
     
-    /**
-     * Where backups go and the newest one's date. Looks at the backup
-     * folder without taking the journal's lock: it may be a slow drive.
-     */
     func backupStatus() throws  -> BackupStatus
     
-    /**
-     * One saved book, as it is now.
-     */
     func book(bookId: String) throws  -> BookInfo
     
-    /**
-     * A number that changes whenever the journal does: writes through
-     * this object and writes by anything else (a backup, another
-     * process). A home page can skip rebuilding when it's the same as
-     * last time. Today's date is up to the app (a Reading entry's "day
-     * 12" changes at midnight).
-     */
     func changeToken() throws  -> UInt64
     
-    /**
-     * Call when the app quits: folds the write-ahead log back into the
-     * journal file. Safe to call twice, and the journal stays usable, so
-     * a last autosave after it still lands.
-     */
     func close() throws 
     
-    /**
-     * Makes a profile. `email` is optional (blank means none). A bad email
-     * is refused before anything is made.
-     */
     func createProfile(name: String, email: String?) throws  -> Profile
     
-    /**
-     * The folder the journal lives in.
-     */
     func dataDir()  -> String
     
-    /**
-     * Deletes a profile with its settings and entries. Books stay, since
-     * other profiles may have them. There's no undo: apps ask first.
-     */
     func deleteProfile(userId: String) throws 
     
-    /**
-     * Saves the edit form. Each field that differs from the book becomes
-     * the user's edit (`BookInfo::edited_fields`), dated now; nothing
-     * fetched later replaces it on its own. Saving the form unchanged
-     * changes nothing. Refused whole (`Invalid`, with a sentence to show)
-     * for a blank title, a field that's too long, a page count outside 1
-     * to 100,000, an ISBN without 10 or 13 digits, or a cover that isn't
-     * a JPEG, PNG, GIF or WebP of at most 20 MB and 40 megapixels. A new
-     * cover gets a new `cover_path`. Books are shared, so the edit shows
-     * for every profile.
-     */
     func editBook(bookId: String, edit: BookEdit) throws  -> BookInfo
     
-    /**
-     * One entry, with its book: the book page and the writing page.
-     */
     func entry(summaryId: String) throws  -> EntryDetail
     
-    /**
-     * The profile's latest entry for a book, if it has one: after picking
-     * a search result, "open my entry" or "read it again".
-     */
     func existingEntry(userId: String, bookId: String) throws  -> String?
     
-    /**
-     * Writes each of the profile's entries as a Markdown file into a
-     * "Bookshelf summaries" folder inside `parent_dir` (an absolute path
-     * to an existing folder). Files already there are never overwritten.
-     */
     func exportMarkdown(userId: String, parentDir: String) throws  -> ExportResult
     
-    /**
-     * "Update from a source…", step one: `source`'s best match for a
-     * saved book (one added by hand too), compared with it field by field.
-     * From the book's own source the match is looked up by its id;
-     * otherwise, or if that finds nothing, by its ISBN, then its title and
-     * author (all any source but Open Library is ever sent). `None` if the
-     * source has no match. `AddedByHand` is no source: `Invalid`. Network
-     * calls, made without the journal's lock: call off the UI thread.
-     */
     func findSourceMatch(userId: String, bookId: String, source: BookSource) throws  -> SourceMatch?
     
-    /**
-     * Every profile, by name.
-     */
     func profiles() throws  -> [Profile]
     
-    /**
-     * Logs another reading of the entry's book: a new entry on the
-     * Reading shelf, started today (local). Returns its id.
-     */
     func readAgain(summaryId: String) throws  -> String
     
-    /**
-     * Removes an entry right away. Keep the result to offer "Undo" with
-     * `restore_entry`.
-     */
     func removeEntry(summaryId: String) throws  -> RemovedEntry
     
-    /**
-     * Renames a profile. Names are unique.
-     */
     func renameProfile(userId: String, name: String) throws  -> Profile
     
-    /**
-     * The last resort when `save_body` fails: writes the text to
-     * `<data dir>/recovery/<title>-<time>.md` so it isn't lost, and
-     * returns that file's path to tell the user.
-     */
     func rescueBody(title: String, body: String) throws  -> String
     
-    /**
-     * Puts a removed entry back exactly as it was. Restoring one that's
-     * already back does nothing, so a double-clicked Undo is harmless.
-     */
     func restoreEntry(removed: RemovedEntry) throws 
     
-    /**
-     * Saves the writing page's text (autosave, and Save now). Line ends
-     * are stored as `\n`, whatever the text view uses (`\r` in WinUI's
-     * RichEditBox, `\r\n` from a paste).
-     */
     func saveBody(summaryId: String, body: String) throws  -> SaveResult
     
-    /**
-     * Saves a picked search result (from any source) as a book (the
-     * same book again if it was saved before), fetching its description
-     * and downloading its cover. Neither of those failing fails the save.
-     * Add it to a shelf with `add_to_shelf`, after `existing_entry`.
-     */
     func saveSearchResult(userId: String, result: SearchResult) throws  -> BookInfo
     
-    /**
-     * Searches the sources (network calls; nothing is saved) and waits
-     * for every one, then merges what they found: best match first, a
-     * book two sources found listed once. `sources` empty: the profile's
-     * "search these every time" (`search_sources`). `by` says what to
-     * look in; a source that can't do that kind of search is skipped, and
-     * says so in its status. If some sources fail, the others' results
-     * come back and each one's status says why; only if every asked
-     * source fails is it an error (a `Network` one, the first one's).
-     * The Library of Congress can take half a minute: to show results as
-     * each source answers, use `start_search`. Open Library is sent the
-     * profile's contact email, if it set one; every other source is sent
-     * nothing but the search.
-     */
     func searchBooks(userId: String, query: String, by: SearchBy, sources: [BookSource]) throws  -> BookSearch
     
-    /**
-     * An Open Library result's cover by its `cover_id`, as
-     * `search_thumbnail` gives it. Kept for the apps that use it; new code
-     * should use `search_thumbnail`, which also shows Inventaire's covers.
-     */
     func searchCoverThumbnail(userId: String, coverId: Int64) throws  -> Data?
     
-    /**
-     * The sources this profile searches every time ("Search these every
-     * time"): the usual two (Open Library, Inventaire) unless it picked
-     * others. In `book_sources` order.
-     */
     func searchSources(userId: String) throws  -> [BookSource]
     
-    /**
-     * A search result's small cover (its `thumbnail_url`, or a
-     * comparison's `incoming_cover_thumbnail_url`), for the result list:
-     * the image file's bytes (about 130 to 180 pixels wide, checked to be
-     * a picture of a sensible size: a JPEG or PNG from Open Library, a
-     * WebP from Inventaire), or `None` if the source has no cover. Only
-     * the sources' own image hosts (Open Library's, Inventaire's) are
-     * asked; any other URL is refused. A network call, made without the
-     * journal's lock: call it off the UI thread, a few at a time (more
-     * wait their turn). Answers are kept in memory while the journal is
-     * open.
-     */
     func searchThumbnail(userId: String, url: String) throws  -> Data?
     
-    /**
-     * Keeps backups in `folder` (an absolute path to an existing folder)
-     * from now on, or in the default folder again with `None`. Follow it
-     * with `back_up_now` so the new place has a copy right away.
-     */
     func setBackupFolder(folder: String?) throws 
     
-    /**
-     * Sets (or clears, with `None`) when reading started and finished,
-     * as `YYYY-MM-DD`. Finishing before starting is refused. The entry
-     * moves shelf to match; the result says where it is now.
-     */
     func setDates(summaryId: String, started: String?, finished: String?) throws  -> EntryDetail
     
-    /**
-     * Sets or clears (`None` or blank) a profile's contact email.
-     */
     func setProfileEmail(userId: String, email: String?) throws  -> Profile
     
-    /**
-     * Saves the sources this profile searches every time. At least one;
-     * "Added by hand" is ignored. The usual two are saved as no choice,
-     * so the profile follows them if they ever change.
-     */
     func setSearchSources(userId: String, sources: [BookSource]) throws 
     
-    /**
-     * A profile's settings.
-     */
     func settings(userId: String) throws  -> ProfileSettings
     
-    /**
-     * One shelf of the home page, laid out. `today` is the local date
-     * (`YYYY-MM-DD`) and `utc_offset_minutes` the local offset from UTC
-     * right now (UTC+2 is 120): the "day 12" of a Reading entry counts
-     * from `today`, and an Eventually entry's "Added" date is the day it
-     * was added at that offset. Passing them in keeps the core off the
-     * system clock, so a shelf drawn just before midnight and its refresh
-     * agree, and tests can pick the day.
-     */
     func shelf(userId: String, shelf: Shelf, today: String, utcOffsetMinutes: Int32) throws  -> ShelfView
     
-    /**
-     * The same search, in the background: one thread per source, and a
-     * handle to follow it by (`SearchHandle::next_update`, `latest`), so
-     * results show as each source answers and each source's status ("Searching…",
-     * "Found 12", "Needs an ISBN", "Couldn't connect…") can be shown as
-     * it changes. Returns at once. Every source failing isn't an error
-     * here: each one's status says why.
-     */
     func startSearch(userId: String, query: String, by: SearchBy, sources: [BookSource]) throws  -> SearchHandle
     
-    /**
-     * Saves a profile's settings (the profile is `settings.user_id`).
-     */
     func updateSettings(settings: ProfileSettings) throws 
     
 }
-/**
- * One open journal: the database, its folder and the book sources.
- */
 open class Journal: JournalProtocol, @unchecked Sendable {
     fileprivate let handle: UInt64
 
@@ -938,10 +730,6 @@ open class Journal: JournalProtocol, @unchecked Sendable {
     }
 
     
-    /**
-     * Opens (or creates) the journal in `dir`, an absolute path. Tests
-     * and previews use this with a folder of their own.
-     */
 public static func openAt(dir: String)throws  -> Journal  {
     return try  FfiConverterTypeJournal_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_constructor_journal_open_at(
@@ -950,10 +738,6 @@ public static func openAt(dir: String)throws  -> Journal  {
 })
 }
     
-    /**
-     * Opens (or creates) this platform's journal: Application Support on
-     * macOS, `%LOCALAPPDATA%` on Windows. A preview build has its own.
-     */
 public static func openDefault(channel: Channel)throws  -> Journal  {
     return try  FfiConverterTypeJournal_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_constructor_journal_open_default(
@@ -964,16 +748,6 @@ public static func openDefault(channel: Channel)throws  -> Journal  {
     
 
     
-    /**
-     * Adds a book by hand, from the details the user entered: the edit
-     * form's fields, with the same checks and cover rules as `edit_book`
-     * (a title is required). Its source is `AddedByHand` (the pill reads
-     * "Added by hand", with no marker), with an id of its own. Every
-     * field is the user's own, so it isn't shown as edited
-     * (`edited_fields` is empty); "Update from a source…" works for it,
-     * by its ISBN or its title and author, and never ticks what the user
-     * entered. Add it to a shelf with `add_to_shelf`.
-     */
 open func addBook(edit: BookEdit)throws  -> BookInfo  {
     return try  FfiConverterTypeBookInfo_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_add_book(
@@ -983,11 +757,6 @@ open func addBook(edit: BookEdit)throws  -> BookInfo  {
 })
 }
     
-    /**
-     * Puts a saved book on one of the profile's shelves, dated today
-     * (local): Reading starts today, Finished finishes today, Eventually
-     * has no dates. Returns the new entry's id.
-     */
 open func addToShelf(userId: String, bookId: String, shelf: Shelf)throws  -> String  {
     return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_add_to_shelf(
@@ -999,14 +768,6 @@ open func addToShelf(userId: String, bookId: String, shelf: Shelf)throws  -> Str
 })
 }
     
-    /**
-     * Step two: takes the `fields` the user ticked from the match, exactly
-     * those, and returns the book as saved. A field taken stops being the
-     * user's edit (warn first: `SourceMatch::edits_among`). The book's
-     * source and id stay as they were. A ticked cover is downloaded first,
-     * without the lock; if it can't be had, nothing is applied and the
-     * error says why.
-     */
 open func applySourceMatch(userId: String, matched: SourceMatch, fields: [BookField])throws  -> BookInfo  {
     return try  FfiConverterTypeBookInfo_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_apply_source_match(
@@ -1018,12 +779,6 @@ open func applySourceMatch(userId: String, matched: SourceMatch, fields: [BookFi
 })
 }
     
-    /**
-     * Makes today's backup if there isn't one yet, and drops all but the
-     * newest few. Returns the new file, or `None` if today's was already
-     * made. Uses a connection of its own, never the journal's lock, so
-     * call it at startup without holding anything up.
-     */
 open func backUpNow()throws  -> String?  {
     return try  FfiConverterOptionString.lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_back_up_now(
@@ -1032,10 +787,6 @@ open func backUpNow()throws  -> String?  {
 })
 }
     
-    /**
-     * Where backups go and the newest one's date. Looks at the backup
-     * folder without taking the journal's lock: it may be a slow drive.
-     */
 open func backupStatus()throws  -> BackupStatus  {
     return try  FfiConverterTypeBackupStatus_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_backup_status(
@@ -1044,9 +795,6 @@ open func backupStatus()throws  -> BackupStatus  {
 })
 }
     
-    /**
-     * One saved book, as it is now.
-     */
 open func book(bookId: String)throws  -> BookInfo  {
     return try  FfiConverterTypeBookInfo_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_book(
@@ -1056,13 +804,6 @@ open func book(bookId: String)throws  -> BookInfo  {
 })
 }
     
-    /**
-     * A number that changes whenever the journal does: writes through
-     * this object and writes by anything else (a backup, another
-     * process). A home page can skip rebuilding when it's the same as
-     * last time. Today's date is up to the app (a Reading entry's "day
-     * 12" changes at midnight).
-     */
 open func changeToken()throws  -> UInt64  {
     return try  FfiConverterUInt64.lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_change_token(
@@ -1071,11 +812,6 @@ open func changeToken()throws  -> UInt64  {
 })
 }
     
-    /**
-     * Call when the app quits: folds the write-ahead log back into the
-     * journal file. Safe to call twice, and the journal stays usable, so
-     * a last autosave after it still lands.
-     */
 open func close()throws   {try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_close(
             self.uniffiCloneHandle(),$0
@@ -1083,10 +819,6 @@ open func close()throws   {try rustCallWithError(FfiConverterTypeCoreError_lift)
 }
 }
     
-    /**
-     * Makes a profile. `email` is optional (blank means none). A bad email
-     * is refused before anything is made.
-     */
 open func createProfile(name: String, email: String?)throws  -> Profile  {
     return try  FfiConverterTypeProfile_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_create_profile(
@@ -1097,9 +829,6 @@ open func createProfile(name: String, email: String?)throws  -> Profile  {
 })
 }
     
-    /**
-     * The folder the journal lives in.
-     */
 open func dataDir() -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_method_journal_data_dir(
@@ -1108,10 +837,6 @@ open func dataDir() -> String  {
 })
 }
     
-    /**
-     * Deletes a profile with its settings and entries. Books stay, since
-     * other profiles may have them. There's no undo: apps ask first.
-     */
 open func deleteProfile(userId: String)throws   {try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_delete_profile(
             self.uniffiCloneHandle(),
@@ -1120,17 +845,6 @@ open func deleteProfile(userId: String)throws   {try rustCallWithError(FfiConver
 }
 }
     
-    /**
-     * Saves the edit form. Each field that differs from the book becomes
-     * the user's edit (`BookInfo::edited_fields`), dated now; nothing
-     * fetched later replaces it on its own. Saving the form unchanged
-     * changes nothing. Refused whole (`Invalid`, with a sentence to show)
-     * for a blank title, a field that's too long, a page count outside 1
-     * to 100,000, an ISBN without 10 or 13 digits, or a cover that isn't
-     * a JPEG, PNG, GIF or WebP of at most 20 MB and 40 megapixels. A new
-     * cover gets a new `cover_path`. Books are shared, so the edit shows
-     * for every profile.
-     */
 open func editBook(bookId: String, edit: BookEdit)throws  -> BookInfo  {
     return try  FfiConverterTypeBookInfo_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_edit_book(
@@ -1141,9 +855,6 @@ open func editBook(bookId: String, edit: BookEdit)throws  -> BookInfo  {
 })
 }
     
-    /**
-     * One entry, with its book: the book page and the writing page.
-     */
 open func entry(summaryId: String)throws  -> EntryDetail  {
     return try  FfiConverterTypeEntryDetail_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_entry(
@@ -1153,10 +864,6 @@ open func entry(summaryId: String)throws  -> EntryDetail  {
 })
 }
     
-    /**
-     * The profile's latest entry for a book, if it has one: after picking
-     * a search result, "open my entry" or "read it again".
-     */
 open func existingEntry(userId: String, bookId: String)throws  -> String?  {
     return try  FfiConverterOptionString.lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_existing_entry(
@@ -1167,11 +874,6 @@ open func existingEntry(userId: String, bookId: String)throws  -> String?  {
 })
 }
     
-    /**
-     * Writes each of the profile's entries as a Markdown file into a
-     * "Bookshelf summaries" folder inside `parent_dir` (an absolute path
-     * to an existing folder). Files already there are never overwritten.
-     */
 open func exportMarkdown(userId: String, parentDir: String)throws  -> ExportResult  {
     return try  FfiConverterTypeExportResult_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_export_markdown(
@@ -1182,15 +884,6 @@ open func exportMarkdown(userId: String, parentDir: String)throws  -> ExportResu
 })
 }
     
-    /**
-     * "Update from a source…", step one: `source`'s best match for a
-     * saved book (one added by hand too), compared with it field by field.
-     * From the book's own source the match is looked up by its id;
-     * otherwise, or if that finds nothing, by its ISBN, then its title and
-     * author (all any source but Open Library is ever sent). `None` if the
-     * source has no match. `AddedByHand` is no source: `Invalid`. Network
-     * calls, made without the journal's lock: call off the UI thread.
-     */
 open func findSourceMatch(userId: String, bookId: String, source: BookSource)throws  -> SourceMatch?  {
     return try  FfiConverterOptionTypeSourceMatch.lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_find_source_match(
@@ -1202,9 +895,6 @@ open func findSourceMatch(userId: String, bookId: String, source: BookSource)thr
 })
 }
     
-    /**
-     * Every profile, by name.
-     */
 open func profiles()throws  -> [Profile]  {
     return try  FfiConverterSequenceTypeProfile.lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_profiles(
@@ -1213,10 +903,6 @@ open func profiles()throws  -> [Profile]  {
 })
 }
     
-    /**
-     * Logs another reading of the entry's book: a new entry on the
-     * Reading shelf, started today (local). Returns its id.
-     */
 open func readAgain(summaryId: String)throws  -> String  {
     return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_read_again(
@@ -1226,10 +912,6 @@ open func readAgain(summaryId: String)throws  -> String  {
 })
 }
     
-    /**
-     * Removes an entry right away. Keep the result to offer "Undo" with
-     * `restore_entry`.
-     */
 open func removeEntry(summaryId: String)throws  -> RemovedEntry  {
     return try  FfiConverterTypeRemovedEntry_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_remove_entry(
@@ -1239,9 +921,6 @@ open func removeEntry(summaryId: String)throws  -> RemovedEntry  {
 })
 }
     
-    /**
-     * Renames a profile. Names are unique.
-     */
 open func renameProfile(userId: String, name: String)throws  -> Profile  {
     return try  FfiConverterTypeProfile_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_rename_profile(
@@ -1252,11 +931,6 @@ open func renameProfile(userId: String, name: String)throws  -> Profile  {
 })
 }
     
-    /**
-     * The last resort when `save_body` fails: writes the text to
-     * `<data dir>/recovery/<title>-<time>.md` so it isn't lost, and
-     * returns that file's path to tell the user.
-     */
 open func rescueBody(title: String, body: String)throws  -> String  {
     return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_rescue_body(
@@ -1267,10 +941,6 @@ open func rescueBody(title: String, body: String)throws  -> String  {
 })
 }
     
-    /**
-     * Puts a removed entry back exactly as it was. Restoring one that's
-     * already back does nothing, so a double-clicked Undo is harmless.
-     */
 open func restoreEntry(removed: RemovedEntry)throws   {try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_restore_entry(
             self.uniffiCloneHandle(),
@@ -1279,11 +949,6 @@ open func restoreEntry(removed: RemovedEntry)throws   {try rustCallWithError(Ffi
 }
 }
     
-    /**
-     * Saves the writing page's text (autosave, and Save now). Line ends
-     * are stored as `\n`, whatever the text view uses (`\r` in WinUI's
-     * RichEditBox, `\r\n` from a paste).
-     */
 open func saveBody(summaryId: String, body: String)throws  -> SaveResult  {
     return try  FfiConverterTypeSaveResult_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_save_body(
@@ -1294,12 +959,6 @@ open func saveBody(summaryId: String, body: String)throws  -> SaveResult  {
 })
 }
     
-    /**
-     * Saves a picked search result (from any source) as a book (the
-     * same book again if it was saved before), fetching its description
-     * and downloading its cover. Neither of those failing fails the save.
-     * Add it to a shelf with `add_to_shelf`, after `existing_entry`.
-     */
 open func saveSearchResult(userId: String, result: SearchResult)throws  -> BookInfo  {
     return try  FfiConverterTypeBookInfo_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_save_search_result(
@@ -1310,20 +969,6 @@ open func saveSearchResult(userId: String, result: SearchResult)throws  -> BookI
 })
 }
     
-    /**
-     * Searches the sources (network calls; nothing is saved) and waits
-     * for every one, then merges what they found: best match first, a
-     * book two sources found listed once. `sources` empty: the profile's
-     * "search these every time" (`search_sources`). `by` says what to
-     * look in; a source that can't do that kind of search is skipped, and
-     * says so in its status. If some sources fail, the others' results
-     * come back and each one's status says why; only if every asked
-     * source fails is it an error (a `Network` one, the first one's).
-     * The Library of Congress can take half a minute: to show results as
-     * each source answers, use `start_search`. Open Library is sent the
-     * profile's contact email, if it set one; every other source is sent
-     * nothing but the search.
-     */
 open func searchBooks(userId: String, query: String, by: SearchBy, sources: [BookSource])throws  -> BookSearch  {
     return try  FfiConverterTypeBookSearch_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_search_books(
@@ -1336,11 +981,6 @@ open func searchBooks(userId: String, query: String, by: SearchBy, sources: [Boo
 })
 }
     
-    /**
-     * An Open Library result's cover by its `cover_id`, as
-     * `search_thumbnail` gives it. Kept for the apps that use it; new code
-     * should use `search_thumbnail`, which also shows Inventaire's covers.
-     */
 open func searchCoverThumbnail(userId: String, coverId: Int64)throws  -> Data?  {
     return try  FfiConverterOptionData.lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_search_cover_thumbnail(
@@ -1351,11 +991,6 @@ open func searchCoverThumbnail(userId: String, coverId: Int64)throws  -> Data?  
 })
 }
     
-    /**
-     * The sources this profile searches every time ("Search these every
-     * time"): the usual two (Open Library, Inventaire) unless it picked
-     * others. In `book_sources` order.
-     */
 open func searchSources(userId: String)throws  -> [BookSource]  {
     return try  FfiConverterSequenceTypeBookSource.lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_search_sources(
@@ -1365,18 +1000,6 @@ open func searchSources(userId: String)throws  -> [BookSource]  {
 })
 }
     
-    /**
-     * A search result's small cover (its `thumbnail_url`, or a
-     * comparison's `incoming_cover_thumbnail_url`), for the result list:
-     * the image file's bytes (about 130 to 180 pixels wide, checked to be
-     * a picture of a sensible size: a JPEG or PNG from Open Library, a
-     * WebP from Inventaire), or `None` if the source has no cover. Only
-     * the sources' own image hosts (Open Library's, Inventaire's) are
-     * asked; any other URL is refused. A network call, made without the
-     * journal's lock: call it off the UI thread, a few at a time (more
-     * wait their turn). Answers are kept in memory while the journal is
-     * open.
-     */
 open func searchThumbnail(userId: String, url: String)throws  -> Data?  {
     return try  FfiConverterOptionData.lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_search_thumbnail(
@@ -1387,11 +1010,6 @@ open func searchThumbnail(userId: String, url: String)throws  -> Data?  {
 })
 }
     
-    /**
-     * Keeps backups in `folder` (an absolute path to an existing folder)
-     * from now on, or in the default folder again with `None`. Follow it
-     * with `back_up_now` so the new place has a copy right away.
-     */
 open func setBackupFolder(folder: String?)throws   {try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_set_backup_folder(
             self.uniffiCloneHandle(),
@@ -1400,11 +1018,6 @@ open func setBackupFolder(folder: String?)throws   {try rustCallWithError(FfiCon
 }
 }
     
-    /**
-     * Sets (or clears, with `None`) when reading started and finished,
-     * as `YYYY-MM-DD`. Finishing before starting is refused. The entry
-     * moves shelf to match; the result says where it is now.
-     */
 open func setDates(summaryId: String, started: String?, finished: String?)throws  -> EntryDetail  {
     return try  FfiConverterTypeEntryDetail_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_set_dates(
@@ -1416,9 +1029,6 @@ open func setDates(summaryId: String, started: String?, finished: String?)throws
 })
 }
     
-    /**
-     * Sets or clears (`None` or blank) a profile's contact email.
-     */
 open func setProfileEmail(userId: String, email: String?)throws  -> Profile  {
     return try  FfiConverterTypeProfile_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_set_profile_email(
@@ -1429,11 +1039,6 @@ open func setProfileEmail(userId: String, email: String?)throws  -> Profile  {
 })
 }
     
-    /**
-     * Saves the sources this profile searches every time. At least one;
-     * "Added by hand" is ignored. The usual two are saved as no choice,
-     * so the profile follows them if they ever change.
-     */
 open func setSearchSources(userId: String, sources: [BookSource])throws   {try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_set_search_sources(
             self.uniffiCloneHandle(),
@@ -1443,9 +1048,6 @@ open func setSearchSources(userId: String, sources: [BookSource])throws   {try r
 }
 }
     
-    /**
-     * A profile's settings.
-     */
 open func settings(userId: String)throws  -> ProfileSettings  {
     return try  FfiConverterTypeProfileSettings_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_settings(
@@ -1455,15 +1057,6 @@ open func settings(userId: String)throws  -> ProfileSettings  {
 })
 }
     
-    /**
-     * One shelf of the home page, laid out. `today` is the local date
-     * (`YYYY-MM-DD`) and `utc_offset_minutes` the local offset from UTC
-     * right now (UTC+2 is 120): the "day 12" of a Reading entry counts
-     * from `today`, and an Eventually entry's "Added" date is the day it
-     * was added at that offset. Passing them in keeps the core off the
-     * system clock, so a shelf drawn just before midnight and its refresh
-     * agree, and tests can pick the day.
-     */
 open func shelf(userId: String, shelf: Shelf, today: String, utcOffsetMinutes: Int32)throws  -> ShelfView  {
     return try  FfiConverterTypeShelfView_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_shelf(
@@ -1476,14 +1069,6 @@ open func shelf(userId: String, shelf: Shelf, today: String, utcOffsetMinutes: I
 })
 }
     
-    /**
-     * The same search, in the background: one thread per source, and a
-     * handle to follow it by (`SearchHandle::next_update`, `latest`), so
-     * results show as each source answers and each source's status ("Searching…",
-     * "Found 12", "Needs an ISBN", "Couldn't connect…") can be shown as
-     * it changes. Returns at once. Every source failing isn't an error
-     * here: each one's status says why.
-     */
 open func startSearch(userId: String, query: String, by: SearchBy, sources: [BookSource])throws  -> SearchHandle  {
     return try  FfiConverterTypeSearchHandle_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_start_search(
@@ -1496,9 +1081,6 @@ open func startSearch(userId: String, query: String, by: SearchBy, sources: [Boo
 })
 }
     
-    /**
-     * Saves a profile's settings (the profile is `settings.user_id`).
-     */
 open func updateSettings(settings: ProfileSettings)throws   {try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_update_settings(
             self.uniffiCloneHandle(),
@@ -1557,31 +1139,13 @@ public func FfiConverterTypeJournal_lower(_ value: Journal) -> UInt64 {
 
 
 
-/**
- * An entry that was just removed, kept whole (same id, dates and text) so
- * `Journal::restore_entry` can put it back: the "Undo" on the removal
- * notice. Opaque, so what was written stays inside the core. (No `Debug`,
- * so the text can't end up in a log by accident.)
- */
 public protocol RemovedEntryProtocol: AnyObject, Sendable {
     
-    /**
-     * The removed entry's id.
-     */
     func summaryId()  -> String
     
-    /**
-     * The book's title, for "Removed “Dune”".
-     */
     func title()  -> String
     
 }
-/**
- * An entry that was just removed, kept whole (same id, dates and text) so
- * `Journal::restore_entry` can put it back: the "Undo" on the removal
- * notice. Opaque, so what was written stays inside the core. (No `Debug`,
- * so the text can't end up in a log by accident.)
- */
 open class RemovedEntry: RemovedEntryProtocol, @unchecked Sendable {
     fileprivate let handle: UInt64
 
@@ -1635,9 +1199,6 @@ open class RemovedEntry: RemovedEntryProtocol, @unchecked Sendable {
     
 
     
-    /**
-     * The removed entry's id.
-     */
 open func summaryId() -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_method_removedentry_summary_id(
@@ -1646,9 +1207,6 @@ open func summaryId() -> String  {
 })
 }
     
-    /**
-     * The book's title, for "Removed “Dune”".
-     */
 open func title() -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_method_removedentry_title(
@@ -1707,50 +1265,17 @@ public func FfiConverterTypeRemovedEntry_lower(_ value: RemovedEntry) -> UInt64 
 
 
 
-/**
- * A search running in the background, one thread per source, from
- * `Journal::start_search`. Ask how it stands as often as you like
- * (`latest`), or wait for each change on a worker thread (`next_update`)
- * and show results as each source answers. `cancel` (or dropping it)
- * stops listening; a source still being asked finishes on its own, and
- * its answer is dropped.
- */
 public protocol SearchHandleProtocol: AnyObject, Sendable {
     
-    /**
-     * Stops listening: a waiting `next_update` returns `None`, and later
-     * answers are dropped.
-     */
     func cancel() 
     
-    /**
-     * Whether every source has answered (or was skipped).
-     */
     func isFinished()  -> Bool
     
-    /**
-     * How the search stands now. Never waits.
-     */
     func latest()  -> BookSearch
     
-    /**
-     * Waits for the search to change, then says how it stands: the first
-     * call answers at once, each later one when another source has
-     * answered. `None` once the finished state has been given, or after
-     * `cancel`. Blocks: call it in a loop on a worker thread. Every
-     * source has a timeout (45 s at most), so it ends.
-     */
     func nextUpdate()  -> BookSearch?
     
 }
-/**
- * A search running in the background, one thread per source, from
- * `Journal::start_search`. Ask how it stands as often as you like
- * (`latest`), or wait for each change on a worker thread (`next_update`)
- * and show results as each source answers. `cancel` (or dropping it)
- * stops listening; a source still being asked finishes on its own, and
- * its answer is dropped.
- */
 open class SearchHandle: SearchHandleProtocol, @unchecked Sendable {
     fileprivate let handle: UInt64
 
@@ -1804,10 +1329,6 @@ open class SearchHandle: SearchHandleProtocol, @unchecked Sendable {
     
 
     
-    /**
-     * Stops listening: a waiting `next_update` returns `None`, and later
-     * answers are dropped.
-     */
 open func cancel()  {try! rustCall() {
     uniffi_bookshelf_ffi_fn_method_searchhandle_cancel(
             self.uniffiCloneHandle(),$0
@@ -1815,9 +1336,6 @@ open func cancel()  {try! rustCall() {
 }
 }
     
-    /**
-     * Whether every source has answered (or was skipped).
-     */
 open func isFinished() -> Bool  {
     return try!  FfiConverterBool.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_method_searchhandle_is_finished(
@@ -1826,9 +1344,6 @@ open func isFinished() -> Bool  {
 })
 }
     
-    /**
-     * How the search stands now. Never waits.
-     */
 open func latest() -> BookSearch  {
     return try!  FfiConverterTypeBookSearch_lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_method_searchhandle_latest(
@@ -1837,13 +1352,6 @@ open func latest() -> BookSearch  {
 })
 }
     
-    /**
-     * Waits for the search to change, then says how it stands: the first
-     * call answers at once, each later one when another source has
-     * answered. `None` once the finished state has been given, or after
-     * `cancel`. Blocks: call it in a loop on a worker thread. Every
-     * source has a timeout (45 s at most), so it ends.
-     */
 open func nextUpdate() -> BookSearch?  {
     return try!  FfiConverterOptionTypeBookSearch.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_method_searchhandle_next_update(
@@ -1902,30 +1410,13 @@ public func FfiConverterTypeSearchHandle_lower(_ value: SearchHandle) -> UInt64 
 
 
 
-/**
- * A source's best match for a saved book, kept whole inside the core
- * between showing the comparison and applying it, so what's applied is
- * exactly what was shown. Get one from `Journal::find_source_match`.
- */
 public protocol SourceMatchProtocol: AnyObject, Sendable {
     
-    /**
-     * The comparison to show.
-     */
     func comparison()  -> BookComparison
     
-    /**
-     * Of `fields` (those ticked), the ones that would replace the user's
-     * own edits: warn about these before applying. In form order.
-     */
     func editsAmong(fields: [BookField])  -> [BookField]
     
 }
-/**
- * A source's best match for a saved book, kept whole inside the core
- * between showing the comparison and applying it, so what's applied is
- * exactly what was shown. Get one from `Journal::find_source_match`.
- */
 open class SourceMatch: SourceMatchProtocol, @unchecked Sendable {
     fileprivate let handle: UInt64
 
@@ -1979,9 +1470,6 @@ open class SourceMatch: SourceMatchProtocol, @unchecked Sendable {
     
 
     
-    /**
-     * The comparison to show.
-     */
 open func comparison() -> BookComparison  {
     return try!  FfiConverterTypeBookComparison_lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_method_sourcematch_comparison(
@@ -1990,10 +1478,6 @@ open func comparison() -> BookComparison  {
 })
 }
     
-    /**
-     * Of `fields` (those ticked), the ones that would replace the user's
-     * own edits: warn about these before applying. In form order.
-     */
 open func editsAmong(fields: [BookField]) -> [BookField]  {
     return try!  FfiConverterSequenceTypeBookField.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_method_sourcematch_edits_among(
@@ -2051,28 +1535,13 @@ public func FfiConverterTypeSourceMatch_lower(_ value: SourceMatch) -> UInt64 {
 
 
 
-/**
- * One of the accent colors offered in Settings.
- */
 public struct Accent: Equatable, Hashable {
-    /**
-     * Its name ("Teal"), for accessibility labels.
-     */
     public var name: String
-    /**
-     * `#rrggbb`.
-     */
     public var hex: String
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * Its name ("Teal"), for accessibility labels.
-         */name: String, 
-        /**
-         * `#rrggbb`.
-         */hex: String) {
+    public init(name: String, hex: String) {
         self.name = name
         self.hex = hex
     }
@@ -2120,79 +1589,20 @@ public func FfiConverterTypeAccent_lower(_ value: Accent) -> RustBuffer {
 }
 
 
-/**
- * Everything an app paints with one accent, as `#rrggbb`.
- */
 public struct AccentPalette: Equatable, Hashable {
-    /**
-     * Filled things: suggested buttons, the selected swatch, switches.
-     */
     public var bg: String
-    /**
-     * Text and icons on `bg`: near-black on light accents, else white.
-     */
     public var fg: String
-    /**
-     * The accent as text (links) on the window background, lightened in
-     * dark mode and darkened in light mode so it reads.
-     */
     public var text: String
-    /**
-     * WinUI's SystemAccentColorLight1: 25% toward white.
-     */
     public var light1: String
-    /**
-     * SystemAccentColorLight2: 50% toward white.
-     */
     public var light2: String
-    /**
-     * SystemAccentColorLight3: 75% toward white.
-     */
     public var light3: String
-    /**
-     * SystemAccentColorDark1: 25% toward black.
-     */
     public var dark1: String
-    /**
-     * SystemAccentColorDark2: 50% toward black.
-     */
     public var dark2: String
-    /**
-     * SystemAccentColorDark3: 75% toward black.
-     */
     public var dark3: String
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * Filled things: suggested buttons, the selected swatch, switches.
-         */bg: String, 
-        /**
-         * Text and icons on `bg`: near-black on light accents, else white.
-         */fg: String, 
-        /**
-         * The accent as text (links) on the window background, lightened in
-         * dark mode and darkened in light mode so it reads.
-         */text: String, 
-        /**
-         * WinUI's SystemAccentColorLight1: 25% toward white.
-         */light1: String, 
-        /**
-         * SystemAccentColorLight2: 50% toward white.
-         */light2: String, 
-        /**
-         * SystemAccentColorLight3: 75% toward white.
-         */light3: String, 
-        /**
-         * SystemAccentColorDark1: 25% toward black.
-         */dark1: String, 
-        /**
-         * SystemAccentColorDark2: 50% toward black.
-         */dark2: String, 
-        /**
-         * SystemAccentColorDark3: 75% toward black.
-         */dark3: String) {
+    public init(bg: String, fg: String, text: String, light1: String, light2: String, light3: String, dark1: String, dark2: String, dark3: String) {
         self.bg = bg
         self.fg = fg
         self.text = text
@@ -2261,51 +1671,16 @@ public func FfiConverterTypeAccentPalette_lower(_ value: AccentPalette) -> RustB
 }
 
 
-/**
- * Where backups go, and how they're doing.
- */
 public struct BackupStatus: Equatable, Hashable {
-    /**
-     * The folder backups go to (absolute).
-     */
     public var folder: String
-    /**
-     * Whether that's a folder the user chose, rather than the default.
-     */
     public var isCustom: Bool
-    /**
-     * Whether the folder is there right now. A chosen folder on a drive
-     * that's unplugged isn't, and backups wait until it's back.
-     */
     public var available: Bool
-    /**
-     * The date of this journal's newest backup there, `YYYY-MM-DD`.
-     */
     public var latest: String?
-    /**
-     * How many daily copies are kept.
-     */
     public var keep: UInt32
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * The folder backups go to (absolute).
-         */folder: String, 
-        /**
-         * Whether that's a folder the user chose, rather than the default.
-         */isCustom: Bool, 
-        /**
-         * Whether the folder is there right now. A chosen folder on a drive
-         * that's unplugged isn't, and backups wait until it's back.
-         */available: Bool, 
-        /**
-         * The date of this journal's newest backup there, `YYYY-MM-DD`.
-         */latest: String?, 
-        /**
-         * How many daily copies are kept.
-         */keep: UInt32) {
+    public init(folder: String, isCustom: Bool, available: Bool, latest: String?, keep: UInt32) {
         self.folder = folder
         self.isCustom = isCustom
         self.available = available
@@ -2362,62 +1737,17 @@ public func FfiConverterTypeBackupStatus_lower(_ value: BackupStatus) -> RustBuf
 }
 
 
-/**
- * A book next to a source's best match, for "Update from a source…".
- */
 public struct BookComparison: Equatable, Hashable {
-    /**
-     * The book being updated.
-     */
     public var bookId: String
-    /**
-     * The source the match is from.
-     */
     public var source: BookSource
-    /**
-     * The match's title and subtitle, "Halo: New Blood", to say which
-     * book was found.
-     */
     public var foundTitle: String
-    /**
-     * Every field, in form order, compared.
-     */
     public var fields: [FieldComparison]
-    /**
-     * Whether any field is `offered`. If not, the book already says
-     * everything the source does.
-     */
     public var hasChanges: Bool
-    /**
-     * A small version of the source's cover, for the cover row: pass it
-     * to `Journal::search_thumbnail`.
-     */
     public var incomingCoverThumbnailUrl: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * The book being updated.
-         */bookId: String, 
-        /**
-         * The source the match is from.
-         */source: BookSource, 
-        /**
-         * The match's title and subtitle, "Halo: New Blood", to say which
-         * book was found.
-         */foundTitle: String, 
-        /**
-         * Every field, in form order, compared.
-         */fields: [FieldComparison], 
-        /**
-         * Whether any field is `offered`. If not, the book already says
-         * everything the source does.
-         */hasChanges: Bool, 
-        /**
-         * A small version of the source's cover, for the cover row: pass it
-         * to `Journal::search_thumbnail`.
-         */incomingCoverThumbnailUrl: String?) {
+    public init(bookId: String, source: BookSource, foundTitle: String, fields: [FieldComparison], hasChanges: Bool, incomingCoverThumbnailUrl: String?) {
         self.bookId = bookId
         self.source = source
         self.foundTitle = foundTitle
@@ -2477,82 +1807,20 @@ public func FfiConverterTypeBookComparison_lower(_ value: BookComparison) -> Rus
 }
 
 
-/**
- * The edit form, saved: every field as the form shows it. Fill it from
- * the `BookInfo`, change what the user changed, and pass it whole to
- * `Journal::edit_book`. Only fields that differ from the book count as
- * the user's edits. Blank text is none.
- */
 public struct BookEdit: Equatable, Hashable {
-    /**
-     * The title. Required.
-     */
     public var title: String
-    /**
-     * The subtitle.
-     */
     public var subtitle: String?
-    /**
-     * The author(s).
-     */
     public var author: String?
-    /**
-     * The publisher.
-     */
     public var publisher: String?
-    /**
-     * The year (free text).
-     */
     public var publishedDate: String?
-    /**
-     * The page count, 1 to 100,000.
-     */
     public var pageCount: Int64?
-    /**
-     * The ISBN: 10 or 13 digits; spaces and dashes are fine, and are
-     * dropped.
-     */
     public var isbn: String?
-    /**
-     * The description. Line breaks are kept.
-     */
     public var description: String?
-    /**
-     * What to do with the cover.
-     */
     public var cover: CoverChange
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * The title. Required.
-         */title: String, 
-        /**
-         * The subtitle.
-         */subtitle: String?, 
-        /**
-         * The author(s).
-         */author: String?, 
-        /**
-         * The publisher.
-         */publisher: String?, 
-        /**
-         * The year (free text).
-         */publishedDate: String?, 
-        /**
-         * The page count, 1 to 100,000.
-         */pageCount: Int64?, 
-        /**
-         * The ISBN: 10 or 13 digits; spaces and dashes are fine, and are
-         * dropped.
-         */isbn: String?, 
-        /**
-         * The description. Line breaks are kept.
-         */description: String?, 
-        /**
-         * What to do with the cover.
-         */cover: CoverChange) {
+    public init(title: String, subtitle: String?, author: String?, publisher: String?, publishedDate: String?, pageCount: Int64?, isbn: String?, description: String?, cover: CoverChange) {
         self.title = title
         self.subtitle = subtitle
         self.author = author
@@ -2621,118 +1889,25 @@ public func FfiConverterTypeBookEdit_lower(_ value: BookEdit) -> RustBuffer {
 }
 
 
-/**
- * A saved book. Books are shared by every profile; entries are not.
- */
 public struct BookInfo: Equatable, Hashable {
-    /**
-     * The book's id.
-     */
     public var id: String
-    /**
-     * The title.
-     */
     public var title: String
-    /**
-     * The subtitle, if any.
-     */
     public var subtitle: String?
-    /**
-     * The author.
-     */
     public var author: String?
-    /**
-     * One ISBN.
-     */
     public var isbn: String?
-    /**
-     * The publisher.
-     */
     public var publisher: String?
-    /**
-     * The long description ("About this book").
-     */
     public var description: String?
-    /**
-     * The year it was first published.
-     */
     public var publishedDate: String?
-    /**
-     * The typical page count.
-     */
     public var pageCount: Int64?
-    /**
-     * The cover image's absolute path, if it has one. A new cover always
-     * has a new path, so an image cached by path is never stale.
-     */
     public var coverPath: String?
-    /**
-     * Where its details came from: "From Open Library".
-     */
     public var source: BookSource
-    /**
-     * Whether any detail is the user's own edit: "Edited by you".
-     */
     public var isEdited: Bool
-    /**
-     * The details the user changed by hand, in form order. Nothing
-     * fetched later replaces them unless the user picks it.
-     */
     public var editedFields: [BookField]
-    /**
-     * When the user last changed one, in Unix milliseconds. None when
-     * `is_edited` is false. `edited_line` writes both out.
-     */
     public var editedAtMs: Int64?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * The book's id.
-         */id: String, 
-        /**
-         * The title.
-         */title: String, 
-        /**
-         * The subtitle, if any.
-         */subtitle: String?, 
-        /**
-         * The author.
-         */author: String?, 
-        /**
-         * One ISBN.
-         */isbn: String?, 
-        /**
-         * The publisher.
-         */publisher: String?, 
-        /**
-         * The long description ("About this book").
-         */description: String?, 
-        /**
-         * The year it was first published.
-         */publishedDate: String?, 
-        /**
-         * The typical page count.
-         */pageCount: Int64?, 
-        /**
-         * The cover image's absolute path, if it has one. A new cover always
-         * has a new path, so an image cached by path is never stale.
-         */coverPath: String?, 
-        /**
-         * Where its details came from: "From Open Library".
-         */source: BookSource, 
-        /**
-         * Whether any detail is the user's own edit: "Edited by you".
-         */isEdited: Bool, 
-        /**
-         * The details the user changed by hand, in form order. Nothing
-         * fetched later replaces them unless the user picks it.
-         */editedFields: [BookField], 
-        /**
-         * When the user last changed one, in Unix milliseconds. None when
-         * `is_edited` is false. `edited_line` writes both out.
-         */editedAtMs: Int64?) {
+    public init(id: String, title: String, subtitle: String?, author: String?, isbn: String?, publisher: String?, description: String?, publishedDate: String?, pageCount: Int64?, coverPath: String?, source: BookSource, isEdited: Bool, editedFields: [BookField], editedAtMs: Int64?) {
         self.id = id
         self.title = title
         self.subtitle = subtitle
@@ -2816,39 +1991,14 @@ public func FfiConverterTypeBookInfo_lower(_ value: BookInfo) -> RustBuffer {
 }
 
 
-/**
- * A search of several sources, as it stands.
- */
 public struct BookSearch: Equatable, Hashable {
-    /**
-     * The results so far, merged: best match first, the sources taking
-     * turns, a book two sources found listed once (the fuller copy, its
-     * gaps filled from the other).
-     */
     public var results: [SearchResult]
-    /**
-     * Every asked source and its state, in `book_sources` order.
-     */
     public var sources: [SourceStatus]
-    /**
-     * Whether every source has answered (or was skipped).
-     */
     public var finished: Bool
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * The results so far, merged: best match first, the sources taking
-         * turns, a book two sources found listed once (the fuller copy, its
-         * gaps filled from the other).
-         */results: [SearchResult], 
-        /**
-         * Every asked source and its state, in `book_sources` order.
-         */sources: [SourceStatus], 
-        /**
-         * Whether every source has answered (or was skipped).
-         */finished: Bool) {
+    public init(results: [SearchResult], sources: [SourceStatus], finished: Bool) {
         self.results = results
         self.sources = sources
         self.finished = finished
@@ -2899,84 +2049,21 @@ public func FfiConverterTypeBookSearch_lower(_ value: BookSearch) -> RustBuffer 
 }
 
 
-/**
- * One entry: a profile's reading of a book, with what they wrote.
- */
 public struct EntryDetail: Equatable, Hashable {
-    /**
-     * The entry's id (a "summary" in the database).
-     */
     public var summaryId: String
-    /**
-     * Whose entry it is.
-     */
     public var userId: String
-    /**
-     * The book.
-     */
     public var book: BookInfo
-    /**
-     * When reading started, `YYYY-MM-DD`.
-     */
     public var started: String?
-    /**
-     * When it was finished, `YYYY-MM-DD`.
-     */
     public var finished: String?
-    /**
-     * Days from start to finish, when both are set.
-     */
     public var days: Int64?
-    /**
-     * What was written, in Markdown, with `\n` line ends.
-     */
     public var body: String
-    /**
-     * The shelf it's on, from its dates.
-     */
     public var shelf: Shelf
-    /**
-     * When the entry was made, in Unix milliseconds.
-     */
     public var createdAtMs: Int64
-    /**
-     * When it last changed, in Unix milliseconds.
-     */
     public var updatedAtMs: Int64
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * The entry's id (a "summary" in the database).
-         */summaryId: String, 
-        /**
-         * Whose entry it is.
-         */userId: String, 
-        /**
-         * The book.
-         */book: BookInfo, 
-        /**
-         * When reading started, `YYYY-MM-DD`.
-         */started: String?, 
-        /**
-         * When it was finished, `YYYY-MM-DD`.
-         */finished: String?, 
-        /**
-         * Days from start to finish, when both are set.
-         */days: Int64?, 
-        /**
-         * What was written, in Markdown, with `\n` line ends.
-         */body: String, 
-        /**
-         * The shelf it's on, from its dates.
-         */shelf: Shelf, 
-        /**
-         * When the entry was made, in Unix milliseconds.
-         */createdAtMs: Int64, 
-        /**
-         * When it last changed, in Unix milliseconds.
-         */updatedAtMs: Int64) {
+    public init(summaryId: String, userId: String, book: BookInfo, started: String?, finished: String?, days: Int64?, body: String, shelf: Shelf, createdAtMs: Int64, updatedAtMs: Int64) {
         self.summaryId = summaryId
         self.userId = userId
         self.book = book
@@ -3048,28 +2135,13 @@ public func FfiConverterTypeEntryDetail_lower(_ value: EntryDetail) -> RustBuffe
 }
 
 
-/**
- * What an export wrote.
- */
 public struct ExportResult: Equatable, Hashable {
-    /**
-     * How many Markdown files were written.
-     */
     public var count: UInt32
-    /**
-     * The folder they're in (absolute), to offer to open it.
-     */
     public var folder: String
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * How many Markdown files were written.
-         */count: UInt32, 
-        /**
-         * The folder they're in (absolute), to offer to open it.
-         */folder: String) {
+    public init(count: UInt32, folder: String) {
         self.count = count
         self.folder = folder
     }
@@ -3117,71 +2189,18 @@ public func FfiConverterTypeExportResult_lower(_ value: ExportResult) -> RustBuf
 }
 
 
-/**
- * One detail of the book next to the source's.
- */
 public struct FieldComparison: Equatable, Hashable {
-    /**
-     * Which detail.
-     */
     public var field: BookField
-    /**
-     * What the book has now. For the cover: its image's absolute path.
-     */
     public var current: String?
-    /**
-     * What the source has. For the cover: the image's https URL (show
-     * `BookComparison::incoming_cover_thumbnail_url` instead).
-     */
     public var incoming: String?
-    /**
-     * Both say the same (spacing aside, and an ISBN in either form).
-     */
     public var same: Bool
-    /**
-     * Worth a row with a tick box: the source has a value and it
-     * differs. Show only these.
-     */
     public var offered: Bool
-    /**
-     * The book's value is the user's own edit: ticking this replaces
-     * it, so warn.
-     */
     public var editedByYou: Bool
-    /**
-     * Whether its box starts ticked: the book has nothing there and it
-     * isn't the user's edit. An edit never starts ticked.
-     */
     public var ticked: Bool
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * Which detail.
-         */field: BookField, 
-        /**
-         * What the book has now. For the cover: its image's absolute path.
-         */current: String?, 
-        /**
-         * What the source has. For the cover: the image's https URL (show
-         * `BookComparison::incoming_cover_thumbnail_url` instead).
-         */incoming: String?, 
-        /**
-         * Both say the same (spacing aside, and an ISBN in either form).
-         */same: Bool, 
-        /**
-         * Worth a row with a tick box: the source has a value and it
-         * differs. Show only these.
-         */offered: Bool, 
-        /**
-         * The book's value is the user's own edit: ticking this replaces
-         * it, so warn.
-         */editedByYou: Bool, 
-        /**
-         * Whether its box starts ticked: the book has nothing there and it
-         * isn't the user's edit. An edit never starts ticked.
-         */ticked: Bool) {
+    public init(field: BookField, current: String?, incoming: String?, same: Bool, offered: Bool, editedByYou: Bool, ticked: Bool) {
         self.field = field
         self.current = current
         self.incoming = incoming
@@ -3244,43 +2263,15 @@ public func FfiConverterTypeFieldComparison_lower(_ value: FieldComparison) -> R
 }
 
 
-/**
- * A key plus modifier flags, for `NSEvent.ModifierFlags` + key equivalent
- * on the Mac and `VirtualKeyModifiers` + `VirtualKey` on Windows.
- */
 public struct KeyCombo: Equatable, Hashable {
-    /**
-     * The key.
-     */
     public var key: ShortcutKey
-    /**
-     * ⌘ on the Mac. Never set for Windows.
-     */
     public var command: Bool
-    /**
-     * ⌃ on the Mac, Ctrl on Windows.
-     */
     public var control: Bool
-    /**
-     * Shift.
-     */
     public var shift: Bool
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * The key.
-         */key: ShortcutKey, 
-        /**
-         * ⌘ on the Mac. Never set for Windows.
-         */command: Bool, 
-        /**
-         * ⌃ on the Mac, Ctrl on Windows.
-         */control: Bool, 
-        /**
-         * Shift.
-         */shift: Bool) {
+    public init(key: ShortcutKey, command: Bool, control: Bool, shift: Bool) {
         self.key = key
         self.command = command
         self.control = control
@@ -3334,35 +2325,14 @@ public func FfiConverterTypeKeyCombo_lower(_ value: KeyCombo) -> RustBuffer {
 }
 
 
-/**
- * The user manual, split up for an in-app page.
- */
 public struct Manual: Equatable, Hashable {
-    /**
-     * The title and opening paragraphs, in Markdown.
-     */
     public var intro: String
-    /**
-     * The manual's own "Contents" list.
-     */
     public var contents: [ManualEntry]
-    /**
-     * Every `##`/`###` heading with the Markdown under it, in order.
-     */
     public var sections: [ManualSection]
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * The title and opening paragraphs, in Markdown.
-         */intro: String, 
-        /**
-         * The manual's own "Contents" list.
-         */contents: [ManualEntry], 
-        /**
-         * Every `##`/`###` heading with the Markdown under it, in order.
-         */sections: [ManualSection]) {
+    public init(intro: String, contents: [ManualEntry], sections: [ManualSection]) {
         self.intro = intro
         self.contents = contents
         self.sections = sections
@@ -3413,35 +2383,14 @@ public func FfiConverterTypeManual_lower(_ value: Manual) -> RustBuffer {
 }
 
 
-/**
- * A line of the manual's Contents.
- */
 public struct ManualEntry: Equatable, Hashable {
-    /**
-     * The section's title.
-     */
     public var title: String
-    /**
-     * The section it leads to (a `ManualSection.anchor`).
-     */
     public var anchor: String
-    /**
-     * A subsection, indented in the Contents.
-     */
     public var nested: Bool
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * The section's title.
-         */title: String, 
-        /**
-         * The section it leads to (a `ManualSection.anchor`).
-         */anchor: String, 
-        /**
-         * A subsection, indented in the Contents.
-         */nested: Bool) {
+    public init(title: String, anchor: String, nested: Bool) {
         self.title = title
         self.anchor = anchor
         self.nested = nested
@@ -3492,32 +2441,13 @@ public func FfiConverterTypeManualEntry_lower(_ value: ManualEntry) -> RustBuffe
 }
 
 
-/**
- * One section of the manual.
- */
 public struct ManualSection: Equatable, Hashable {
-    /**
-     * The anchor GitHub gives the heading, so Contents links work in the
-     * app and on GitHub alike.
-     */
     public var anchor: String
-    /**
-     * The heading line and everything up to the next heading, in Markdown
-     * (lay it out with `render_markdown`).
-     */
     public var markdown: String
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * The anchor GitHub gives the heading, so Contents links work in the
-         * app and on GitHub alike.
-         */anchor: String, 
-        /**
-         * The heading line and everything up to the next heading, in Markdown
-         * (lay it out with `render_markdown`).
-         */markdown: String) {
+    public init(anchor: String, markdown: String) {
         self.anchor = anchor
         self.markdown = markdown
     }
@@ -3565,42 +2495,15 @@ public func FfiConverterTypeManualSection_lower(_ value: ManualSection) -> RustB
 }
 
 
-/**
- * The writing page's measurements, in pixels (at 96 to the inch).
- */
 public struct PageLayout: Equatable, Hashable {
-    /**
-     * The widest the text column gets (the reading page uses it too).
-     */
     public var columnWidth: Int32
-    /**
-     * Space between the wrapped rows of one paragraph line.
-     */
     public var wrapGap: Int32
-    /**
-     * Space below each line.
-     */
     public var lineGap: Int32
-    /**
-     * The writing size.
-     */
     public var fontPx: Double
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * The widest the text column gets (the reading page uses it too).
-         */columnWidth: Int32, 
-        /**
-         * Space between the wrapped rows of one paragraph line.
-         */wrapGap: Int32, 
-        /**
-         * Space below each line.
-         */lineGap: Int32, 
-        /**
-         * The writing size.
-         */fontPx: Double) {
+    public init(columnWidth: Int32, wrapGap: Int32, lineGap: Int32, fontPx: Double) {
         self.columnWidth = columnWidth
         self.wrapGap = wrapGap
         self.lineGap = lineGap
@@ -3654,37 +2557,14 @@ public func FfiConverterTypePageLayout_lower(_ value: PageLayout) -> RustBuffer 
 }
 
 
-/**
- * A profile: one person's shelves.
- */
 public struct Profile: Equatable, Hashable {
-    /**
-     * The profile's id.
-     */
     public var id: String
-    /**
-     * The name on the "Who's reading?" page. Unique.
-     */
     public var name: String
-    /**
-     * Optional contact sent to Open Library with searches, as it asks of
-     * API users. Always a valid address when set.
-     */
     public var email: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * The profile's id.
-         */id: String, 
-        /**
-         * The name on the "Who's reading?" page. Unique.
-         */name: String, 
-        /**
-         * Optional contact sent to Open Library with searches, as it asks of
-         * API users. Always a valid address when set.
-         */email: String?) {
+    public init(id: String, name: String, email: String?) {
         self.id = id
         self.name = name
         self.email = email
@@ -3735,99 +2615,23 @@ public func FfiConverterTypeProfile_lower(_ value: Profile) -> RustBuffer {
 }
 
 
-/**
- * One profile's settings. Read them with `Journal::settings`, change any
- * field and pass the whole record to `Journal::update_settings`.
- */
 public struct ProfileSettings: Equatable, Hashable {
-    /**
-     * Whose settings these are.
-     */
     public var userId: String
-    /**
-     * Light, dark or the system's.
-     */
     public var theme: Theme
-    /**
-     * The accent color, `#rrggbb` (one of `accents()`, or any color).
-     */
     public var accent: String
-    /**
-     * The typeface of titles and headings.
-     */
     public var headingFont: HeadingFont
-    /**
-     * The typeface of the writing page.
-     */
     public var writingFont: WritingFont
-    /**
-     * The writing size in points, 10 to 28.
-     */
     public var writingSize: UInt32
-    /**
-     * Space between lines on the writing page.
-     */
     public var lineSpacing: LineSpacing
-    /**
-     * How wide the writing column gets.
-     */
     public var pageWidth: PageWidth
-    /**
-     * Whether the writing page opens in focus mode.
-     */
     public var focusDefault: Bool
-    /**
-     * How dates are written.
-     */
     public var dateFormat: DateFormat
-    /**
-     * The first day of the week in date pickers.
-     */
     public var weekStart: WeekStart
-    /**
-     * The shelf the home page opens on.
-     */
     public var startShelf: Shelf
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * Whose settings these are.
-         */userId: String, 
-        /**
-         * Light, dark or the system's.
-         */theme: Theme, 
-        /**
-         * The accent color, `#rrggbb` (one of `accents()`, or any color).
-         */accent: String, 
-        /**
-         * The typeface of titles and headings.
-         */headingFont: HeadingFont, 
-        /**
-         * The typeface of the writing page.
-         */writingFont: WritingFont, 
-        /**
-         * The writing size in points, 10 to 28.
-         */writingSize: UInt32, 
-        /**
-         * Space between lines on the writing page.
-         */lineSpacing: LineSpacing, 
-        /**
-         * How wide the writing column gets.
-         */pageWidth: PageWidth, 
-        /**
-         * Whether the writing page opens in focus mode.
-         */focusDefault: Bool, 
-        /**
-         * How dates are written.
-         */dateFormat: DateFormat, 
-        /**
-         * The first day of the week in date pickers.
-         */weekStart: WeekStart, 
-        /**
-         * The shelf the home page opens on.
-         */startShelf: Shelf) {
+    public init(userId: String, theme: Theme, accent: String, headingFont: HeadingFont, writingFont: WritingFont, writingSize: UInt32, lineSpacing: LineSpacing, pageWidth: PageWidth, focusDefault: Bool, dateFormat: DateFormat, weekStart: WeekStart, startShelf: Shelf) {
         self.userId = userId
         self.theme = theme
         self.accent = accent
@@ -3905,29 +2709,13 @@ public func FfiConverterTypeProfileSettings_lower(_ value: ProfileSettings) -> R
 }
 
 
-/**
- * A stretch of text with one set of styles. A `\n` in `text` is a line
- * break the writer typed. May be empty (see `Block`).
- */
 public struct Run: Equatable, Hashable {
-    /**
-     * The text.
-     */
     public var text: String
-    /**
-     * Outermost first, in the order they were written.
-     */
     public var styles: [RunStyle]
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * The text.
-         */text: String, 
-        /**
-         * Outermost first, in the order they were written.
-         */styles: [RunStyle]) {
+    public init(text: String, styles: [RunStyle]) {
         self.text = text
         self.styles = styles
     }
@@ -3975,21 +2763,12 @@ public func FfiConverterTypeRun_lower(_ value: Run) -> RustBuffer {
 }
 
 
-/**
- * What saving the writing page's text gives back.
- */
 public struct SaveResult: Equatable, Hashable {
-    /**
-     * The word count of what was saved, for the status line.
-     */
     public var words: UInt32
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * The word count of what was saved, for the status line.
-         */words: UInt32) {
+    public init(words: UInt32) {
         self.words = words
     }
 
@@ -4034,137 +2813,25 @@ public func FfiConverterTypeSaveResult_lower(_ value: SaveResult) -> RustBuffer 
 }
 
 
-/**
- * A book found by a search, not saved yet. Pass it back to
- * `Journal::save_search_result` to keep it.
- */
 public struct SearchResult: Equatable, Hashable {
-    /**
-     * Where it was found: show it as a pill ("From Inventaire",
-     * `book_source_pill`) with its marker (`book_source_marker`).
-     */
     public var source: BookSource
-    /**
-     * The source's id: Open Library's key, like `/works/OL45804W`, an
-     * Inventaire entity, like `wd:Q190192`, a catalogue's record number,
-     * a DOI (Crossref).
-     */
     public var externalId: String
-    /**
-     * The title.
-     */
     public var title: String
-    /**
-     * The subtitle, if any.
-     */
     public var subtitle: String?
-    /**
-     * The authors, comma-separated.
-     */
     public var author: String?
-    /**
-     * One ISBN.
-     */
     public var isbn: String?
-    /**
-     * The first publisher.
-     */
     public var publisher: String?
-    /**
-     * The long description. Open Library's results don't have one; it's
-     * fetched when the book is saved.
-     */
     public var description: String?
-    /**
-     * The year it was first published.
-     */
     public var publishedDate: String?
-    /**
-     * The typical page count.
-     */
     public var pageCount: Int64?
-    /**
-     * An https link to the cover image. The cover is downloaded when the
-     * book is saved, and one is sometimes found then for a result without
-     * (another Open Library edition's, or Inventaire's for its ISBN). The
-     * library catalogues have no covers.
-     */
     public var coverUrl: String?
-    /**
-     * A small cover for the result list: pass it to
-     * `Journal::search_thumbnail` to show it. None: no cover to show.
-     */
     public var thumbnailUrl: String?
-    /**
-     * Open Library's id for its cover (Open Library results only). Older
-     * apps pass it to `Journal::search_cover_thumbnail`; use
-     * `thumbnail_url` instead, which works for every source.
-     */
     public var coverId: Int64?
-    /**
-     * The edition that matched the search, like `/books/OL7353617M`, if
-     * Open Library named one. The title, subtitle, ISBN, publisher and
-     * cover are that edition's where it has them.
-     */
     public var editionKey: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * Where it was found: show it as a pill ("From Inventaire",
-         * `book_source_pill`) with its marker (`book_source_marker`).
-         */source: BookSource, 
-        /**
-         * The source's id: Open Library's key, like `/works/OL45804W`, an
-         * Inventaire entity, like `wd:Q190192`, a catalogue's record number,
-         * a DOI (Crossref).
-         */externalId: String, 
-        /**
-         * The title.
-         */title: String, 
-        /**
-         * The subtitle, if any.
-         */subtitle: String?, 
-        /**
-         * The authors, comma-separated.
-         */author: String?, 
-        /**
-         * One ISBN.
-         */isbn: String?, 
-        /**
-         * The first publisher.
-         */publisher: String?, 
-        /**
-         * The long description. Open Library's results don't have one; it's
-         * fetched when the book is saved.
-         */description: String?, 
-        /**
-         * The year it was first published.
-         */publishedDate: String?, 
-        /**
-         * The typical page count.
-         */pageCount: Int64?, 
-        /**
-         * An https link to the cover image. The cover is downloaded when the
-         * book is saved, and one is sometimes found then for a result without
-         * (another Open Library edition's, or Inventaire's for its ISBN). The
-         * library catalogues have no covers.
-         */coverUrl: String?, 
-        /**
-         * A small cover for the result list: pass it to
-         * `Journal::search_thumbnail` to show it. None: no cover to show.
-         */thumbnailUrl: String?, 
-        /**
-         * Open Library's id for its cover (Open Library results only). Older
-         * apps pass it to `Journal::search_cover_thumbnail`; use
-         * `thumbnail_url` instead, which works for every source.
-         */coverId: Int64?, 
-        /**
-         * The edition that matched the search, like `/books/OL7353617M`, if
-         * Open Library named one. The title, subtitle, ISBN, publisher and
-         * cover are that edition's where it has them.
-         */editionKey: String?) {
+    public init(source: BookSource, externalId: String, title: String, subtitle: String?, author: String?, isbn: String?, publisher: String?, description: String?, publishedDate: String?, pageCount: Int64?, coverUrl: String?, thumbnailUrl: String?, coverId: Int64?, editionKey: String?) {
         self.source = source
         self.externalId = externalId
         self.title = title
@@ -4248,90 +2915,21 @@ public func FfiConverterTypeSearchResult_lower(_ value: SearchResult) -> RustBuf
 }
 
 
-/**
- * One book on a shelf.
- */
 public struct ShelfEntry: Equatable, Hashable {
-    /**
-     * The entry's id, for `Journal::entry` and the rest.
-     */
     public var summaryId: String
-    /**
-     * The book's id.
-     */
     public var bookId: String
-    /**
-     * The book's title.
-     */
     public var title: String
-    /**
-     * The book's author.
-     */
     public var author: String?
-    /**
-     * The cover image's absolute path, if there is one.
-     */
     public var coverPath: String?
-    /**
-     * "Finished Sep 5, 2026 · 10 days"; empty when there's nothing to say.
-     */
     public var meta: String
-    /**
-     * A plain-text taste of what was written; may be empty.
-     */
     public var excerpt: String
-    /**
-     * What to show when `excerpt` is empty ("Nothing written yet."), if
-     * anything.
-     */
     public var emptyNote: String?
-    /**
-     * The lowercased text the shelf search looks in: pass it to
-     * `matches` with the `query_terms` of the search.
-     */
     public var haystack: String
-    /**
-     * Whether any of the book's details is the user's own edit: the
-     * card's pencil badge.
-     */
     public var isEdited: Bool
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * The entry's id, for `Journal::entry` and the rest.
-         */summaryId: String, 
-        /**
-         * The book's id.
-         */bookId: String, 
-        /**
-         * The book's title.
-         */title: String, 
-        /**
-         * The book's author.
-         */author: String?, 
-        /**
-         * The cover image's absolute path, if there is one.
-         */coverPath: String?, 
-        /**
-         * "Finished Sep 5, 2026 · 10 days"; empty when there's nothing to say.
-         */meta: String, 
-        /**
-         * A plain-text taste of what was written; may be empty.
-         */excerpt: String, 
-        /**
-         * What to show when `excerpt` is empty ("Nothing written yet."), if
-         * anything.
-         */emptyNote: String?, 
-        /**
-         * The lowercased text the shelf search looks in: pass it to
-         * `matches` with the `query_terms` of the search.
-         */haystack: String, 
-        /**
-         * Whether any of the book's details is the user's own edit: the
-         * card's pencil badge.
-         */isEdited: Bool) {
+    public init(summaryId: String, bookId: String, title: String, author: String?, coverPath: String?, meta: String, excerpt: String, emptyNote: String?, haystack: String, isEdited: Bool) {
         self.summaryId = summaryId
         self.bookId = bookId
         self.title = title
@@ -4403,42 +3001,15 @@ public func FfiConverterTypeShelfEntry_lower(_ value: ShelfEntry) -> RustBuffer 
 }
 
 
-/**
- * One shelf of the home page, ready to draw, in display order.
- */
 public struct ShelfView: Equatable, Hashable {
-    /**
-     * Year headings (Finished shelf only) and entries, in order.
-     */
     public var rows: [ShelfRow]
-    /**
-     * Books on the shelf.
-     */
     public var total: UInt32
-    /**
-     * Books finished this calendar year (Finished shelf only, else 0).
-     */
     public var thisYear: UInt32
-    /**
-     * "12 books · 3 this year", under the shelf's heading.
-     */
     public var countLine: String
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * Year headings (Finished shelf only) and entries, in order.
-         */rows: [ShelfRow], 
-        /**
-         * Books on the shelf.
-         */total: UInt32, 
-        /**
-         * Books finished this calendar year (Finished shelf only, else 0).
-         */thisYear: UInt32, 
-        /**
-         * "12 books · 3 this year", under the shelf's heading.
-         */countLine: String) {
+    public init(rows: [ShelfRow], total: UInt32, thisYear: UInt32, countLine: String) {
         self.rows = rows
         self.total = total
         self.thisYear = thisYear
@@ -4492,39 +3063,14 @@ public func FfiConverterTypeShelfView_lower(_ value: ShelfView) -> RustBuffer {
 }
 
 
-/**
- * One action and its keys.
- */
 public struct Shortcut: Equatable, Hashable {
-    /**
-     * What it does ("Bold").
-     */
     public var title: String
-    /**
-     * The keys.
-     */
     public var accel: Accel
-    /**
-     * Other keys that do the same, shown after `accel` with "or"
-     * between: Windows' Ctrl+Shift+Enter for full screen, besides F11.
-     * Usually empty.
-     */
     public var also: [Accel]
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * What it does ("Bold").
-         */title: String, 
-        /**
-         * The keys.
-         */accel: Accel, 
-        /**
-         * Other keys that do the same, shown after `accel` with "or"
-         * between: Windows' Ctrl+Shift+Enter for full screen, besides F11.
-         * Usually empty.
-         */also: [Accel]) {
+    public init(title: String, accel: Accel, also: [Accel]) {
         self.title = title
         self.accel = accel
         self.also = also
@@ -4575,28 +3121,13 @@ public func FfiConverterTypeShortcut_lower(_ value: Shortcut) -> RustBuffer {
 }
 
 
-/**
- * A titled group of shortcuts ("Writing").
- */
 public struct ShortcutGroup: Equatable, Hashable {
-    /**
-     * The group's title.
-     */
     public var title: String
-    /**
-     * Its shortcuts, in the order shown.
-     */
     public var items: [Shortcut]
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * The group's title.
-         */title: String, 
-        /**
-         * Its shortcuts, in the order shown.
-         */items: [Shortcut]) {
+    public init(title: String, items: [Shortcut]) {
         self.title = title
         self.items = items
     }
@@ -4644,56 +3175,16 @@ public func FfiConverterTypeShortcutGroup_lower(_ value: ShortcutGroup) -> RustB
 }
 
 
-/**
- * One source to search, for the list of sources ("Advanced search",
- * "Search these every time").
- */
 public struct SourceInfo: Equatable, Hashable {
-    /**
-     * Which one.
-     */
     public var source: BookSource
-    /**
-     * Its name: "Library of Congress".
-     */
     public var name: String
-    /**
-     * One line about it: "US library catalogue · slow, up to 30 s · no
-     * covers".
-     */
     public var note: String
-    /**
-     * One of the usual sources (Open Library, Inventaire), searched
-     * every time unless the profile picked others. The rest are the
-     * backups.
-     */
     public var usual: Bool
-    /**
-     * How its results are marked.
-     */
     public var marker: SourceMarker
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * Which one.
-         */source: BookSource, 
-        /**
-         * Its name: "Library of Congress".
-         */name: String, 
-        /**
-         * One line about it: "US library catalogue · slow, up to 30 s · no
-         * covers".
-         */note: String, 
-        /**
-         * One of the usual sources (Open Library, Inventaire), searched
-         * every time unless the profile picked others. The rest are the
-         * backups.
-         */usual: Bool, 
-        /**
-         * How its results are marked.
-         */marker: SourceMarker) {
+    public init(source: BookSource, name: String, note: String, usual: Bool, marker: SourceMarker) {
         self.source = source
         self.name = name
         self.note = note
@@ -4750,28 +3241,13 @@ public func FfiConverterTypeSourceInfo_lower(_ value: SourceInfo) -> RustBuffer 
 }
 
 
-/**
- * One asked source's state.
- */
 public struct SourceStatus: Equatable, Hashable {
-    /**
-     * Which one.
-     */
     public var source: BookSource
-    /**
-     * How it stands.
-     */
     public var state: SourceState
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * Which one.
-         */source: BookSource, 
-        /**
-         * How it stands.
-         */state: SourceState) {
+    public init(source: BookSource, state: SourceState) {
         self.source = source
         self.state = state
     }
@@ -4819,35 +3295,14 @@ public func FfiConverterTypeSourceStatus_lower(_ value: SourceStatus) -> RustBuf
 }
 
 
-/**
- * `start..end` in UTF-16 code units, as NSTextView and RichEditBox count.
- */
 public struct StyleSpan: Equatable, Hashable {
-    /**
-     * What the text is.
-     */
     public var kind: StyleKind
-    /**
-     * Where it starts.
-     */
     public var start: UInt32
-    /**
-     * Where it ends (exclusive).
-     */
     public var end: UInt32
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * What the text is.
-         */kind: StyleKind, 
-        /**
-         * Where it starts.
-         */start: UInt32, 
-        /**
-         * Where it ends (exclusive).
-         */end: UInt32) {
+    public init(kind: StyleKind, start: UInt32, end: UInt32) {
         self.kind = kind
         self.start = start
         self.end = end
@@ -4898,51 +3353,16 @@ public func FfiConverterTypeStyleSpan_lower(_ value: StyleSpan) -> RustBuffer {
 }
 
 
-/**
- * One formatting button or list key press: replace `start..end` with
- * `replacement` (as one undo step), then select `new_sel_start..new_sel_end`
- * in the edited text (equal: just place the caret). UTF-16 code units.
- */
 public struct TextEdit: Equatable, Hashable {
-    /**
-     * Start of the text to replace.
-     */
     public var start: UInt32
-    /**
-     * End of the text to replace (exclusive).
-     */
     public var end: UInt32
-    /**
-     * What goes there.
-     */
     public var replacement: String
-    /**
-     * The new selection's start, in the edited text.
-     */
     public var newSelStart: UInt32
-    /**
-     * The new selection's end, in the edited text.
-     */
     public var newSelEnd: UInt32
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * Start of the text to replace.
-         */start: UInt32, 
-        /**
-         * End of the text to replace (exclusive).
-         */end: UInt32, 
-        /**
-         * What goes there.
-         */replacement: String, 
-        /**
-         * The new selection's start, in the edited text.
-         */newSelStart: UInt32, 
-        /**
-         * The new selection's end, in the edited text.
-         */newSelEnd: UInt32) {
+    public init(start: UInt32, end: UInt32, replacement: String, newSelStart: UInt32, newSelEnd: UInt32) {
         self.start = start
         self.end = end
         self.replacement = replacement
@@ -5000,27 +3420,12 @@ public func FfiConverterTypeTextEdit_lower(_ value: TextEdit) -> RustBuffer {
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * The keys for a shortcut.
- */
 
 public enum Accel: Equatable, Hashable {
     
-    /**
-     * A GTK accelerator string (Linux), like `<Control>n`.
-     */
-    case gtk(
-        /**
-         * As `gtk::accelerator_parse` reads it.
-         */accelerator: String
+    case gtk(accelerator: String
     )
-    /**
-     * A key and its modifiers (Mac and Windows).
-     */
-    case keys(
-        /**
-         * The key and modifiers.
-         */combo: KeyCombo
+    case keys(combo: KeyCombo
     )
 
 
@@ -5088,86 +3493,23 @@ public func FfiConverterTypeAccel_lower(_ value: Accel) -> RustBuffer {
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * A block of Markdown laid out for reading. The model is flat: lists are
- * items with a depth. `ListEnd`, `ItemText` and empty runs exist for the
- * GTK app's exact spacing; other apps may ignore them.
- */
 
 public enum Block: Equatable, Hashable {
     
-    /**
-     * `#` to `######`.
-     */
-    case heading(
-        /**
-         * 1 to 6.
-         */level: UInt8, 
-        /**
-         * The heading's text.
-         */runs: [Run]
+    case heading(level: UInt8, runs: [Run]
     )
-    /**
-     * A paragraph. A blank line follows it.
-     */
-    case paragraph(
-        /**
-         * The paragraph's text.
-         */runs: [Run]
+    case paragraph(runs: [Run]
     )
-    /**
-     * A list item, its marker indented `depth` levels (0 = top level).
-     * In a loose list (blank lines between items) a blank line follows.
-     */
-    case listItem(
-        /**
-         * How deeply nested the list is.
-         */depth: UInt32, 
-        /**
-         * A bullet, or the item's number.
-         */marker: ListMarker, 
-        /**
-         * The text right after the marker.
-         */runs: [Run], 
-        /**
-         * Whether a blank line follows.
-         */loose: Bool
+    case listItem(depth: UInt32, marker: ListMarker, runs: [Run], loose: Bool
     )
-    /**
-     * More of a list item's text, after a block inside the item. Rare.
-     */
-    case itemText(
-        /**
-         * The text.
-         */runs: [Run]
+    case itemText(runs: [Run]
     )
-    /**
-     * A list ended; `depth` 0 means the whole list is over.
-     */
-    case listEnd(
-        /**
-         * The ended list's depth.
-         */depth: UInt32
+    case listEnd(depth: UInt32
     )
-    /**
-     * A code block, as written (usually ending in `\n`).
-     */
-    case codeBlock(
-        /**
-         * The code.
-         */text: String
+    case codeBlock(text: String
     )
-    /**
-     * Raw HTML, as written. Shown as text, never as HTML.
-     */
-    case html(
-        /**
-         * The HTML source.
-         */text: String
+    case html(text: String
     )
-    /**
-     * `---` on its own line.
-     */
     case rule
 
 
@@ -5285,47 +3627,17 @@ public func FfiConverterTypeBlock_lower(_ value: Block) -> RustBuffer {
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * A book detail the user can change by hand.
- */
 
 public enum BookField: Equatable, Hashable {
     
-    /**
-     * The title.
-     */
     case title
-    /**
-     * The subtitle.
-     */
     case subtitle
-    /**
-     * The author(s).
-     */
     case author
-    /**
-     * The publisher.
-     */
     case publisher
-    /**
-     * The year (`published_date`; free text, usually a year).
-     */
     case publishedDate
-    /**
-     * The page count.
-     */
     case pageCount
-    /**
-     * The ISBN.
-     */
     case isbn
-    /**
-     * The description ("About this book").
-     */
     case description
-    /**
-     * The cover image.
-     */
     case cover
 
 
@@ -5431,44 +3743,16 @@ public func FfiConverterTypeBookField_lower(_ value: BookField) -> RustBuffer {
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * Where a book's details came from: a source, or the user ("Added by
- * hand").
- */
 
 public enum BookSource: Equatable, Hashable {
     
-    /**
-     * openlibrary.org. Usual.
-     */
     case openLibrary
-    /**
-     * inventaire.io: open data from Wikidata. Usual.
-     */
     case inventaire
-    /**
-     * No source: the user entered the book's details. Never searched.
-     */
     case addedByHand
-    /**
-     * loc.gov. A backup: slow, no covers, no ISBN searches.
-     */
     case libraryOfCongress
-    /**
-     * The Deutsche Nationalbibliothek's catalogue. A backup.
-     */
     case germanNationalLibrary
-    /**
-     * The Bibliothèque nationale de France's catalogue. A backup.
-     */
     case frenchNationalLibrary
-    /**
-     * Crossref: academic and research books. A backup.
-     */
     case crossref
-    /**
-     * HathiTrust: ISBN searches only. A backup.
-     */
     case hathiTrust
 
 
@@ -5568,20 +3852,10 @@ public func FfiConverterTypeBookSource_lower(_ value: BookSource) -> RustBuffer 
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * Which build is running. A preview keeps its journal in its own folder,
- * so trying one out never touches the real one.
- */
 
 public enum Channel: Equatable, Hashable {
     
-    /**
-     * The released app.
-     */
     case stable
-    /**
-     * A test build, with a journal of its own.
-     */
     case preview
 
 
@@ -5644,70 +3918,21 @@ public func FfiConverterTypeChannel_lower(_ value: Channel) -> RustBuffer {
 
 
 
-/**
- * Errors as the apps see them. Every `message` is a sentence for people,
- * ready to show as is ("That name is already taken.").
- */
 public enum CoreError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
 
     
     
-    /**
-     * The journal file couldn't be read or written.
-     */
-    case Database(
-        /**
-         * The sentence to show.
-         */message: String
+    case Database(message: String
     )
-    /**
-     * A book source (Open Library, Inventaire, a backup) couldn't be
-     * reached, or answered with an error.
-     */
-    case Network(
-        /**
-         * The sentence to show.
-         */message: String
+    case Network(message: String
     )
-    /**
-     * A file or folder couldn't be read or written.
-     */
-    case Io(
-        /**
-         * The sentence to show.
-         */message: String
+    case Io(message: String
     )
-    /**
-     * No such profile, entry or book (it may have just been deleted).
-     */
-    case NotFound(
-        /**
-         * The sentence to show.
-         */message: String
+    case NotFound(message: String
     )
-    /**
-     * Something passed in was refused: a blank or taken name, a bad
-     * email or date, a folder that isn't one.
-     */
-    case Invalid(
-        /**
-         * The sentence to show.
-         */message: String
+    case Invalid(message: String
     )
-    /**
-     * The journal was made by a newer Bookshelf, with a format (`found`)
-     * newer than this one understands (`supported`). Ask for an update.
-     */
-    case NewerJournal(
-        /**
-         * The journal's format version.
-         */found: UInt32, 
-        /**
-         * The newest format this build understands.
-         */supported: UInt32, 
-        /**
-         * The sentence to show.
-         */message: String
+    case NewerJournal(found: UInt32, supported: UInt32, message: String
     )
 
     
@@ -5822,38 +4047,14 @@ public func FfiConverterTypeCoreError_lower(_ value: CoreError) -> RustBuffer {
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * What `Journal::edit_book` does with the cover.
- */
 
 public enum CoverChange: Equatable, Hashable {
     
-    /**
-     * Leave it as it is.
-     */
     case keep
-    /**
-     * No cover, and none is filled in later.
-     */
     case remove
-    /**
-     * The image file at `path` (absolute), as the user picked it. JPEG,
-     * PNG, GIF or WebP, at most 20 MB and 40 megapixels; the type is read
-     * from the file, not its name. A copy is kept; the file is left alone.
-     */
-    case fromFile(
-        /**
-         * The file's absolute path.
-         */path: String
+    case fromFile(path: String
     )
-    /**
-     * An image's bytes (pasted, or dropped from another app). The same
-     * rules as `FromFile`.
-     */
-    case fromBytes(
-        /**
-         * The image file's bytes.
-         */bytes: Data
+    case fromBytes(bytes: Data
     )
 
 
@@ -5933,28 +4134,12 @@ public func FfiConverterTypeCoverChange_lower(_ value: CoverChange) -> RustBuffe
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * How dates are written in the app. The core writes them (in meta
- * lines, for one); the apps use it for their date pickers.
- */
 
 public enum DateFormat: Equatable, Hashable {
     
-    /**
-     * "Sep 20, 2026".
-     */
     case long
-    /**
-     * "09/20/2026".
-     */
     case monthDayYear
-    /**
-     * "20/09/2026".
-     */
     case dayMonthYear
-    /**
-     * "2026-09-20".
-     */
     case yearMonthDay
 
 
@@ -6030,52 +4215,18 @@ public func FfiConverterTypeDateFormat_lower(_ value: DateFormat) -> RustBuffer 
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * A button on the formatting bar.
- */
 
 public enum FormatAction: Equatable, Hashable {
     
-    /**
-     * `**bold**`.
-     */
     case bold
-    /**
-     * `*italic*`.
-     */
     case italic
-    /**
-     * `~~struck~~`.
-     */
     case strike
-    /**
-     * `` `code` ``.
-     */
     case code
-    /**
-     * `[text](url)`.
-     */
     case link
-    /**
-     * `#` to `######`; pressing the same level again removes it. Levels
-     * outside 1 to 6 are taken as the nearest one.
-     */
-    case heading(
-        /**
-         * 1 to 6.
-         */level: UInt8
+    case heading(level: UInt8
     )
-    /**
-     * `> quote` lines.
-     */
     case quote
-    /**
-     * `- ` bullet lines.
-     */
     case bullets
-    /**
-     * `1. ` numbered lines.
-     */
     case numbered
 
 
@@ -6183,19 +4334,10 @@ public func FfiConverterTypeFormatAction_lower(_ value: FormatAction) -> RustBuf
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * The typeface of titles and headings.
- */
 
 public enum HeadingFont: Equatable, Hashable {
     
-    /**
-     * Source Serif.
-     */
     case serif
-    /**
-     * The system's sans-serif.
-     */
     case sans
 
 
@@ -6259,23 +4401,11 @@ public func FfiConverterTypeHeadingFont_lower(_ value: HeadingFont) -> RustBuffe
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * Space between lines on the writing page (see [`PageLayout`]).
- */
 
 public enum LineSpacing: Equatable, Hashable {
     
-    /**
-     * Close together.
-     */
     case tight
-    /**
-     * "Comfortable".
-     */
     case normal
-    /**
-     * Generous.
-     */
     case airy
 
 
@@ -6345,25 +4475,11 @@ public func FfiConverterTypeLineSpacing_lower(_ value: LineSpacing) -> RustBuffe
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * A key the writing page's lists answer to: only these, with no other
- * modifiers, and never while an input method is composing.
- */
 
 public enum ListKey: Equatable, Hashable {
     
-    /**
-     * Enter (Return): the next item, or the end of the list on an empty
-     * one. Not Shift+Enter, which is always a plain line break.
-     */
     case enter
-    /**
-     * Tab: nest the items under the one above.
-     */
     case indent
-    /**
-     * Shift+Tab: un-nest them.
-     */
     case outdent
 
 
@@ -6433,23 +4549,11 @@ public func FfiConverterTypeListKey_lower(_ value: ListKey) -> RustBuffer {
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * A list item's marker.
- */
 
 public enum ListMarker: Equatable, Hashable {
     
-    /**
-     * `•`.
-     */
     case bullet
-    /**
-     * `3.`: a numbered list counts up from its first number.
-     */
-    case number(
-        /**
-         * The item's number.
-         */value: UInt64
+    case number(value: UInt64
     )
 
 
@@ -6515,24 +4619,11 @@ public func FfiConverterTypeListMarker_lower(_ value: ListMarker) -> RustBuffer 
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * How serious a log message is.
- */
 
 public enum LogLevel: Equatable, Hashable {
     
-    /**
-     * Something failed.
-     */
     case error
-    /**
-     * Something went wrong but was worked around (a cover that didn't
-     * download, say).
-     */
     case warn
-    /**
-     * A note.
-     */
     case info
 
 
@@ -6602,23 +4693,11 @@ public func FfiConverterTypeLogLevel_lower(_ value: LogLevel) -> RustBuffer {
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * How wide the writing and reading column gets (see [`PageLayout`]).
- */
 
 public enum PageWidth: Equatable, Hashable {
     
-    /**
-     * 600 px.
-     */
     case narrow
-    /**
-     * 720 px.
-     */
     case medium
-    /**
-     * 900 px.
-     */
     case wide
 
 
@@ -6688,23 +4767,11 @@ public func FfiConverterTypePageWidth_lower(_ value: PageWidth) -> RustBuffer {
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * Which app's shortcuts to list, or manual to show.
- */
 
 public enum Platform: Equatable, Hashable {
     
-    /**
-     * GTK accelerators.
-     */
     case linux
-    /**
-     * Key combos with ⌘.
-     */
     case mac
-    /**
-     * Key combos with Ctrl.
-     */
     case windows
 
 
@@ -6774,27 +4841,12 @@ public func FfiConverterTypePlatform_lower(_ value: Platform) -> RustBuffer {
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * An inline style. (Not `Style`, which WinUI already uses.)
- */
 
 public enum RunStyle: Equatable, Hashable {
     
-    /**
-     * Bold.
-     */
     case bold
-    /**
-     * Italic.
-     */
     case italic
-    /**
-     * Struck through.
-     */
     case strike
-    /**
-     * Inline code. Always innermost.
-     */
     case code
 
 
@@ -6870,28 +4922,12 @@ public func FfiConverterTypeRunStyle_lower(_ value: RunStyle) -> RustBuffer {
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * What a search looks in. Each source maps it to its own search; one
- * that can't says so in its status (`SourceState::Skipped`).
- */
 
 public enum SearchBy: Equatable, Hashable {
     
-    /**
-     * Anything: title, author, words, or an ISBN on its own.
-     */
     case anything
-    /**
-     * The title.
-     */
     case title
-    /**
-     * The author.
-     */
     case author
-    /**
-     * An ISBN (10 or 13 digits; spaces and dashes are fine).
-     */
     case isbn
 
 
@@ -6967,24 +5003,11 @@ public func FfiConverterTypeSearchBy_lower(_ value: SearchBy) -> RustBuffer {
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * One of the three shelves on the home page. A book's shelf follows
- * from its dates: finished, started, or neither.
- */
 
 public enum Shelf: Equatable, Hashable {
     
-    /**
-     * Started, not finished.
-     */
     case reading
-    /**
-     * Finished.
-     */
     case finished
-    /**
-     * Not started yet ("Someday").
-     */
     case eventually
 
 
@@ -7054,33 +5077,12 @@ public func FfiConverterTypeShelf_lower(_ value: Shelf) -> RustBuffer {
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * A row on a shelf.
- */
 
 public enum ShelfRow: Equatable, Hashable {
     
-    /**
-     * "2026 · 12 books" between the Finished shelf's entries.
-     */
-    case yearHeading(
-        /**
-         * The year.
-         */year: Int32, 
-        /**
-         * Books finished that year.
-         */count: UInt32, 
-        /**
-         * "12 books".
-         */label: String
+    case yearHeading(year: Int32, count: UInt32, label: String
     )
-    /**
-     * One book on the shelf.
-     */
-    case entry(
-        /**
-         * What the row shows.
-         */item: ShelfEntry
+    case entry(item: ShelfEntry
     )
 
 
@@ -7150,38 +5152,14 @@ public func FfiConverterTypeShelfRow_lower(_ value: ShelfRow) -> RustBuffer {
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * A key on the keyboard.
- */
 
 public enum ShortcutKey: Equatable, Hashable {
     
-    /**
-     * The key that types this character: a lowercase letter, a digit or
-     * punctuation (`,`, `?`). For `?` the Shift it takes is implied, not
-     * in `shift`: AppKit takes "?" as the key equivalent as is; on
-     * Windows it's Shift + the `/` key (VK_OEM_2) on most layouts.
-     */
-    case character(
-        /**
-         * One character.
-         */text: String
+    case character(text: String
     )
-    /**
-     * Return (Enter).
-     */
     case `return`
-    /**
-     * Escape.
-     */
     case escape
-    /**
-     * F1 to F12.
-     */
-    case function(
-        /**
-         * 1 to 12.
-         */number: UInt8
+    case function(number: UInt8
     )
 
 
@@ -7261,28 +5239,12 @@ public func FfiConverterTypeShortcutKey_lower(_ value: ShortcutKey) -> RustBuffe
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * How a source's results are marked beside the pill, so the two usual
- * sources' results can be told apart without relying on color.
- */
 
 public enum SourceMarker: Equatable, Hashable {
     
-    /**
-     * A filled round dot: Open Library.
-     */
     case dot
-    /**
-     * A filled square: Inventaire.
-     */
     case square
-    /**
-     * An outline only (a ring): the backup sources.
-     */
     case outline
-    /**
-     * No marker: a book added by hand.
-     */
     case hidden
 
 
@@ -7358,48 +5320,16 @@ public func FfiConverterTypeSourceMarker_lower(_ value: SourceMarker) -> RustBuf
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * How one source's part of a search stands.
- */
 
 public enum SourceState: Equatable, Hashable {
     
-    /**
-     * Still waiting for its answer ("Searching…"). The Library of
-     * Congress often takes half a minute.
-     */
     case searching
-    /**
-     * It found this many (some may be listed once with another source's
-     * copy of the same book).
-     */
-    case found(
-        /**
-         * How many.
-         */count: UInt32
+    case found(count: UInt32
     )
-    /**
-     * It answered, and found nothing.
-     */
     case nothingFound
-    /**
-     * It wasn't asked: it can't do this kind of search.
-     */
-    case skipped(
-        /**
-         * Why, to show as its status: "Needs an ISBN", "Can't search by
-         * ISBN".
-         */reason: String
+    case skipped(reason: String
     )
-    /**
-     * It couldn't be searched (offline, too slow, an error); its results
-     * are missing.
-     */
-    case unavailable(
-        /**
-         * Why, as a sentence ("Crossref is turning requests away for
-         * now…").
-         */message: String
+    case unavailable(message: String
     )
 
 
@@ -7487,39 +5417,15 @@ public func FfiConverterTypeSourceState_lower(_ value: SourceState) -> RustBuffe
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * What a highlighted span of text is.
- */
 
 public enum StyleKind: Equatable, Hashable {
     
-    /**
-     * A whole `# Heading` line.
-     */
     case heading
-    /**
-     * `**bold**`.
-     */
     case bold
-    /**
-     * `*italic*`.
-     */
     case italic
-    /**
-     * A whole `> quote` line.
-     */
     case quote
-    /**
-     * `` `code` ``.
-     */
     case code
-    /**
-     * `~~struck~~`.
-     */
     case strike
-    /**
-     * The Markdown marks themselves (`**`, `#`, `- `...), shown dimmed.
-     */
     case syntax
 
 
@@ -7613,23 +5519,11 @@ public func FfiConverterTypeStyleKind_lower(_ value: StyleKind) -> RustBuffer {
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * Light or dark, or whatever the system uses.
- */
 
 public enum Theme: Equatable, Hashable {
     
-    /**
-     * Follow the system's appearance.
-     */
     case system
-    /**
-     * Always light.
-     */
     case light
-    /**
-     * Always dark.
-     */
     case dark
 
 
@@ -7699,19 +5593,10 @@ public func FfiConverterTypeTheme_lower(_ value: Theme) -> RustBuffer {
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * The first day of the week in date pickers.
- */
 
 public enum WeekStart: Equatable, Hashable {
     
-    /**
-     * Sunday first.
-     */
     case sunday
-    /**
-     * Monday first.
-     */
     case monday
 
 
@@ -7775,27 +5660,12 @@ public func FfiConverterTypeWeekStart_lower(_ value: WeekStart) -> RustBuffer {
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * The typeface of the writing page.
- */
 
 public enum WritingFont: Equatable, Hashable {
     
-    /**
-     * iA Writer Duo (monospace), bundled with the app.
-     */
     case iaDuo
-    /**
-     * Source Serif.
-     */
     case serif
-    /**
-     * The system's sans-serif.
-     */
     case sans
-    /**
-     * The system's monospace.
-     */
     case mono
 
 
@@ -7872,19 +5742,8 @@ public func FfiConverterTypeWritingFont_lower(_ value: WritingFont) -> RustBuffe
 
 
 
-/**
- * Where the core's log messages go. Implemented by the app.
- *
- * `log` is called on whatever thread the core is working on, sometimes
- * while the journal is busy, so it must be quick and must never call back
- * into the journal.
- */
 public protocol Logger: AnyObject, Sendable {
     
-    /**
-     * One message. `target` is the part of the core it came from
-     * (`bookshelf_core::backup`). Messages never hold what anyone wrote.
-     */
     func log(level: LogLevel, target: String, message: String) 
     
 }
@@ -8626,19 +6485,12 @@ fileprivate struct FfiConverterSequenceTypeShelfRow: FfiConverterRustBuffer {
         return seq
     }
 }
-/**
- * The core's version, so an app can show what it's running on.
- */
 public func coreVersion() -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_core_version($0
     )
 })
 }
-/**
- * A path for people, with the home folder shown as `~` (`home` is the
- * user's home folder, if the app wants that).
- */
 public func displayPath(path: String, home: String?) -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_display_path(
@@ -8647,10 +6499,6 @@ public func displayPath(path: String, home: String?) -> String  {
     )
 })
 }
-/**
- * Whether a shelf entry matches a search: every word of `terms` (from
- * `query_terms`) appears somewhere in its `haystack`, in any order.
- */
 public func matches(haystack: String, terms: [String]) -> Bool  {
     return try!  FfiConverterBool.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_matches(
@@ -8659,9 +6507,6 @@ public func matches(haystack: String, terms: [String]) -> Bool  {
     )
 })
 }
-/**
- * The words of a shelf search, lowercased. No words means no search.
- */
 public func queryTerms(query: String) -> [String]  {
     return try!  FfiConverterSequenceString.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_query_terms(
@@ -8669,10 +6514,6 @@ public func queryTerms(query: String) -> [String]  {
     )
 })
 }
-/**
- * Checks an email address as typed: `None` for blank, the trimmed address
- * if it's usable, or an `Invalid` error to show under the field.
- */
 public func validateEmail(email: String)throws  -> String?  {
     return try  FfiConverterOptionString.lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_func_validate_email(
@@ -8680,10 +6521,6 @@ public func validateEmail(email: String)throws  -> String?  {
     )
 })
 }
-/**
- * A field's name in a sentence, lowercase except "ISBN": "title",
- * "year", "pages", "cover".
- */
 public func bookFieldLabel(field: BookField) -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_book_field_label(
@@ -8691,9 +6528,6 @@ public func bookFieldLabel(field: BookField) -> String  {
     )
 })
 }
-/**
- * How a source's results are marked (see `SourceMarker`).
- */
 public func bookSourceMarker(source: BookSource) -> SourceMarker  {
     return try!  FfiConverterTypeSourceMarker_lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_book_source_marker(
@@ -8701,10 +6535,6 @@ public func bookSourceMarker(source: BookSource) -> SourceMarker  {
     )
 })
 }
-/**
- * A source's name for people: "Open Library", "Inventaire", "Added by
- * hand". For the pill, use `book_source_pill`.
- */
 public func bookSourceName(source: BookSource) -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_book_source_name(
@@ -8712,9 +6542,6 @@ public func bookSourceName(source: BookSource) -> String  {
     )
 })
 }
-/**
- * The source pill's words: "From Open Library", or "Added by hand".
- */
 public func bookSourcePill(source: BookSource) -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_book_source_pill(
@@ -8722,24 +6549,12 @@ public func bookSourcePill(source: BookSource) -> String  {
     )
 })
 }
-/**
- * Every source to search, usual ones first, in the order results are
- * merged. (Not "Added by hand", which is no source.) The backups are the
- * ones that aren't `usual`.
- */
 public func bookSources() -> [SourceInfo]  {
     return try!  FfiConverterSequenceTypeSourceInfo.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_book_sources($0
     )
 })
 }
-/**
- * The book page's note on the user's changes, from a `BookInfo`'s
- * `edited_fields` and `edited_at_ms`: "You changed: title, cover · Dec
- * 10, 2026", the date as the profile writes dates, on the local day
- * (`utc_offset_minutes` east of UTC, as for `Journal::shelf`). Empty when
- * `fields` is.
- */
 public func editedLine(fields: [BookField], editedAtMs: Int64, dateFormat: DateFormat, utcOffsetMinutes: Int32)throws  -> String  {
     return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_func_edited_line(
@@ -8750,21 +6565,12 @@ public func editedLine(fields: [BookField], editedAtMs: Int64, dateFormat: DateF
     )
 })
 }
-/**
- * The user manual for the platform this library was built for: the
- * Mac's in the macOS build, Windows' in the Windows build. Prefer
- * `manual_for`, which says which one it wants.
- */
 public func manual() -> Manual  {
     return try!  FfiConverterTypeManual_lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_manual($0
     )
 })
 }
-/**
- * The user manual as one platform's app shows it: the text every app
- * shares plus that platform's own (its keys, menus and folders).
- */
 public func manualFor(platform: Platform) -> Manual  {
     return try!  FfiConverterTypeManual_lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_manual_for(
@@ -8772,9 +6578,6 @@ public func manualFor(platform: Platform) -> Manual  {
     )
 })
 }
-/**
- * The keyboard shortcuts list for one platform, in the order it's shown.
- */
 public func shortcuts(platform: Platform) -> [ShortcutGroup]  {
     return try!  FfiConverterSequenceTypeShortcutGroup.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_shortcuts(
@@ -8782,20 +6585,12 @@ public func shortcuts(platform: Platform) -> [ShortcutGroup]  {
     )
 })
 }
-/**
- * Sends the core's log messages to `logger` from now on. Call once at
- * startup; calling again replaces the logger.
- */
 public func setLogger(logger: Logger)  {try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_set_logger(
         FfiConverterCallbackInterfaceLogger_lower(logger),$0
     )
 }
 }
-/**
- * The shades of accent `hex` for a light or dark window. Anything that
- * isn't a `#rrggbb` color gets the default blue's.
- */
 public func accentColors(hex: String, dark: Bool) -> AccentPalette  {
     return try!  FfiConverterTypeAccentPalette_lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_accent_colors(
@@ -8804,29 +6599,18 @@ public func accentColors(hex: String, dark: Bool) -> AccentPalette  {
     )
 })
 }
-/**
- * The accent colors offered in Settings, the default (blue) first.
- */
 public func accents() -> [Accent]  {
     return try!  FfiConverterSequenceTypeAccent.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_accents($0
     )
 })
 }
-/**
- * How long typing has to pause, in milliseconds, before the writing page
- * saves.
- */
 public func autosaveMs() -> UInt32  {
     return try!  FfiConverterUInt32.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_autosave_ms($0
     )
 })
 }
-/**
- * Questions shown on an empty writing page, one per line, depending on
- * the entry's shelf.
- */
 public func prompts(shelf: Shelf) -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_prompts(
@@ -8834,10 +6618,6 @@ public func prompts(shelf: Shelf) -> String  {
     )
 })
 }
-/**
- * Words are whatever sits between spaces, Markdown marks included. The
- * same count as `SaveResult.words`.
- */
 public func wordCount(text: String) -> UInt32  {
     return try!  FfiConverterUInt32.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_word_count(
@@ -8845,9 +6625,6 @@ public func wordCount(text: String) -> UInt32  {
     )
 })
 }
-/**
- * The writing page's measurements for a profile's settings.
- */
 public func writerLayout(settings: ProfileSettings) -> PageLayout  {
     return try!  FfiConverterTypePageLayout_lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_writer_layout(
@@ -8855,12 +6632,6 @@ public func writerLayout(settings: ProfileSettings) -> PageLayout  {
     )
 })
 }
-/**
- * What pressing `action` does to `text` with `sel_start..sel_end`
- * selected (equal: just the caret), in UTF-16 code units. `None` means
- * leave the text and selection alone. Offsets past the end count as the
- * end.
- */
 public func formatEdit(text: String, selStart: UInt32, selEnd: UInt32, action: FormatAction) -> TextEdit?  {
     return try!  FfiConverterOptionTypeTextEdit.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_format_edit(
@@ -8871,11 +6642,6 @@ public func formatEdit(text: String, selStart: UInt32, selEnd: UInt32, action: F
     )
 })
 }
-/**
- * Whether, with nothing selected, `action` acts on the word around the
- * caret. The app finds that word with its own word rules and passes it
- * in as the selection. Line actions just take the caret's line.
- */
 public func formatExpandsToWord(action: FormatAction) -> Bool  {
     return try!  FfiConverterBool.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_format_expands_to_word(
@@ -8883,15 +6649,6 @@ public func formatExpandsToWord(action: FormatAction) -> Bool  {
     )
 })
 }
-/**
- * What pressing `key` does with `sel_start..sel_end` selected (equal: just
- * the caret), in UTF-16 code units: Enter carries a list on, Tab and
- * Shift+Tab nest and un-nest its items (the rules are in the core's
- * `text::lists`). `None`: not a list key here, so the key does what it
- * always does. An edit replacing nothing with nothing: the key was the
- * list's but there's nothing to do, so swallow it and leave the text
- * alone. Offsets past the end count as the end.
- */
 public func listKeyEdit(text: String, selStart: UInt32, selEnd: UInt32, key: ListKey) -> TextEdit?  {
     return try!  FfiConverterOptionTypeTextEdit.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_list_key_edit(
@@ -8902,10 +6659,6 @@ public func listKeyEdit(text: String, selStart: UInt32, selEnd: UInt32, key: Lis
     )
 })
 }
-/**
- * Markdown highlighting for the writing page. Each line is highlighted on
- * its own, so after an edit only the lines it touched need restyling.
- */
 public func markdownSpans(text: String) -> [StyleSpan]  {
     return try!  FfiConverterSequenceTypeStyleSpan.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_markdown_spans(
@@ -8913,10 +6666,6 @@ public func markdownSpans(text: String) -> [StyleSpan]  {
     )
 })
 }
-/**
- * Markdown laid out as blocks, for the reading page. HTML is never
- * interpreted: it comes through as the text that was typed.
- */
 public func renderMarkdown(text: String) -> [Block]  {
     return try!  FfiConverterSequenceTypeBlock.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_render_markdown(
@@ -8940,223 +6689,223 @@ private let initializationResult: InitializationResult = {
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_core_version() != 48680) {
+    if (uniffi_bookshelf_ffi_checksum_func_core_version() != 7368) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_display_path() != 8760) {
+    if (uniffi_bookshelf_ffi_checksum_func_display_path() != 7307) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_matches() != 47768) {
+    if (uniffi_bookshelf_ffi_checksum_func_matches() != 19827) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_query_terms() != 59918) {
+    if (uniffi_bookshelf_ffi_checksum_func_query_terms() != 41801) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_validate_email() != 17322) {
+    if (uniffi_bookshelf_ffi_checksum_func_validate_email() != 2568) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_book_field_label() != 13160) {
+    if (uniffi_bookshelf_ffi_checksum_func_book_field_label() != 6794) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_book_source_marker() != 40134) {
+    if (uniffi_bookshelf_ffi_checksum_func_book_source_marker() != 37710) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_book_source_name() != 35949) {
+    if (uniffi_bookshelf_ffi_checksum_func_book_source_name() != 18590) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_book_source_pill() != 34574) {
+    if (uniffi_bookshelf_ffi_checksum_func_book_source_pill() != 44358) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_book_sources() != 47385) {
+    if (uniffi_bookshelf_ffi_checksum_func_book_sources() != 31040) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_edited_line() != 58699) {
+    if (uniffi_bookshelf_ffi_checksum_func_edited_line() != 30124) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_manual() != 52123) {
+    if (uniffi_bookshelf_ffi_checksum_func_manual() != 49124) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_manual_for() != 55133) {
+    if (uniffi_bookshelf_ffi_checksum_func_manual_for() != 29147) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_shortcuts() != 44278) {
+    if (uniffi_bookshelf_ffi_checksum_func_shortcuts() != 14455) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_set_logger() != 34411) {
+    if (uniffi_bookshelf_ffi_checksum_func_set_logger() != 40026) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_accent_colors() != 545) {
+    if (uniffi_bookshelf_ffi_checksum_func_accent_colors() != 63136) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_accents() != 48702) {
+    if (uniffi_bookshelf_ffi_checksum_func_accents() != 45357) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_autosave_ms() != 31011) {
+    if (uniffi_bookshelf_ffi_checksum_func_autosave_ms() != 40270) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_prompts() != 32744) {
+    if (uniffi_bookshelf_ffi_checksum_func_prompts() != 37645) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_word_count() != 58624) {
+    if (uniffi_bookshelf_ffi_checksum_func_word_count() != 36019) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_writer_layout() != 48246) {
+    if (uniffi_bookshelf_ffi_checksum_func_writer_layout() != 42809) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_format_edit() != 48266) {
+    if (uniffi_bookshelf_ffi_checksum_func_format_edit() != 62414) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_format_expands_to_word() != 10693) {
+    if (uniffi_bookshelf_ffi_checksum_func_format_expands_to_word() != 33491) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_list_key_edit() != 61337) {
+    if (uniffi_bookshelf_ffi_checksum_func_list_key_edit() != 46345) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_markdown_spans() != 60121) {
+    if (uniffi_bookshelf_ffi_checksum_func_markdown_spans() != 34916) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_render_markdown() != 48977) {
+    if (uniffi_bookshelf_ffi_checksum_func_render_markdown() != 2418) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_searchhandle_cancel() != 42044) {
+    if (uniffi_bookshelf_ffi_checksum_method_searchhandle_cancel() != 2871) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_searchhandle_is_finished() != 3614) {
+    if (uniffi_bookshelf_ffi_checksum_method_searchhandle_is_finished() != 35327) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_searchhandle_latest() != 12306) {
+    if (uniffi_bookshelf_ffi_checksum_method_searchhandle_latest() != 7506) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_searchhandle_next_update() != 3210) {
+    if (uniffi_bookshelf_ffi_checksum_method_searchhandle_next_update() != 170) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_sourcematch_comparison() != 60975) {
+    if (uniffi_bookshelf_ffi_checksum_method_sourcematch_comparison() != 41514) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_sourcematch_edits_among() != 437) {
+    if (uniffi_bookshelf_ffi_checksum_method_sourcematch_edits_among() != 31540) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_add_book() != 52810) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_add_book() != 50170) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_add_to_shelf() != 53563) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_add_to_shelf() != 16725) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_apply_source_match() != 7807) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_apply_source_match() != 53368) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_back_up_now() != 24850) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_back_up_now() != 14149) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_backup_status() != 39250) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_backup_status() != 19817) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_book() != 15362) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_book() != 25517) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_change_token() != 40647) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_change_token() != 6378) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_close() != 15393) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_close() != 5211) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_create_profile() != 20320) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_create_profile() != 62533) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_data_dir() != 10022) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_data_dir() != 60830) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_delete_profile() != 1051) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_delete_profile() != 22397) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_edit_book() != 5653) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_edit_book() != 31101) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_entry() != 54418) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_entry() != 46006) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_existing_entry() != 50861) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_existing_entry() != 6357) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_export_markdown() != 41124) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_export_markdown() != 60248) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_find_source_match() != 50586) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_find_source_match() != 46453) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_profiles() != 1246) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_profiles() != 50616) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_read_again() != 24972) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_read_again() != 15011) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_remove_entry() != 60608) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_remove_entry() != 31504) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_rename_profile() != 48894) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_rename_profile() != 31703) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_rescue_body() != 9603) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_rescue_body() != 33724) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_restore_entry() != 10387) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_restore_entry() != 52101) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_save_body() != 62163) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_save_body() != 61594) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_save_search_result() != 32446) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_save_search_result() != 20511) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_search_books() != 43599) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_search_books() != 22432) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_search_cover_thumbnail() != 59673) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_search_cover_thumbnail() != 31282) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_search_sources() != 23711) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_search_sources() != 60333) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_search_thumbnail() != 26777) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_search_thumbnail() != 33414) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_set_backup_folder() != 1091) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_set_backup_folder() != 30532) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_set_dates() != 35240) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_set_dates() != 19104) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_set_profile_email() != 65164) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_set_profile_email() != 46469) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_set_search_sources() != 53003) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_set_search_sources() != 55976) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_settings() != 43200) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_settings() != 54836) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_shelf() != 32868) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_shelf() != 19274) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_start_search() != 23651) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_start_search() != 59041) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_update_settings() != 59916) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_update_settings() != 43468) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_removedentry_summary_id() != 34641) {
+    if (uniffi_bookshelf_ffi_checksum_method_removedentry_summary_id() != 64462) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_removedentry_title() != 1911) {
+    if (uniffi_bookshelf_ffi_checksum_method_removedentry_title() != 11275) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_constructor_journal_open_at() != 48660) {
+    if (uniffi_bookshelf_ffi_checksum_constructor_journal_open_at() != 4612) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_constructor_journal_open_default() != 23238) {
+    if (uniffi_bookshelf_ffi_checksum_constructor_journal_open_default() != 41092) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_logger_log() != 19338) {
+    if (uniffi_bookshelf_ffi_checksum_method_logger_log() != 49165) {
         return InitializationResult.apiChecksumMismatch
     }
 

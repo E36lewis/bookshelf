@@ -1,14 +1,3 @@
-//! A book's details as the user changes them by hand (#43), and "Update
-//! from a source…": comparing the book with a source's best match and
-//! taking the fields the user picks.
-//!
-//! Each field the user changes is remembered (`books.edited_fields`) with
-//! the time of the last change (`books.edited_at`). Nothing fetched later
-//! replaces an edited field on its own: refreshes and cover downloads skip
-//! them (`models::update_book_details`, `models::set_cover_path`), and
-//! a comparison never ticks one. Only `apply_match`, with the fields the
-//! user picked, replaces them, and a replaced field is no longer an edit.
-
 use chrono::Utc;
 use rusqlite::{params, Connection};
 
@@ -16,7 +5,6 @@ use crate::models::{self, Book, NewBook, Provider};
 use crate::paths::AppPaths;
 use crate::{covers, Error, Result};
 
-/// A book detail the user can change by hand.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum BookField {
     Title,
@@ -31,7 +19,6 @@ pub enum BookField {
 }
 
 impl BookField {
-    /// Every field, in the order the edit form and comparison show them.
     pub const ALL: [BookField; 9] = [
         BookField::Title,
         BookField::Subtitle,
@@ -44,7 +31,6 @@ impl BookField {
         BookField::Cover,
     ];
 
-    /// Its name in `books.edited_fields`. Never change one: journals keep them.
     pub fn as_stored(self) -> &'static str {
         match self {
             BookField::Title => "title",
@@ -63,7 +49,6 @@ impl BookField {
         Self::ALL.into_iter().find(|f| f.as_stored() == s)
     }
 
-    /// Its name in a sentence: "You changed: title, cover".
     pub fn label(self) -> &'static str {
         match self {
             BookField::Title => "title",
@@ -83,7 +68,6 @@ impl BookField {
     }
 }
 
-/// The fields the user edited by hand: a small set.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct EditedFields(u16);
 
@@ -104,7 +88,6 @@ impl EditedFields {
         self.0 == 0
     }
 
-    /// The fields, in `BookField::ALL` order.
     pub fn fields(self) -> Vec<BookField> {
         BookField::ALL
             .into_iter()
@@ -112,7 +95,6 @@ impl EditedFields {
             .collect()
     }
 
-    /// As kept in `books.edited_fields`: `title,cover`.
     pub fn to_stored(self) -> String {
         let names: Vec<&str> = self
             .fields()
@@ -122,7 +104,6 @@ impl EditedFields {
         names.join(",")
     }
 
-    /// Read back. A name this build doesn't know is left out.
     pub fn from_stored(s: &str) -> Self {
         let mut out = Self::default();
         for field in s
@@ -145,10 +126,6 @@ impl FromIterator<BookField> for EditedFields {
     }
 }
 
-// ------------------------------------------------------------ hand edits
-
-/// What the edit form saves: every field as the form shows it. Only the
-/// ones that differ from the book count as changed.
 #[derive(Debug, Clone, Default)]
 pub struct BookEdit {
     pub title: String,
@@ -162,28 +139,18 @@ pub struct BookEdit {
     pub cover: CoverEdit,
 }
 
-/// What to do with the cover.
 #[derive(Debug, Clone, Default)]
 pub enum CoverEdit {
-    /// Leave it as it is.
     #[default]
     Keep,
-    /// No cover. Nothing fills one in later.
     Remove,
-    /// This image file's bytes (JPEG, PNG, GIF or WebP).
     Image(Vec<u8>),
 }
 
-/// Longest title, author and such. As long as a source's are clipped to.
 pub const MAX_FIELD_CHARS: usize = 500;
-/// Longest description.
 pub const MAX_DESCRIPTION_CHARS: usize = 20_000;
-/// Most pages. The longest printed books have a few thousand.
 pub const MAX_PAGES: i64 = 100_000;
 
-/// The edit, checked and tidied: blank is none, one-line fields on one
-/// line. Refuses what's too long, a page count that isn't one, and an
-/// ISBN without 10 or 13 digits.
 fn checked(edit: &BookEdit) -> Result<Values> {
     let line = |s: Option<&str>, what: &str| -> Result<Option<String>> {
         let s = one_line(s);
@@ -230,7 +197,6 @@ fn checked(edit: &BookEdit) -> Result<Values> {
     })
 }
 
-/// A book's text fields, compared and written together.
 #[derive(Debug, Clone, Default, PartialEq)]
 struct Values {
     title: Option<String>,
@@ -270,7 +236,6 @@ impl Values {
         }
     }
 
-    /// A field as text, for comparing and showing. Cover isn't one.
     fn text(&self, field: BookField) -> Option<String> {
         match field {
             BookField::Title => self.title.clone(),
@@ -286,8 +251,6 @@ impl Values {
         .filter(|s| !s.trim().is_empty())
     }
 
-    /// Whether `field` reads the same in both, ignoring spacing (and an
-    /// ISBN's form: ISBN-10 and ISBN-13 of one book are the same).
     fn same(&self, other: &Values, field: BookField) -> bool {
         let (a, b) = (self.text(field), other.text(field));
         match field {
@@ -299,7 +262,6 @@ impl Values {
         }
     }
 
-    /// Copies `field` from `from`.
     fn take(&mut self, from: &Values, field: BookField) {
         match field {
             BookField::Title => self.title.clone_from(&from.title),
@@ -315,11 +277,6 @@ impl Values {
     }
 }
 
-/// Saves the user's own changes to a book's details. Each field that
-/// differs from what the book has is marked as the user's, with the time.
-/// A new cover image is checked (an image, of a sane size) and saved under
-/// a new name, so no app shows the old one from a cache. Returns the book
-/// as saved; saving the form unchanged changes nothing.
 pub fn edit_book(
     conn: &Connection,
     paths: &AppPaths,
@@ -330,9 +287,6 @@ pub fn edit_book(
     save_edit(conn, paths, book_id, edit, new_cover)
 }
 
-/// `edit_book`'s file step, for callers that hold a lock for the database
-/// (the FFI): checks the edit, and stores a new cover image under its new
-/// name. Returns that name, for `save_edit`.
 pub fn prepare_edit(paths: &AppPaths, book_id: &str, edit: &BookEdit) -> Result<Option<String>> {
     checked(edit)?;
     match &edit.cover {
@@ -341,8 +295,6 @@ pub fn prepare_edit(paths: &AppPaths, book_id: &str, edit: &BookEdit) -> Result<
     }
 }
 
-/// `edit_book`'s database step, with `prepare_edit`'s cover file. If the
-/// save fails, that file is deleted; if it succeeds, the old cover's is.
 pub fn save_edit(
     conn: &Connection,
     paths: &AppPaths,
@@ -368,27 +320,17 @@ pub fn save_edit(
     }
 }
 
-/// Adds a book by hand, from the details the user entered (the edit
-/// form's fields and checks, cover included). Its source is "Added by
-/// hand" (`Provider::ByHand`), with a new id of its own, so it's never
-/// one source's book. Every field it has is the user's own; it isn't
-/// marked as edited, as nothing was changed (see `compare`).
 pub fn add_book(conn: &Connection, paths: &AppPaths, edit: &BookEdit) -> Result<Book> {
     let (book_id, cover) = prepare_new_book(paths, edit)?;
     save_new_book(conn, paths, &book_id, edit, cover)
 }
 
-/// `add_book`'s file step, for callers that hold a lock for the database
-/// (the FFI): checks the details, picks the new book's id, and stores its
-/// cover image. Returns the id and the cover's file name, for
-/// `save_new_book`.
 pub fn prepare_new_book(paths: &AppPaths, edit: &BookEdit) -> Result<(String, Option<String>)> {
     let book_id = models::new_id();
     let cover = prepare_edit(paths, &book_id, edit)?;
     Ok((book_id, cover))
 }
 
-/// `add_book`'s database step. If it fails, the cover file is deleted.
 pub fn save_new_book(
     conn: &Connection,
     paths: &AppPaths,
@@ -420,7 +362,6 @@ pub fn save_new_book(
     saved
 }
 
-/// Writes an edit. Returns the book and the cover file it no longer uses.
 fn write_edit(
     conn: &Connection,
     book_id: &str,
@@ -481,8 +422,6 @@ fn write_edit(
     Ok((saved, old_cover))
 }
 
-/// Writes a book's details. `user_edit` stamps `edited_at` now; otherwise
-/// it's kept while any field is still the user's, and cleared when none is.
 fn write(
     conn: &Connection,
     book_id: &str,
@@ -531,29 +470,17 @@ fn write(
     Ok(())
 }
 
-// ------------------------------------------------- update from a source
-
-/// One field of a book next to a source's value for it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FieldComparison {
     pub field: BookField,
-    /// What the book has. For the cover: its file name, if it has one.
     pub current: Option<String>,
-    /// What the source has. For the cover: the image's URL.
     pub incoming: Option<String>,
-    /// Both say the same (ignoring spacing, and an ISBN's form).
     pub same: bool,
-    /// Worth offering: the source has a value, and it differs.
     pub offered: bool,
-    /// The book's value is the user's own edit.
     pub edited: bool,
-    /// Ticked to start with: offered, the book has nothing there, and it
-    /// isn't the user's edit (an edit is never ticked for them).
     pub ticked: bool,
 }
 
-/// The book next to a source's match, field by field, in `BookField::ALL`
-/// order. Fields that read the same aren't `offered`.
 pub fn compare(book: &Book, candidate: &NewBook) -> Vec<FieldComparison> {
     let current = Values::of_book(book);
     let incoming = Values::of_candidate(candidate);
@@ -561,7 +488,6 @@ pub fn compare(book: &Book, candidate: &NewBook) -> Vec<FieldComparison> {
         .into_iter()
         .map(|field| {
             let (now, then, same) = if field == BookField::Cover {
-                // The same image, by its URL; or no cover on either side.
                 let then = candidate.cover_url.clone();
                 let same = match (&then, &book.cover_url) {
                     (Some(a), Some(b)) => a == b,
@@ -577,10 +503,8 @@ pub fn compare(book: &Book, candidate: &NewBook) -> Vec<FieldComparison> {
                 )
             };
             let offered = !same && then.is_some();
-            // A book added by hand is all the user's own.
             let edited =
                 book.edited.contains(field) || (book.source() == Provider::ByHand && now.is_some());
-            // The cover counts as empty without a file, even with a URL.
             let empty = now.is_none();
             FieldComparison {
                 field,
@@ -595,12 +519,6 @@ pub fn compare(book: &Book, candidate: &NewBook) -> Vec<FieldComparison> {
         .collect()
 }
 
-/// Takes the `fields` the user picked from a source's match: exactly
-/// those, and only those the source has a value for. A field taken is no
-/// longer the user's edit. A picked cover must already be downloaded to
-/// `cover_file` (the network step, `service::download_new_cover`); without
-/// it the cover is left alone. Returns the book as saved; the cover file
-/// it replaced is deleted.
 pub fn apply_match(
     conn: &Connection,
     paths: &AppPaths,
@@ -649,28 +567,21 @@ pub fn apply_match(
     Ok(saved)
 }
 
-// ------------------------------------------------------------- helpers
-
-/// Trimmed, on one line with single spaces; blank is none.
 fn one_line(s: Option<&str>) -> Option<String> {
     let s = s?.split_whitespace().collect::<Vec<_>>().join(" ");
     (!s.is_empty()).then_some(s)
 }
 
-/// Trimmed, with `\n` line ends; blank is none.
 fn text_block(s: Option<&str>) -> Option<String> {
     let s = s?.replace("\r\n", "\n").replace('\r', "\n");
     let s = s.trim();
     (!s.is_empty()).then(|| s.to_owned())
 }
 
-/// Spacing tidied, and nothing else: "Dune" and "DUNE" differ.
 fn squash(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// An ISBN as typed (`978-0-441-01359-3`) as its digits (`9780441013593`),
-/// if it has 10 or 13 of them. An ISBN-10's last may be an X.
 pub fn plain_isbn(s: &str) -> Option<String> {
     let kept: String = s
         .chars()
@@ -678,7 +589,7 @@ pub fn plain_isbn(s: &str) -> Option<String> {
         .map(|c| c.to_ascii_uppercase())
         .collect();
     if !kept.is_ascii() {
-        return None; // and below, every slice is on a character boundary
+        return None;
     }
     let digits = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
     let ok = match kept.len() {
@@ -689,8 +600,6 @@ pub fn plain_isbn(s: &str) -> Option<String> {
     ok.then_some(kept)
 }
 
-/// One key for both forms of an ISBN: the ISBN-13, so `0441013597` and
-/// `9780441013593` match. None for something that isn't an ISBN.
 pub fn isbn_key(s: &str) -> Option<String> {
     let plain = plain_isbn(s)?;
     if plain.len() == 13 {
@@ -746,7 +655,6 @@ mod tests {
         }
     }
 
-    /// The start of a PNG, as covers.rs's tests make it.
     fn png(width: u32, height: u32) -> Vec<u8> {
         let mut out = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR".to_vec();
         out.extend(width.to_be_bytes());
@@ -764,7 +672,6 @@ mod tests {
         set.insert(BookField::Title);
         assert_eq!(set.to_stored(), "title,cover");
         assert_eq!(EditedFields::from_stored("title,cover"), set);
-        // Unknown names (a hand-edited journal) are dropped, not an error.
         assert_eq!(EditedFields::from_stored(" cover , shoe_size,title"), set);
         set.remove(BookField::Title);
         assert_eq!(set.fields(), [BookField::Cover]);
@@ -780,11 +687,9 @@ mod tests {
         assert!(book.edited.is_empty());
         assert_eq!(book.edited_at, None);
 
-        // The form saved as it was: nothing changes.
         let same = edit_book(&conn, &paths, &book.id, &form(&book)).unwrap();
         assert!(same.edited.is_empty());
         assert_eq!(same.updated_at, book.updated_at);
-        // Nor does extra spacing.
         let mut edit = form(&book);
         edit.author = Some("  Frank   Herbert ".into());
         let same = edit_book(&conn, &paths, &book.id, &edit).unwrap();
@@ -794,7 +699,7 @@ mod tests {
         edit.title = " Dune  Messiah ".into();
         edit.page_count = Some(256);
         edit.isbn = Some("978-0-441-17269-7".into());
-        edit.subtitle = Some("  ".into()); // blank: still none, so no change
+        edit.subtitle = Some("  ".into());
         let b = edit_book(&conn, &paths, &book.id, &edit).unwrap();
         assert_eq!(b.title, "Dune Messiah");
         assert_eq!(b.page_count, Some(256));
@@ -806,7 +711,6 @@ mod tests {
         );
         let first = b.edited_at.expect("an edit has a time");
 
-        // A later edit adds to the set and moves the time.
         let mut edit = form(&b);
         edit.author = None;
         let b = edit_book(&conn, &paths, &book.id, &edit).unwrap();
@@ -814,7 +718,6 @@ mod tests {
         assert!(b.edited.contains(BookField::Author));
         assert!(b.edited.contains(BookField::Title), "earlier edits stay");
         assert!(b.edited_at.unwrap() >= first);
-        // And it reads back the same.
         let back = models::get_book(&conn, &book.id).unwrap();
         assert_eq!((back.edited, back.edited_at), (b.edited, b.edited_at));
     }
@@ -873,13 +776,11 @@ mod tests {
             .collect();
         assert_eq!(names, std::slice::from_ref(&file), "the old file is gone");
 
-        // No cover: the file goes too, and nothing fills one in later.
         let mut edit = form(&b);
         edit.cover = CoverEdit::Remove;
         let b = edit_book(&conn, &paths, &book.id, &edit).unwrap();
         assert_eq!((b.cover_path, b.cover_url), (None, None));
         assert!(!paths.cover_file(&file).exists());
-        // Removing it again changes nothing.
         let again = edit_book(&conn, &paths, &book.id, &edit).unwrap();
         assert_eq!(again.updated_at, b.updated_at);
     }
@@ -905,7 +806,6 @@ mod tests {
         let file = book.cover_path.clone().unwrap();
         assert!(file.starts_with(&book.id), "{file}");
         assert!(paths.cover_file(&file).exists());
-        // Another with the same details is another book.
         let again = add_book(
             &conn,
             &paths,
@@ -917,8 +817,6 @@ mod tests {
         .unwrap();
         assert_ne!(again.id, book.id);
 
-        // "Update from a source…": what the user entered is theirs (offered,
-        // not ticked); gaps are ticked.
         let rows = compare(&book, &candidate());
         let author = by_field(&rows, BookField::Author);
         assert!(author.offered && author.edited && !author.ticked);
@@ -936,7 +834,6 @@ mod tests {
         assert_eq!(b.publisher.as_deref(), Some("Ace"));
         assert_eq!(b.source(), Provider::ByHand, "still added by hand");
 
-        // Bad details are refused whole: no book, no file.
         let before = std::fs::read_dir(&paths.covers_dir).unwrap().count();
         for bad in [
             BookEdit {
@@ -983,7 +880,6 @@ mod tests {
         assert_eq!(b.cover_url, None, "removed by the user, so not filled in");
         assert_eq!(b.title, "Dune (work)", "not edited, so refreshed");
         assert_eq!(b.page_count, Some(412));
-        // And no cover is fetched or recorded for it.
         assert!(models::books_missing_covers(&conn).unwrap().is_empty());
         assert!(!models::set_cover_path(&conn, &book.id, "x.jpg").unwrap());
         assert_eq!(models::get_book(&conn, &book.id).unwrap().cover_path, None);
@@ -1014,20 +910,17 @@ mod tests {
         let (_dir, paths, conn) = setup();
         let book = saved(&conn);
         let mut edit = form(&book);
-        edit.published_date = Some("1966".into()); // the user's
-        edit.isbn = Some("9780441013593".into()); // the user's, same book as 0441013597
+        edit.published_date = Some("1966".into());
+        edit.isbn = Some("9780441013593".into());
         let book = edit_book(&conn, &paths, &book.id, &edit).unwrap();
 
         let rows = compare(&book, &candidate());
         assert_eq!(rows.len(), BookField::ALL.len());
         let row = |f| by_field(&rows, f);
 
-        // Same title, same author (spacing aside), same ISBN in another
-        // form: not offered.
         for f in [BookField::Title, BookField::Author, BookField::Isbn] {
             assert!(row(f).same && !row(f).offered && !row(f).ticked, "{f:?}");
         }
-        // Gaps the source fills: offered and ticked.
         for f in [
             BookField::Subtitle,
             BookField::Publisher,
@@ -1037,22 +930,18 @@ mod tests {
             assert_eq!(row(f).current, None);
         }
         assert_eq!(row(BookField::PageCount).incoming.as_deref(), Some("896"));
-        // The user's year differs: offered, marked as theirs, never ticked.
         let year = row(BookField::PublishedDate);
         assert!(year.offered && year.edited && !year.ticked);
         assert_eq!(
             (year.current.as_deref(), year.incoming.as_deref()),
             (Some("1966"), Some("1990"))
         );
-        // Nothing to offer where the source has nothing.
         let about = row(BookField::Description);
         assert!(!about.offered && !about.ticked);
-        // The cover: a different image, and the book has no file yet.
         let cover = row(BookField::Cover);
         assert!(cover.offered && cover.ticked);
         assert_eq!(cover.incoming, candidate().cover_url);
 
-        // A filled field that differs, and isn't the user's: offered, unticked.
         let mut other = candidate();
         other.author = Some("F. Herbert".into());
         let rows = compare(&book, &other);
@@ -1095,7 +984,6 @@ mod tests {
             "taking a source's value isn't an edit"
         );
 
-        // Taking the last edit clears the time too.
         let b = apply_match(
             &conn,
             &paths,
@@ -1109,7 +997,6 @@ mod tests {
         assert!(b.edited.is_empty());
         assert_eq!(b.edited_at, None);
 
-        // A picked cover needs its downloaded file; then it replaces the old one.
         let b = apply_match(
             &conn,
             &paths,

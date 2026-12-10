@@ -1,10 +1,3 @@
-//! The French National Library (Bibliothèque nationale de France), a
-//! backup source (#43): its SRU catalogue search, answered as Dublin Core
-//! records (simple: a title, creators, a publisher, a date, identifiers).
-//! No key, no account; no covers.
-//!
-//! Privacy: it's sent the search (as a CQL query) and nothing else.
-
 use std::time::Duration;
 
 use reqwest::blocking::Client;
@@ -16,16 +9,12 @@ use crate::openlibrary::{clip, MAX_FIELD_CHARS};
 use crate::sources::{Query, SearchBy, Source};
 use crate::{fetch, Error, Result};
 
-/// Its name, for errors.
 const SOURCE: &str = "the French National Library";
 const SRU: &str = "https://catalogue.bnf.fr/api/SRU";
 const MAX_RECORDS: &str = "10";
-/// Its records' ids: an ARK under the library's own number.
 const ARK: &str = "ark:/12148/";
-/// Authors kept per book.
 const MAX_AUTHORS: usize = 5;
 
-/// Blocking client: call from a worker thread. Cheap to clone.
 #[derive(Clone)]
 pub struct FrenchNationalLibrary {
     client: Client,
@@ -39,9 +28,6 @@ impl FrenchNationalLibrary {
     }
 }
 
-/// The CQL query for a search, in the catalogue's own indexes, for
-/// printed books only (`bib.doctype any "a"`). None for an ISBN search
-/// that isn't one.
 pub(crate) fn cql(query: &Query) -> Option<String> {
     let mut cql = if let Some(isbn) = query.isbn() {
         format!("bib.isbn adj \"{isbn}\"")
@@ -61,8 +47,6 @@ pub(crate) fn cql(query: &Query) -> Option<String> {
     Some(cql)
 }
 
-/// The books in an SRU answer. An answer with a diagnostic (the search
-/// couldn't be read) is an error.
 pub(crate) fn parse(xml: &str) -> Result<Vec<NewBook>> {
     let doc = parse_xml(xml, SOURCE)?;
     if doc
@@ -93,8 +77,6 @@ fn book(record: &Node) -> Option<NewBook> {
             .filter(|t| !t.is_empty())
             .collect()
     };
-    // "Dune / Frank Herbert": the title, then who's responsible; a
-    // subtitle after " : ".
     let full = dc("title").into_iter().next()?;
     let title_part = full.split(" / ").next().unwrap_or_default();
     let (title, subtitle) = match title_part.split_once(" : ") {
@@ -108,7 +90,6 @@ fn book(record: &Node) -> Option<NewBook> {
     authors.retain(|a| !a.is_empty());
     authors.dedup();
     authors.truncate(MAX_AUTHORS);
-    // "Ace (New York)": the publisher, then where.
     let publisher = dc("publisher").into_iter().next().map(|p| {
         let cut = p.find(" (").unwrap_or(p.len());
         tidy(&p[..cut])
@@ -140,7 +121,6 @@ fn child_text<'a>(n: &Node<'a, 'a>, name: &str) -> Option<&'a str> {
         .map(str::trim)
 }
 
-/// `ark:/12148/cb46866978s`: the library's ARK, letters and digits.
 pub(crate) fn is_ark(id: &str) -> bool {
     id.strip_prefix(ARK).is_some_and(|rest| {
         !rest.is_empty() && rest.len() <= 40 && rest.bytes().all(|b| b.is_ascii_alphanumeric())
@@ -201,8 +181,6 @@ mod tests {
         );
     }
 
-    /// The fixtures are the catalogue's real answers (December 2026): a
-    /// title and author search, an ISBN, and a query it couldn't read.
     #[test]
     fn answers_are_books() {
         let found = parse(&fixture("bnf-search-dune.xml")).unwrap();
