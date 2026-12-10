@@ -12,30 +12,20 @@ using DispatcherQueuePriority = Microsoft.UI.Dispatching.DispatcherQueuePriority
 
 namespace Bookshelf.Pages;
 
-/// <summary>
-/// One shelf: the open profile's books on it as a grid of cards, newest
-/// first (finished books grouped by year), filtered by the search. One
-/// instance serves all three shelves and is kept while a book is open, so
-/// coming back keeps the place.
-/// </summary>
 public sealed partial class ShelfPage : BookshelfPage
 {
     private bool _listening;
     private (ShelfView? View, string Query, Shelf Shelf, Microsoft.UI.Xaml.Media.FontFamily Font)? _shown;
 
-    // What's shown, by year (or one group with no year), so a change in the
-    // number of columns only regroups the rows.
     private List<(YearRow? Year, List<EntryItem> Items)> _sections = [];
     private int _columns = 3;
     private double _gridWidth;
-    private string? _opened; // the book last opened from here, whose card gets the focus back
+    private string? _opened;
 
     public ShelfPage()
     {
         InitializeComponent();
-        // Undo a removal (also on the notice's button). A text box keeps its own Ctrl+Z.
         Keys.Add(this, VirtualKey.Z, VirtualKeyModifiers.Control, () => _ = Shell.UndoRemoveAsync(), exceptWhileTyping: true);
-        // Just start typing to search.
         CharacterReceived += OnCharacterReceived;
     }
 
@@ -49,10 +39,7 @@ public sealed partial class ShelfPage : BookshelfPage
             _listening = true;
         }
         Show();
-        // Back from a book: the focus goes to its card (again, if the shelf
-        // is laid out afresh because something changed meanwhile).
         var back = e.NavigationMode == NavigationMode.Back ? _opened : null;
-        // After layout: focus asked for during navigation can be lost.
         if (back is { } returning) DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => FocusCard(returning));
         try
         {
@@ -60,7 +47,7 @@ public sealed partial class ShelfPage : BookshelfPage
         }
         catch (CoreException)
         {
-            return; // the shelf stays as it was
+            return;
         }
         if (back is { } again && Frame?.Content == this) DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => FocusCard(again));
     }
@@ -73,12 +60,11 @@ public sealed partial class ShelfPage : BookshelfPage
         _listening = false;
     }
 
-    /// <summary>Shows <see cref="Services.Session.CurrentShelf"/> (after a switch).</summary>
     internal void Show()
     {
         var shelf = Session.CurrentShelf;
         var view = Session.ViewOf(shelf);
-        if (_shown == (view, Session.Query, shelf, Look.Heading)) return; // nothing new: keep the scroll position
+        if (_shown == (view, Session.Query, shelf, Look.Heading)) return;
         _shown = (view, Session.Query, shelf, Look.Heading);
 
         Heading.Text = ShelfText.Heading(shelf);
@@ -93,7 +79,6 @@ public sealed partial class ShelfPage : BookshelfPage
             return;
         }
 
-        // Year headings step aside while searching, as in the GTK app.
         var sections = new List<(YearRow? Year, List<EntryItem> Items)>();
         var all = new List<EntryItem>();
         foreach (var row in view.Rows)
@@ -122,7 +107,7 @@ public sealed partial class ShelfPage : BookshelfPage
         if (count != CountLine.Text)
         {
             CountLine.Text = count;
-            ScreenReader.LiveRegionChanged(CountLine); // "3 matches" as you search
+            ScreenReader.LiveRegionChanged(CountLine);
         }
         LayOutRows();
 
@@ -131,21 +116,20 @@ public sealed partial class ShelfPage : BookshelfPage
         Entries.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
         if (empty && Session.IsSearching)
         {
-            EmptyGlyph.Glyph = ""; // search
+            EmptyGlyph.Glyph = "";
             EmptyTitle.Text = "No matches";
             EmptyText.Text = ShelfText.NoMatches(Session.Query);
             EmptyAddButton.Visibility = Visibility.Collapsed;
         }
         else if (empty)
         {
-            EmptyGlyph.Glyph = ""; // library
+            EmptyGlyph.Glyph = "";
             EmptyTitle.Text = "Nothing here yet";
             EmptyText.Text = ShelfText.Empty(shelf);
             EmptyAddButton.Visibility = Visibility.Visible;
         }
     }
 
-    /// <summary>The year headings and rows of cards, as many to a row as fit.</summary>
     private void LayOutRows()
     {
         var rows = new List<object>();
@@ -161,7 +145,6 @@ public sealed partial class ShelfPage : BookshelfPage
         Entries.ItemsSource = rows;
     }
 
-    /// <summary>The shelf's tallest card, which every card's height follows.</summary>
     private CardHeights Heights => (CardHeights)Resources["Heights"];
 
     private void OnEntriesSizeChanged(object sender, SizeChangedEventArgs e)
@@ -176,11 +159,10 @@ public sealed partial class ShelfPage : BookshelfPage
         }
         else if (widthChanged)
         {
-            Heights.Reset(); // the cards wrap differently: measure them again
+            Heights.Reset();
         }
     }
 
-    /// <summary>Focuses a book's card, if it's on the shelf.</summary>
     private void FocusCard(string id)
     {
         if (Entries.ItemsSource is not List<object> rows) return;

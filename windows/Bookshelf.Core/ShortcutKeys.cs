@@ -2,15 +2,8 @@ using Bookshelf.Ffi;
 
 namespace Bookshelf.Core;
 
-/// <summary>
-/// The Windows column of the core's shortcuts table, as key labels for the
-/// shortcuts list and as virtual-key codes for the app's keyboard
-/// accelerators, so the keys that work and the keys that are listed come
-/// from one table.
-/// </summary>
 public static class ShortcutKeys
 {
-    /// <summary>The titles the app looks its accelerators up by.</summary>
     public static class Titles
     {
         public const string Reading = "Reading";
@@ -31,7 +24,6 @@ public static class ShortcutKeys
         public const string Manual = "User manual";
         public const string Shortcuts = "Keyboard shortcuts";
 
-        /// <summary>Every title the Windows app wires up.</summary>
         public static readonly string[] All =
         [
             Reading, Finished, Eventually, AddBook, Search, Settings, Write, Read, Save,
@@ -39,19 +31,11 @@ public static class ShortcutKeys
         ];
     }
 
-    /// <summary>The core's Windows table, read once: it never changes while the app runs.</summary>
     private static readonly Lazy<Shortcut[]> Table =
         new(() => BookshelfFfiMethods.Shortcuts(Platform.Windows).SelectMany(g => g.Items).ToArray());
 
-    /// <summary>The Windows shortcut titled <paramref name="title"/>, if the table has one.</summary>
     public static KeyCombo? Find(string title) => FindAll(title).FirstOrDefault();
 
-    /// <summary>
-    /// Every Windows key for <paramref name="title"/>: the table's main one,
-    /// then any others it lists for the same action (full screen is F11 or
-    /// Ctrl+Shift+Enter, because many laptops keep F11 for a hardware key
-    /// unless Fn is held).
-    /// </summary>
     public static IReadOnlyList<KeyCombo> FindAll(string title) =>
         Table.Value
             .Where(s => s.Title == title)
@@ -61,10 +45,6 @@ public static class ShortcutKeys
             .Distinct()
             .ToList();
 
-    /// <summary>
-    /// All the keys for these shortcuts as one label, for a tooltip:
-    /// "F11 or Ctrl+Shift+Enter", "Esc, F11 or Ctrl+Shift+Enter". Null if none.
-    /// </summary>
     public static string? Labels(params string[] titles)
     {
         var labels = titles.SelectMany(FindAll).Select(Label).Distinct().ToList();
@@ -76,7 +56,6 @@ public static class ShortcutKeys
         };
     }
 
-    /// <summary>The keys one at a time, for key caps: ["Ctrl", "N"].</summary>
     public static IReadOnlyList<string> Keys(KeyCombo combo)
     {
         var keys = new List<string>();
@@ -86,10 +65,8 @@ public static class ShortcutKeys
         return keys;
     }
 
-    /// <summary>The whole combination as one label: "Ctrl+N", "F11", "Ctrl+?".</summary>
     public static string Label(KeyCombo combo) => string.Join("+", Keys(combo));
 
-    /// <summary>A key's name as printed on the keyboard.</summary>
     public static string KeyName(ShortcutKey key) => key switch
     {
         ShortcutKey.Character c => c.Text.ToUpperInvariant(),
@@ -99,11 +76,6 @@ public static class ShortcutKeys
         _ => "?",
     };
 
-    /// <summary>
-    /// The Windows virtual-key code for <paramref name="key"/>, and whether
-    /// typing it takes Shift that the table leaves implied ("?" is Shift + the
-    /// "/" key on most layouts). Null for a key Windows has no code for.
-    /// </summary>
     public static (int Code, bool ImpliedShift)? VirtualKey(ShortcutKey key)
     {
         switch (key)
@@ -120,10 +92,10 @@ public static class ShortcutKeys
                 if (ch is >= 'A' and <= 'Z' or >= '0' and <= '9') return (ch, false);
                 return ch switch
                 {
-                    ',' => (0xBC, false), // VK_OEM_COMMA
-                    '.' => (0xBE, false), // VK_OEM_PERIOD
-                    '-' => (0xBD, false), // VK_OEM_MINUS
-                    '/' => (0xBF, false), // VK_OEM_2
+                    ',' => (0xBC, false),
+                    '.' => (0xBE, false),
+                    '-' => (0xBD, false),
+                    '/' => (0xBF, false),
                     '?' => (0xBF, true),
                     _ => null,
                 };

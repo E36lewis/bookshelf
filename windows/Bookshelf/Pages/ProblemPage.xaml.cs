@@ -2,7 +2,6 @@ using Microsoft.UI.Xaml.Navigation;
 
 namespace Bookshelf.Pages;
 
-/// <summary>Says why Bookshelf couldn't open the journal (the message is the navigation parameter).</summary>
 public sealed partial class ProblemPage : BookshelfPage
 {
     public ProblemPage()

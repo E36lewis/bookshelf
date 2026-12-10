@@ -7,7 +7,6 @@
 
     <pages:BookshelfPage.Resources>
         <ResourceDictionary>
-            <!-- "About this book" folds away in a panel like the others. -->
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
                     <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="#FFFFFF" />
@@ -28,7 +27,6 @@
     </pages:BookshelfPage.Resources>
 
     <Grid>
-        <!-- In a narrow window, Write, Read and More go under the cover. -->
         <VisualStateManager.VisualStateGroups>
             <VisualStateGroup>
                 <VisualState x:Name="Wide">
@@ -64,7 +62,6 @@
                     IsOpen="False"
                     Severity="Error" />
 
-                <!-- The book: cover, title, author, details, and what to do. -->
                 <Grid ColumnSpacing="28">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -74,7 +71,6 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <!-- Decoration: the title is right beside it. -->
                     <Border
                         x:Name="CoverFrame"
                         Grid.RowSpan="2"
@@ -209,7 +205,6 @@
                         TextWrapping="Wrap" />
                 </Expander>
 
-                <!-- When it was read. Saved the moment a date is picked. -->
                 <TextBlock
                     x:Name="DatesHeading"
                     AutomationProperties.HeadingLevel="Level2"
@@ -294,7 +289,6 @@
                     </Grid>
                 </Border>
 
-                <!-- What was written, laid out like a page. Clicking it opens the writer. -->
                 <TextBlock
                     x:Name="SummaryHeading"
                     AutomationProperties.HeadingLevel="Level2"

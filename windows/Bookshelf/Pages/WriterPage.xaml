@@ -4,10 +4,6 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:pages="using:Bookshelf.Pages">
 
-    <!-- The writing page: a quiet formatting bar, one centered column of
-         text with its Markdown marks dimmed, and a status line. The text
-         area fills the page, so it scrolls from anywhere and its scroll bar
-         sits at the window's edge; its padding centers the column. -->
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -15,9 +11,6 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- Tab reaches the bar once; arrow keys move along it, Esc goes back
-             to the text. Buttons don't take the focus when clicked, so the
-             selection they act on stays put. -->
         <CommandBar
             x:Name="FormatBar"
             Margin="0,4,0,0"
@@ -81,7 +74,6 @@
             <AppBarButton Tag="Numbered" Label="Numbered list"
                           Width="44" AllowFocusOnInteraction="False" Click="OnFormat"
                           AutomationProperties.AutomationId="FormatNumbered">
-                <!-- Neither icon font has a numbered list: 1, 2, 3 and three lines. -->
                 <AppBarButton.Icon>
                     <PathIcon Data="F1 M2.4,1 H3.6 V6 H2.4 V2.4 L1.3,3 V1.9 Z
                                     M1,7.5 H4 V8.7 H1 Z M2.8,7.5 H4 V10.6 H2.8 Z M1,9.4 H4 V10.6 H1 Z M1,9.4 H2.2 V12.5 H1 Z M1,11.3 H4 V12.5 H1 Z
@@ -118,7 +110,6 @@
                 KeyboardAcceleratorPlacementMode="Hidden"
                 TextWrapping="Wrap">
                 <RichEditBox.Resources>
-                    <!-- A page, not a form field: no box around the text. -->
                     <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
                     <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
                     <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
@@ -128,8 +119,6 @@
                     <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
                 </RichEditBox.Resources>
             </RichEditBox>
-            <!-- Questions on an empty page, where the writing starts; gone as
-                 soon as you type. (Narrator hears them as the editor's help text.) -->
             <TextBlock
                 x:Name="Prompt"
                 HorizontalAlignment="Stretch"
@@ -158,8 +147,6 @@
                 VerticalAlignment="Center"
                 Style="{StaticResource CaptionSecondaryStyle}"
                 TextTrimming="CharacterEllipsis" />
-            <!-- Demo journals only: how long edits take, for the UI tour's
-                 speed check. Invisible, but readable through UI Automation. -->
             <TextBlock
                 x:Name="Timing"
                 Width="1"
@@ -169,8 +156,6 @@
                 IsHitTestVisible="False"
                 Opacity="0"
                 Visibility="Collapsed" />
-            <!-- Demo journals only: how the text looks (focus mode's dimming,
-                 heading sizes), for the UI tour. Invisible too. -->
             <TextBlock
                 x:Name="LookProbe"
                 Width="1"
@@ -180,7 +165,6 @@
                 IsHitTestVisible="False"
                 Opacity="0"
                 Visibility="Collapsed" />
-            <!-- Read out when a save finishes, not on every key. -->
             <TextBlock
                 x:Name="Status"
                 Grid.Column="1"

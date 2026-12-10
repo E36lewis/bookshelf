@@ -5,7 +5,6 @@
     xmlns:pages="using:Bookshelf.Pages"
     Foreground="{ThemeResource JournalInkBrush}">
 
-    <!-- The summary on its own: one calm, centered column. -->
     <Grid>
         <ScrollViewer x:Name="Scroller" AutomationProperties.AutomationId="Reader" AutomationProperties.Name="Your summary" IsTabStop="True" UseSystemFocusVisuals="False">
             <StackPanel

@@ -7,7 +7,6 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace Bookshelf.Dialogs;
 
-/// <summary>Every keyboard shortcut (Ctrl+?), from the core's Windows table, with the keys drawn as keys.</summary>
 internal static class ShortcutsDialog
 {
     public static async Task ShowAsync()
@@ -47,16 +46,12 @@ internal static class ShortcutsDialog
         return scroller;
     }
 
-    /// <summary>A shortcut and its keys; more than one combination ("F11 or Ctrl+Shift+Enter") with "or" between.</summary>
     private static Grid Row(string title, IReadOnlyList<KeyCombo> combos)
     {
         var row = new Grid { ColumnSpacing = 24, MinHeight = 32 };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var name = new TextBlock { Text = title, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
-        // A Grid has no name of its own for Narrator: the title carries the
-        // keys ("Full screen: F11 or Ctrl+Shift+Enter"), and the key caps
-        // stay out of its way.
         AutomationProperties.SetName(name, $"{title}: {string.Join(" or ", combos.Select(ShortcutKeys.Label))}");
         row.Children.Add(name);
 

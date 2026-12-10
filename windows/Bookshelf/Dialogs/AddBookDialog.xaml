@@ -10,15 +10,12 @@
 
     <ContentDialog.Resources>
         <x:Double x:Key="ContentDialogMaxWidth">720</x:Double>
-        <!-- A result: its cover (or a stand-in with its initial), title,
-             subtitle, author and year. -->
         <DataTemplate x:Key="ResultTemplate" x:DataType="dialogs:ResultItem">
             <Grid Padding="0,6,0,6" ColumnSpacing="12" AutomationProperties.Name="{x:Bind AutomationName}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="40" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <!-- Decoration: the row's name says which book it is. -->
                 <Border
                     Width="40"
                     Height="60"

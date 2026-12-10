@@ -8,7 +8,6 @@ using Microsoft.UI.Xaml.Navigation;
 
 namespace Bookshelf.Pages;
 
-/// <summary>A line of the manual's contents.</summary>
 public sealed class ContentsItem(ManualEntry entry)
 {
     public string Title { get; } = entry.Title;
@@ -18,7 +17,6 @@ public sealed class ContentsItem(ManualEntry entry)
     public override string ToString() => Title;
 }
 
-/// <summary>The user manual (F1), from the same MANUAL.md as every app, with contents that jump to each section.</summary>
 public sealed partial class ManualPage : BookshelfPage
 {
     private readonly Dictionary<string, FrameworkElement> _sections = new();
@@ -36,7 +34,7 @@ public sealed partial class ManualPage : BookshelfPage
         _loaded = true;
         var (manual, intro, sections) = await Task.Run(() =>
         {
-            var m = BookshelfFfiMethods.ManualFor(Platform.Windows); // Windows' keys, menus and folders
+            var m = BookshelfFfiMethods.ManualFor(Platform.Windows);
             var laidOut = m.Sections.Select(s => (s.Anchor, Blocks: BookshelfFfiMethods.RenderMarkdown(s.Markdown))).ToList();
             return (m, BookshelfFfiMethods.RenderMarkdown(m.Intro), laidOut);
         });

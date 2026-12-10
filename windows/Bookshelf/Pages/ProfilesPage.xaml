@@ -7,8 +7,6 @@
 
     <pages:BookshelfPage.Resources>
         <ResourceDictionary>
-            <!-- Text fields' edges: medium ink, ink when focused (kept to the
-                 fields here, away from the writing page's editor). -->
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
                     <SolidColorBrush x:Key="TextControlElevationBorderBrush" Color="#858A91" />
@@ -20,8 +18,6 @@
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="HighContrast" />
             </ResourceDictionary.ThemeDictionaries>
-            <!-- A profile: its initials, its name and a chevron; a rule above
-                 all but the first. -->
             <DataTemplate x:Key="ProfileTemplate" x:DataType="pages:ProfileRow">
                 <Grid>
                     <Border
@@ -67,8 +63,6 @@
         </ResourceDictionary>
     </pages:BookshelfPage.Resources>
 
-    <!-- Who's reading? The profiles, and a new one: Back from a shelf comes
-         here, and on the first run it's the welcome. As in the GTK app. -->
     <ScrollViewer>
         <StackPanel
             MaxWidth="528"

@@ -8,8 +8,6 @@
 
     <pages:BookshelfPage.Resources>
         <ResourceDictionary>
-            <!-- Text fields' edges: medium ink, ink when focused (kept to the
-                 fields here, away from the writing page's editor). -->
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
                     <SolidColorBrush x:Key="TextControlElevationBorderBrush" Color="#858A91" />
@@ -24,9 +22,6 @@
         </ResourceDictionary>
     </pages:BookshelfPage.Resources>
 
-    <!-- Every change is saved and applied right away, for this profile. Each
-         group is a heading and a panel of rows, as in the GTK app; the last
-         row of a panel has no rule under it. -->
     <ScrollViewer x:Name="Scroller" AutomationProperties.AutomationId="SettingsScroller">
         <StackPanel
             MaxWidth="{StaticResource ReadableWidth}"
@@ -39,7 +34,6 @@
                 Text="Settings" />
             <InfoBar x:Name="Problem" IsOpen="False" Severity="Error" />
 
-            <!-- Profile -->
             <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{StaticResource SectionTitleStyle}" Text="Profile" />
             <Border Padding="0" Style="{StaticResource PanelStyle}">
                 <StackPanel>
@@ -110,7 +104,6 @@
                 TextWrapping="Wrap"
                 Visibility="Collapsed" />
 
-            <!-- Appearance -->
             <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{StaticResource SectionTitleStyle}" Text="Appearance" />
             <Border Padding="0" Style="{StaticResource PanelStyle}">
                 <StackPanel>
@@ -171,7 +164,6 @@
                 </StackPanel>
             </Border>
 
-            <!-- Writing -->
             <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{StaticResource SectionTitleStyle}" Text="Writing" />
             <Border Padding="0" Style="{StaticResource PanelStyle}">
                 <StackPanel>
@@ -249,7 +241,6 @@
                 </StackPanel>
             </Border>
 
-            <!-- Reading log -->
             <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{StaticResource SectionTitleStyle}" Text="Reading log" />
             <Border Padding="0" Style="{StaticResource PanelStyle}">
                 <StackPanel>
@@ -295,7 +286,6 @@
                 </StackPanel>
             </Border>
 
-            <!-- Your data -->
             <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{StaticResource SectionTitleStyle}" Text="Your data" />
             <Border Padding="0" Style="{StaticResource PanelStyle}">
                 <StackPanel>
@@ -338,7 +328,6 @@
                 </StackPanel>
             </Border>
 
-            <!-- Help -->
             <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{StaticResource SectionTitleStyle}" Text="Help" />
             <Border Padding="0" Style="{StaticResource PanelStyle}">
                 <StackPanel>
@@ -370,7 +359,6 @@
                 </StackPanel>
             </Border>
 
-            <!-- Danger zone -->
             <Button
                 x:Name="DeleteButton"
                 Margin="0,32,0,0"
