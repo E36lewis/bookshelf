@@ -333,10 +333,12 @@ pub(crate) fn invalid(message: &str) -> CoreError {
 /// `Journal::save_search_result` to keep it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, uniffi::Record)]
 pub struct SearchResult {
-    /// Where it was found: show it as a pill ("From Google Books").
+    /// Where it was found: show it as a pill ("From Inventaire",
+    /// `book_source_pill`) with its marker (`book_source_marker`).
     pub source: BookSource,
-    /// The source's id: Open Library's key, like `/works/OL45804W`, or
-    /// a Google Books volume id, like `4yS1DAAAQBAJ`.
+    /// The source's id: Open Library's key, like `/works/OL45804W`, an
+    /// Inventaire entity, like `wd:Q190192`, a catalogue's record number,
+    /// a DOI (Crossref).
     pub external_id: String,
     /// The title.
     pub title: String,
@@ -356,15 +358,16 @@ pub struct SearchResult {
     /// The typical page count.
     pub page_count: Option<i64>,
     /// An https link to the cover image. The cover is downloaded when the
-    /// book is saved (a larger one, from Google Books), and one is
-    /// sometimes found then for an Open Library result without.
+    /// book is saved, and one is sometimes found then for a result without
+    /// (another Open Library edition's, or Inventaire's for its ISBN). The
+    /// library catalogues have no covers.
     pub cover_url: Option<String>,
     /// A small cover for the result list: pass it to
     /// `Journal::search_thumbnail` to show it. None: no cover to show.
     pub thumbnail_url: Option<String>,
     /// Open Library's id for its cover (Open Library results only). Older
     /// apps pass it to `Journal::search_cover_thumbnail`; use
-    /// `thumbnail_url` instead, which works for both sources.
+    /// `thumbnail_url` instead, which works for every source.
     pub cover_id: Option<i64>,
     /// The edition that matched the search, like `/books/OL7353617M`, if
     /// Open Library named one. The title, subtitle, ISBN, publisher and
@@ -383,8 +386,11 @@ impl SearchResult {
         if blank_or_long(&self.external_id) {
             return Err(invalid(match self.source {
                 BookSource::OpenLibrary => "that book has no Open Library key",
-                BookSource::GoogleBooks => "that book has no Google Books id",
+                _ => "that book has no id from its source",
             }));
+        }
+        if self.source == BookSource::AddedByHand {
+            return Err(invalid("that isn't a search result"));
         }
         if blank_or_long(&self.title) {
             return Err(invalid("that book has no title"));
@@ -440,6 +446,7 @@ impl From<SearchResult> for models::NewBook {
             cover_url: b.cover_url,
             cover_id: b.cover_id,
             edition_key: b.edition_key,
+            open_library_ids: vec![],
             thumbnail_url: b.thumbnail_url,
         }
     }

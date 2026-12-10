@@ -287,7 +287,7 @@ fn ids_are_checked_at_the_door() {
     ));
     assert!(is_invalid(
         &f.journal
-            .search_books(bad.clone(), "dune".into())
+            .search_books(bad.clone(), "dune".into(), SearchBy::Anything, vec![])
             .unwrap_err()
     ));
     assert!(is_invalid(
@@ -566,15 +566,18 @@ fn search_results_are_checked() {
     // Nothing to search for: no request.
     assert!(f
         .journal
-        .search_books(user.clone(), "   ".into())
+        .search_books(user.clone(), "   ".into(), SearchBy::Anything, vec![])
         .unwrap()
         .results
         .is_empty());
     assert!(is_invalid(
-        &f.journal.search_books(user, "a".repeat(301)).unwrap_err()
+        &f.journal
+            .search_books(user, "a".repeat(301), SearchBy::Anything, vec![])
+            .unwrap_err()
     ));
     assert!(matches!(
-        f.journal.search_books(missing, "dune".into()),
+        f.journal
+            .search_books(missing, "dune".into(), SearchBy::Anything, vec![]),
         Err(CoreError::NotFound { .. })
     ));
 }
@@ -1019,33 +1022,36 @@ fn form(book: &BookInfo) -> BookEdit {
 fn every_book_knows_its_source() {
     let f = fixture();
     let user = f.user.id.clone();
-    // A Google result with a description and no cover needs no request.
-    let google = SearchResult {
-        source: BookSource::GoogleBooks,
-        ..offline_book("4yS1DAAAQBAJ", "Halo")
+    // An Inventaire result with a description and no cover or ISBN needs
+    // no request.
+    let inventaire = SearchResult {
+        source: BookSource::Inventaire,
+        ..offline_book("wd:Q190192", "Dune")
     };
     let a = f
         .journal
-        .save_search_result(user.clone(), google.clone())
+        .save_search_result(user.clone(), inventaire.clone())
         .unwrap();
-    assert_eq!(a.source, BookSource::GoogleBooks);
+    assert_eq!(a.source, BookSource::Inventaire);
     assert!(!a.is_edited && a.edited_fields.is_empty() && a.edited_at_ms.is_none());
-    let again = f.journal.save_search_result(user.clone(), google).unwrap();
+    let again = f
+        .journal
+        .save_search_result(user.clone(), inventaire)
+        .unwrap();
     assert_eq!(again.id, a.id);
     // The same id from the other source is another book.
     let ol = f
         .journal
-        .save_search_result(user.clone(), offline_book("4yS1DAAAQBAJ", "Halo"))
+        .save_search_result(user.clone(), offline_book("wd:Q190192", "Dune"))
         .unwrap();
     assert_ne!(ol.id, a.id);
     assert_eq!(ol.source, BookSource::OpenLibrary);
-    assert_eq!(
-        f.journal.book(a.id).unwrap().source,
-        BookSource::GoogleBooks
-    );
+    assert_eq!(f.journal.book(a.id).unwrap().source, BookSource::Inventaire);
 
     assert_eq!(book_source_name(BookSource::OpenLibrary), "Open Library");
-    assert_eq!(book_source_name(BookSource::GoogleBooks), "Google Books");
+    assert_eq!(book_source_name(BookSource::Inventaire), "Inventaire");
+    assert_eq!(book_source_pill(BookSource::Inventaire), "From Inventaire");
+    assert_eq!(book_source_pill(BookSource::AddedByHand), "Added by hand");
     assert_eq!(book_field_label(BookField::PublishedDate), "year");
     assert_eq!(book_field_label(BookField::Isbn), "ISBN");
 
@@ -1057,8 +1063,15 @@ fn every_book_knows_its_source() {
             .unwrap_err();
         assert!(is_invalid(&err), "{url}");
     }
-    let empty = f.journal.search_books(user, " ".into()).unwrap();
-    assert!(empty.results.is_empty() && empty.unavailable.is_empty());
+    let empty = f
+        .journal
+        .search_books(user, " ".into(), SearchBy::Anything, vec![])
+        .unwrap();
+    assert!(empty.results.is_empty() && empty.finished);
+    assert!(empty
+        .sources
+        .iter()
+        .all(|s| s.state == SourceState::NothingFound));
 }
 
 #[test]
@@ -1152,8 +1165,8 @@ fn a_source_match_ticks_gaps_and_applies_only_what_was_picked() {
 
     // What `find_source_match` makes from a source's answer.
     let candidate = bookshelf_core::models::NewBook {
-        provider: bookshelf_core::models::Provider::GoogleBooks,
-        external_id: "4yS1DAAAQBAJ".into(),
+        provider: bookshelf_core::models::Provider::Inventaire,
+        external_id: "wd:Q190192".into(),
         title: "Dune".into(),
         subtitle: Some("Deluxe Edition".into()),
         author: Some("Frank Herbert".into()),
@@ -1171,7 +1184,7 @@ fn a_source_match_ticks_gaps_and_applies_only_what_was_picked() {
     ));
 
     let shown = matched.comparison();
-    assert_eq!(shown.source, BookSource::GoogleBooks);
+    assert_eq!(shown.source, BookSource::Inventaire);
     assert_eq!(shown.found_title, "Dune: Deluxe Edition");
     assert!(shown.has_changes);
     let row = |field| shown.fields.iter().find(|r| r.field == field).unwrap();
@@ -1204,4 +1217,214 @@ fn a_source_match_ticks_gaps_and_applies_only_what_was_picked() {
         BookSource::OpenLibrary,
         "the book's source stays"
     );
+}
+
+#[test]
+fn the_sources_are_listed_with_notes_and_markers() {
+    let sources = book_sources();
+    let names: Vec<&str> = sources.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            "Open Library",
+            "Inventaire",
+            "Library of Congress",
+            "German National Library",
+            "French National Library",
+            "Crossref",
+            "HathiTrust",
+        ]
+    );
+    let usual: Vec<BookSource> = sources
+        .iter()
+        .filter(|s| s.usual)
+        .map(|s| s.source)
+        .collect();
+    assert_eq!(usual, [BookSource::OpenLibrary, BookSource::Inventaire]);
+    assert_eq!(sources[0].marker, SourceMarker::Dot);
+    assert_eq!(sources[1].marker, SourceMarker::Square);
+    assert!(sources[2..]
+        .iter()
+        .all(|s| s.marker == SourceMarker::Outline));
+    assert_eq!(
+        sources[2].note,
+        "US library catalogue · slow, up to 30 s · no covers"
+    );
+    assert_eq!(sources[6].note, "ISBN searches only");
+    assert!(!sources.iter().any(|s| s.source == BookSource::AddedByHand));
+    assert_eq!(
+        book_source_marker(BookSource::AddedByHand),
+        SourceMarker::Hidden
+    );
+}
+
+#[test]
+fn a_profile_picks_the_sources_it_searches() {
+    let f = fixture();
+    let user = f.user.id.clone();
+    assert_eq!(
+        f.journal.search_sources(user.clone()).unwrap(),
+        [BookSource::OpenLibrary, BookSource::Inventaire]
+    );
+    f.journal
+        .set_search_sources(
+            user.clone(),
+            vec![
+                BookSource::HathiTrust,
+                BookSource::OpenLibrary,
+                BookSource::AddedByHand,
+            ],
+        )
+        .unwrap();
+    assert_eq!(
+        f.journal.search_sources(user.clone()).unwrap(),
+        [BookSource::OpenLibrary, BookSource::HathiTrust]
+    );
+    assert!(is_invalid(
+        &f.journal
+            .set_search_sources(user.clone(), vec![])
+            .unwrap_err()
+    ));
+    assert!(is_invalid(
+        &f.journal
+            .set_search_sources(user.clone(), vec![BookSource::AddedByHand])
+            .unwrap_err()
+    ));
+    // Another profile has its own.
+    let other = f.journal.create_profile("Blake".into(), None).unwrap();
+    assert_eq!(f.journal.search_sources(other.id).unwrap().len(), 2);
+
+    // A search with no sources given asks the profile's. HathiTrust can't
+    // search for words, so it's skipped, with no request; Open Library
+    // isn't asked for a blank search.
+    f.journal
+        .set_search_sources(user.clone(), vec![BookSource::HathiTrust])
+        .unwrap();
+    let found = f
+        .journal
+        .search_books(user, "dune".into(), SearchBy::Anything, vec![])
+        .unwrap();
+    assert!(found.finished && found.results.is_empty());
+    assert_eq!(
+        found.sources,
+        [SourceStatus {
+            source: BookSource::HathiTrust,
+            state: SourceState::Skipped {
+                reason: "Needs an ISBN".into()
+            },
+        }]
+    );
+}
+
+/// A search in the background: each source's state as it changes, without
+/// the network (sources that can't do the search are skipped, and a
+/// blank search asks nobody).
+#[test]
+fn a_search_in_the_background_reports_each_source() {
+    let f = fixture();
+    let user = f.user.id.clone();
+    let handle = f
+        .journal
+        .start_search(
+            user.clone(),
+            "9780441013593".into(),
+            SearchBy::Isbn,
+            vec![BookSource::LibraryOfCongress],
+        )
+        .unwrap();
+    let mut last = None;
+    while let Some(update) = handle.next_update() {
+        last = Some(update);
+    }
+    let last = last.unwrap();
+    assert!(last.finished && handle.is_finished());
+    assert_eq!(
+        last.sources[0].state,
+        SourceState::Skipped {
+            reason: "Can't search by ISBN".into()
+        }
+    );
+    assert_eq!(handle.latest(), last);
+    assert!(handle.next_update().is_none(), "nothing more");
+
+    let blank = f
+        .journal
+        .start_search(user.clone(), "  ".into(), SearchBy::Title, vec![])
+        .unwrap();
+    while blank.next_update().is_some() {}
+    let states: Vec<_> = blank
+        .latest()
+        .sources
+        .into_iter()
+        .map(|s| s.state)
+        .collect();
+    assert_eq!(
+        states,
+        [SourceState::NothingFound, SourceState::NothingFound]
+    );
+
+    let cancelled = f
+        .journal
+        .start_search(user.clone(), "".into(), SearchBy::Anything, vec![])
+        .unwrap();
+    cancelled.cancel();
+    assert!(cancelled.next_update().is_none());
+
+    assert!(is_invalid(
+        &f.journal
+            .start_search(user, "a".repeat(301), SearchBy::Anything, vec![])
+            .err()
+            .unwrap()
+    ));
+}
+
+#[test]
+fn a_book_added_by_hand() {
+    let f = fixture();
+    let user = f.user.id.clone();
+    let edit = BookEdit {
+        title: "Grandma's Recipes".into(),
+        subtitle: None,
+        author: Some("Ann Example".into()),
+        publisher: None,
+        published_date: Some("1971".into()),
+        page_count: Some(88),
+        isbn: None,
+        description: Some("Handwritten.".into()),
+        cover: CoverChange::FromBytes {
+            bytes: png(180, 270),
+        },
+    };
+    let book = f.journal.add_book(edit.clone()).unwrap();
+    assert_eq!(book.source, BookSource::AddedByHand);
+    assert!(!book.is_edited && book.edited_fields.is_empty());
+    assert!(book.cover_path.is_some());
+    let summary = f
+        .journal
+        .add_to_shelf(user.clone(), book.id.clone(), Shelf::Reading)
+        .unwrap();
+    assert_eq!(f.journal.entry(summary).unwrap().book.id, book.id);
+
+    // Refused whole, like an edit.
+    let blank = BookEdit {
+        title: " ".into(),
+        ..edit.clone()
+    };
+    assert!(is_invalid(&f.journal.add_book(blank).unwrap_err()));
+    // "Added by hand" isn't a search result, or a source to update from.
+    let fake = SearchResult {
+        source: BookSource::AddedByHand,
+        ..offline_book("x", "X")
+    };
+    assert!(is_invalid(
+        &f.journal
+            .save_search_result(user.clone(), fake)
+            .unwrap_err()
+    ));
+    assert!(is_invalid(
+        &f.journal
+            .find_source_match(user, book.id, BookSource::AddedByHand)
+            .err()
+            .unwrap()
+    ));
 }

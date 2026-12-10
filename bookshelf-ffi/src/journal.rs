@@ -1,5 +1,5 @@
 //! The journal object the apps hold: one database connection behind a lock,
-//! the journal's folders, and the Open Library and Google Books clients.
+//! the journal's folders, and the book sources' clients.
 //!
 //! Every call is synchronous; the apps make them off their UI thread, one
 //! at a time (Swift's `JournalWorker` actor, C#'s `JournalService` queue).
@@ -10,14 +10,17 @@
 
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use bookshelf_core::models::Provider;
 use bookshelf_core::models::{self, SummaryInput};
 use bookshelf_core::paths::{self, AppPaths};
 use bookshelf_core::rusqlite::Connection;
-use bookshelf_core::sources::Sources;
+use bookshelf_core::sources::{Search, Sources};
 use bookshelf_core::{backup, covers, db, edits, export, present, service, writer};
 use chrono::NaiveDate;
 
-use crate::books::{BookEdit, BookField, BookSearch, BookSource, SourceMatch, SourceProblem};
+use crate::books::{
+    self, BookEdit, BookField, BookSearch, BookSource, SearchBy, SearchHandle, SourceMatch,
+};
 use crate::types::{
     count, invalid, path_string, BackupStatus, BookInfo, Channel, EntryDetail, ExportResult,
     Profile, ProfileSettings, SaveResult, SearchResult, Shelf, ShelfView,
@@ -344,52 +347,96 @@ impl Journal {
         }
     }
 
-    // ----------------------------------------- Open Library, Google Books
+    // ------------------------------------------------------ book sources
 
-    /// Searches Open Library and Google Books at once (network calls;
-    /// nothing is saved) and merges what they find: best match first, a
-    /// book both found listed once. If one source fails, the other's
-    /// results come back and `unavailable` says which failed; only if both
-    /// fail is it an error (a `Network` one, Open Library's). Open Library
-    /// is sent the profile's contact email, if it set one; Google Books is
-    /// sent nothing but the search.
-    pub fn search_books(&self, user_id: String, query: String) -> Result<BookSearch> {
+    /// Searches the sources (network calls; nothing is saved) and waits
+    /// for every one, then merges what they found: best match first, a
+    /// book two sources found listed once. `sources` empty: the profile's
+    /// "search these every time" (`search_sources`). `by` says what to
+    /// look in; a source that can't do that kind of search is skipped, and
+    /// says so in its status. If some sources fail, the others' results
+    /// come back and each one's status says why; only if every asked
+    /// source fails is it an error (a `Network` one, the first one's).
+    /// The Library of Congress can take half a minute: to show results as
+    /// each source answers, use `start_search`. Open Library is sent the
+    /// profile's contact email, if it set one; every other source is sent
+    /// nothing but the search.
+    pub fn search_books(
+        &self,
+        user_id: String,
+        query: String,
+        by: SearchBy,
+        sources: Vec<BookSource>,
+    ) -> Result<BookSearch> {
         validate::id(&user_id)?;
-        let query = query.trim();
-        if query.is_empty() {
-            return Ok(BookSearch {
-                results: vec![],
-                unavailable: vec![],
-            });
-        }
-        if query.chars().nth(MAX_QUERY_CHARS).is_some() {
-            return Err(invalid("that search is too long"));
-        }
-        let sources = self.client_for(&user_id)?;
-        let outcome = sources.search(query)?;
-        Ok(BookSearch {
-            results: outcome
-                .results
-                .into_iter()
-                .map(SearchResult::from)
-                .collect(),
-            unavailable: outcome
-                .failures
-                .into_iter()
-                .map(|(source, e)| SourceProblem {
-                    source: source.into(),
-                    message: e.user_message(),
+        let query = books::query(&query, by, MAX_QUERY_CHARS)?;
+        let (clients, providers) = self.search_setup(&user_id, &sources)?;
+        let search = clients.search(&query, &providers).into_result()?;
+        Ok(BookSearch::from(&search))
+    }
+
+    /// The same search, in the background: one thread per source, and a
+    /// handle to follow it by (`SearchHandle::next_update`, `latest`), so
+    /// results show as each source answers and each source's status ("Searching…",
+    /// "Found 12", "Needs an ISBN", "Couldn't connect…") can be shown as
+    /// it changes. Returns at once. Every source failing isn't an error
+    /// here: each one's status says why.
+    pub fn start_search(
+        &self,
+        user_id: String,
+        query: String,
+        by: SearchBy,
+        sources: Vec<BookSource>,
+    ) -> Result<Arc<SearchHandle>> {
+        validate::id(&user_id)?;
+        let query = books::query(&query, by, MAX_QUERY_CHARS)?;
+        let (clients, providers) = self.search_setup(&user_id, &sources)?;
+        let search = Search::new(&providers);
+        let asked = search.asked().to_vec();
+        let handle = Arc::new(SearchHandle::new(search));
+        for provider in asked {
+            let (clients, query, handle) = (clients.clone(), query.clone(), handle.clone());
+            std::thread::Builder::new()
+                .name(format!("search {}", provider.key()))
+                .spawn(move || {
+                    if !handle.is_cancelled() {
+                        let answer = clients.ask(provider, &query);
+                        handle.record(provider, answer);
+                    }
                 })
-                .collect(),
-        })
+                .map_err(bookshelf_core::Error::from)?;
+        }
+        Ok(handle)
+    }
+
+    /// The sources this profile searches every time ("Search these every
+    /// time"): the usual two (Open Library, Inventaire) unless it picked
+    /// others. In `book_sources` order.
+    pub fn search_sources(&self, user_id: String) -> Result<Vec<BookSource>> {
+        validate::id(&user_id)?;
+        let picked = models::search_sources(&self.conn(), &user_id)?;
+        Ok(picked.into_iter().map(Into::into).collect())
+    }
+
+    /// Saves the sources this profile searches every time. At least one;
+    /// "Added by hand" is ignored. The usual two are saved as no choice,
+    /// so the profile follows them if they ever change.
+    pub fn set_search_sources(&self, user_id: String, sources: Vec<BookSource>) -> Result<()> {
+        validate::id(&user_id)?;
+        let sources: Vec<Provider> = sources.into_iter().map(Into::into).collect();
+        Ok(models::set_search_sources(
+            &self.conn(),
+            &user_id,
+            &sources,
+        )?)
     }
 
     /// A search result's small cover (its `thumbnail_url`, or a
     /// comparison's `incoming_cover_thumbnail_url`), for the result list:
     /// the image file's bytes (a JPEG or PNG about 130 to 180 pixels wide,
     /// checked to be a picture of a sensible size), or `None` if the source
-    /// has no cover. Only Open Library's and Google's cover hosts are
-    /// asked; any other URL is refused. A network call, made without the
+    /// has no cover. Only the sources' own image hosts (Open Library's,
+    /// Inventaire's) are asked; any other URL is refused. A network call, made without the
     /// journal's lock: call it off the UI thread, a few at a time (more
     /// wait their turn). Answers are kept in memory while the journal is
     /// open.
@@ -401,7 +448,7 @@ impl Journal {
 
     /// An Open Library result's cover by its `cover_id`, as
     /// `search_thumbnail` gives it. Kept for the apps that use it; new code
-    /// should use `search_thumbnail`, which also shows Google's covers.
+    /// should use `search_thumbnail`, which also shows Inventaire's covers.
     pub fn search_cover_thumbnail(
         &self,
         user_id: String,
@@ -412,7 +459,7 @@ impl Journal {
         Ok(sources.open_library().search_thumbnail(cover_id)?)
     }
 
-    /// Saves a picked search result (from either source) as a book (the
+    /// Saves a picked search result (from any source) as a book (the
     /// same book again if it was saved before), fetching its description
     /// and downloading its cover. Neither of those failing fails the save.
     /// Add it to a shelf with `add_to_shelf`, after `existing_entry`.
@@ -462,11 +509,28 @@ impl Journal {
         Ok(BookInfo::new(book, &self.paths))
     }
 
+    /// Adds a book by hand, from the details the user entered: the edit
+    /// form's fields, with the same checks and cover rules as `edit_book`
+    /// (a title is required). Its source is `AddedByHand` (the pill reads
+    /// "Added by hand", with no marker), with an id of its own. Every
+    /// field is the user's own, so it isn't shown as edited
+    /// (`edited_fields` is empty); "Update from a source…" works for it,
+    /// by its ISBN or its title and author, and never ticks what the user
+    /// entered. Add it to a shelf with `add_to_shelf`.
+    pub fn add_book(&self, edit: BookEdit) -> Result<BookInfo> {
+        // The picked file is read, checked and copied in without the lock.
+        let edit = edit.into_core()?;
+        let (book_id, cover) = edits::prepare_new_book(&self.paths, &edit)?;
+        let book = edits::save_new_book(&self.conn(), &self.paths, &book_id, &edit, cover)?;
+        Ok(BookInfo::new(book, &self.paths))
+    }
+
     /// "Update from a source…", step one: `source`'s best match for a
-    /// saved book, compared with it field by field. From the book's own
-    /// source the match is looked up by its id; otherwise, or if that
-    /// finds nothing, by its ISBN, then its title and author (all Google
-    /// Books is ever sent). `None` if the source has no match. Network
+    /// saved book (one added by hand too), compared with it field by field.
+    /// From the book's own source the match is looked up by its id;
+    /// otherwise, or if that finds nothing, by its ISBN, then its title and
+    /// author (all any source but Open Library is ever sent). `None` if the
+    /// source has no match. `AddedByHand` is no source: `Invalid`. Network
     /// calls, made without the journal's lock: call off the UI thread.
     pub fn find_source_match(
         &self,
@@ -606,12 +670,29 @@ impl Journal {
         Ok(db::open(&self.paths.db_path)?)
     }
 
-    /// Both sources' clients, with the profile's contact email for Open
-    /// Library (never Google). The lock is held just long enough to read
-    /// it.
+    /// The sources' clients, with the profile's contact email for Open
+    /// Library (never any other source). The lock is held just long
+    /// enough to read it.
     fn client_for(&self, user_id: &str) -> Result<Sources> {
         let email = models::get_user(&self.conn(), user_id)?.email;
         Ok(self.sources.with_contact(email.as_deref()))
+    }
+
+    /// A search's clients and sources: those asked for, or the profile's
+    /// own. One lock, for both reads.
+    fn search_setup(
+        &self,
+        user_id: &str,
+        sources: &[BookSource],
+    ) -> Result<(Sources, Vec<Provider>)> {
+        let conn = self.conn();
+        let email = models::get_user(&conn, user_id)?.email;
+        let providers = if sources.is_empty() {
+            models::search_sources(&conn, user_id)?
+        } else {
+            sources.iter().map(|&s| Provider::from(s)).collect()
+        };
+        Ok((self.sources.with_contact(email.as_deref()), providers))
     }
 }
 

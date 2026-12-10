@@ -610,6 +610,18 @@ fileprivate struct FfiConverterData: FfiConverterRustBuffer {
 public protocol JournalProtocol: AnyObject, Sendable {
     
     /**
+     * Adds a book by hand, from the details the user entered: the edit
+     * form's fields, with the same checks and cover rules as `edit_book`
+     * (a title is required). Its source is `AddedByHand` (the pill reads
+     * "Added by hand", with no marker), with an id of its own. Every
+     * field is the user's own, so it isn't shown as edited
+     * (`edited_fields` is empty); "Update from a source…" works for it,
+     * by its ISBN or its title and author, and never ticks what the user
+     * entered. Add it to a shelf with `add_to_shelf`.
+     */
+    func addBook(edit: BookEdit) throws  -> BookInfo
+    
+    /**
      * Puts a saved book on one of the profile's shelves, dated today
      * (local): Reading starts today, Finished finishes today, Eventually
      * has no dates. Returns the new entry's id.
@@ -711,10 +723,11 @@ public protocol JournalProtocol: AnyObject, Sendable {
     
     /**
      * "Update from a source…", step one: `source`'s best match for a
-     * saved book, compared with it field by field. From the book's own
-     * source the match is looked up by its id; otherwise, or if that
-     * finds nothing, by its ISBN, then its title and author (all Google
-     * Books is ever sent). `None` if the source has no match. Network
+     * saved book (one added by hand too), compared with it field by field.
+     * From the book's own source the match is looked up by its id;
+     * otherwise, or if that finds nothing, by its ISBN, then its title and
+     * author (all any source but Open Library is ever sent). `None` if the
+     * source has no match. `AddedByHand` is no source: `Invalid`. Network
      * calls, made without the journal's lock: call off the UI thread.
      */
     func findSourceMatch(userId: String, bookId: String, source: BookSource) throws  -> SourceMatch?
@@ -762,7 +775,7 @@ public protocol JournalProtocol: AnyObject, Sendable {
     func saveBody(summaryId: String, body: String) throws  -> SaveResult
     
     /**
-     * Saves a picked search result (from either source) as a book (the
+     * Saves a picked search result (from any source) as a book (the
      * same book again if it was saved before), fetching its description
      * and downloading its cover. Neither of those failing fails the save.
      * Add it to a shelf with `add_to_shelf`, after `existing_entry`.
@@ -770,30 +783,42 @@ public protocol JournalProtocol: AnyObject, Sendable {
     func saveSearchResult(userId: String, result: SearchResult) throws  -> BookInfo
     
     /**
-     * Searches Open Library and Google Books at once (network calls;
-     * nothing is saved) and merges what they find: best match first, a
-     * book both found listed once. If one source fails, the other's
-     * results come back and `unavailable` says which failed; only if both
-     * fail is it an error (a `Network` one, Open Library's). Open Library
-     * is sent the profile's contact email, if it set one; Google Books is
-     * sent nothing but the search.
+     * Searches the sources (network calls; nothing is saved) and waits
+     * for every one, then merges what they found: best match first, a
+     * book two sources found listed once. `sources` empty: the profile's
+     * "search these every time" (`search_sources`). `by` says what to
+     * look in; a source that can't do that kind of search is skipped, and
+     * says so in its status. If some sources fail, the others' results
+     * come back and each one's status says why; only if every asked
+     * source fails is it an error (a `Network` one, the first one's).
+     * The Library of Congress can take half a minute: to show results as
+     * each source answers, use `start_search`. Open Library is sent the
+     * profile's contact email, if it set one; every other source is sent
+     * nothing but the search.
      */
-    func searchBooks(userId: String, query: String) throws  -> BookSearch
+    func searchBooks(userId: String, query: String, by: SearchBy, sources: [BookSource]) throws  -> BookSearch
     
     /**
      * An Open Library result's cover by its `cover_id`, as
      * `search_thumbnail` gives it. Kept for the apps that use it; new code
-     * should use `search_thumbnail`, which also shows Google's covers.
+     * should use `search_thumbnail`, which also shows Inventaire's covers.
      */
     func searchCoverThumbnail(userId: String, coverId: Int64) throws  -> Data?
+    
+    /**
+     * The sources this profile searches every time ("Search these every
+     * time"): the usual two (Open Library, Inventaire) unless it picked
+     * others. In `book_sources` order.
+     */
+    func searchSources(userId: String) throws  -> [BookSource]
     
     /**
      * A search result's small cover (its `thumbnail_url`, or a
      * comparison's `incoming_cover_thumbnail_url`), for the result list:
      * the image file's bytes (a JPEG or PNG about 130 to 180 pixels wide,
      * checked to be a picture of a sensible size), or `None` if the source
-     * has no cover. Only Open Library's and Google's cover hosts are
-     * asked; any other URL is refused. A network call, made without the
+     * has no cover. Only the sources' own image hosts (Open Library's,
+     * Inventaire's) are asked; any other URL is refused. A network call, made without the
      * journal's lock: call it off the UI thread, a few at a time (more
      * wait their turn). Answers are kept in memory while the journal is
      * open.
@@ -820,6 +845,13 @@ public protocol JournalProtocol: AnyObject, Sendable {
     func setProfileEmail(userId: String, email: String?) throws  -> Profile
     
     /**
+     * Saves the sources this profile searches every time. At least one;
+     * "Added by hand" is ignored. The usual two are saved as no choice,
+     * so the profile follows them if they ever change.
+     */
+    func setSearchSources(userId: String, sources: [BookSource]) throws 
+    
+    /**
      * A profile's settings.
      */
     func settings(userId: String) throws  -> ProfileSettings
@@ -834,6 +866,16 @@ public protocol JournalProtocol: AnyObject, Sendable {
      * agree, and tests can pick the day.
      */
     func shelf(userId: String, shelf: Shelf, today: String, utcOffsetMinutes: Int32) throws  -> ShelfView
+    
+    /**
+     * The same search, in the background: one thread per source, and a
+     * handle to follow it by (`SearchHandle::next_update`, `latest`), so
+     * results show as each source answers and each source's status ("Searching…",
+     * "Found 12", "Needs an ISBN", "Couldn't connect…") can be shown as
+     * it changes. Returns at once. Every source failing isn't an error
+     * here: each one's status says why.
+     */
+    func startSearch(userId: String, query: String, by: SearchBy, sources: [BookSource]) throws  -> SearchHandle
     
     /**
      * Saves a profile's settings (the profile is `settings.user_id`).
@@ -920,6 +962,25 @@ public static func openDefault(channel: Channel)throws  -> Journal  {
 }
     
 
+    
+    /**
+     * Adds a book by hand, from the details the user entered: the edit
+     * form's fields, with the same checks and cover rules as `edit_book`
+     * (a title is required). Its source is `AddedByHand` (the pill reads
+     * "Added by hand", with no marker), with an id of its own. Every
+     * field is the user's own, so it isn't shown as edited
+     * (`edited_fields` is empty); "Update from a source…" works for it,
+     * by its ISBN or its title and author, and never ticks what the user
+     * entered. Add it to a shelf with `add_to_shelf`.
+     */
+open func addBook(edit: BookEdit)throws  -> BookInfo  {
+    return try  FfiConverterTypeBookInfo_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
+    uniffi_bookshelf_ffi_fn_method_journal_add_book(
+            self.uniffiCloneHandle(),
+        FfiConverterTypeBookEdit_lower(edit),$0
+    )
+})
+}
     
     /**
      * Puts a saved book on one of the profile's shelves, dated today
@@ -1122,10 +1183,11 @@ open func exportMarkdown(userId: String, parentDir: String)throws  -> ExportResu
     
     /**
      * "Update from a source…", step one: `source`'s best match for a
-     * saved book, compared with it field by field. From the book's own
-     * source the match is looked up by its id; otherwise, or if that
-     * finds nothing, by its ISBN, then its title and author (all Google
-     * Books is ever sent). `None` if the source has no match. Network
+     * saved book (one added by hand too), compared with it field by field.
+     * From the book's own source the match is looked up by its id;
+     * otherwise, or if that finds nothing, by its ISBN, then its title and
+     * author (all any source but Open Library is ever sent). `None` if the
+     * source has no match. `AddedByHand` is no source: `Invalid`. Network
      * calls, made without the journal's lock: call off the UI thread.
      */
 open func findSourceMatch(userId: String, bookId: String, source: BookSource)throws  -> SourceMatch?  {
@@ -1232,7 +1294,7 @@ open func saveBody(summaryId: String, body: String)throws  -> SaveResult  {
 }
     
     /**
-     * Saves a picked search result (from either source) as a book (the
+     * Saves a picked search result (from any source) as a book (the
      * same book again if it was saved before), fetching its description
      * and downloading its cover. Neither of those failing fails the save.
      * Add it to a shelf with `add_to_shelf`, after `existing_entry`.
@@ -1248,20 +1310,27 @@ open func saveSearchResult(userId: String, result: SearchResult)throws  -> BookI
 }
     
     /**
-     * Searches Open Library and Google Books at once (network calls;
-     * nothing is saved) and merges what they find: best match first, a
-     * book both found listed once. If one source fails, the other's
-     * results come back and `unavailable` says which failed; only if both
-     * fail is it an error (a `Network` one, Open Library's). Open Library
-     * is sent the profile's contact email, if it set one; Google Books is
-     * sent nothing but the search.
+     * Searches the sources (network calls; nothing is saved) and waits
+     * for every one, then merges what they found: best match first, a
+     * book two sources found listed once. `sources` empty: the profile's
+     * "search these every time" (`search_sources`). `by` says what to
+     * look in; a source that can't do that kind of search is skipped, and
+     * says so in its status. If some sources fail, the others' results
+     * come back and each one's status says why; only if every asked
+     * source fails is it an error (a `Network` one, the first one's).
+     * The Library of Congress can take half a minute: to show results as
+     * each source answers, use `start_search`. Open Library is sent the
+     * profile's contact email, if it set one; every other source is sent
+     * nothing but the search.
      */
-open func searchBooks(userId: String, query: String)throws  -> BookSearch  {
+open func searchBooks(userId: String, query: String, by: SearchBy, sources: [BookSource])throws  -> BookSearch  {
     return try  FfiConverterTypeBookSearch_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_search_books(
             self.uniffiCloneHandle(),
         FfiConverterString.lower(userId),
-        FfiConverterString.lower(query),$0
+        FfiConverterString.lower(query),
+        FfiConverterTypeSearchBy_lower(by),
+        FfiConverterSequenceTypeBookSource.lower(sources),$0
     )
 })
 }
@@ -1269,7 +1338,7 @@ open func searchBooks(userId: String, query: String)throws  -> BookSearch  {
     /**
      * An Open Library result's cover by its `cover_id`, as
      * `search_thumbnail` gives it. Kept for the apps that use it; new code
-     * should use `search_thumbnail`, which also shows Google's covers.
+     * should use `search_thumbnail`, which also shows Inventaire's covers.
      */
 open func searchCoverThumbnail(userId: String, coverId: Int64)throws  -> Data?  {
     return try  FfiConverterOptionData.lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
@@ -1282,12 +1351,26 @@ open func searchCoverThumbnail(userId: String, coverId: Int64)throws  -> Data?  
 }
     
     /**
+     * The sources this profile searches every time ("Search these every
+     * time"): the usual two (Open Library, Inventaire) unless it picked
+     * others. In `book_sources` order.
+     */
+open func searchSources(userId: String)throws  -> [BookSource]  {
+    return try  FfiConverterSequenceTypeBookSource.lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
+    uniffi_bookshelf_ffi_fn_method_journal_search_sources(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(userId),$0
+    )
+})
+}
+    
+    /**
      * A search result's small cover (its `thumbnail_url`, or a
      * comparison's `incoming_cover_thumbnail_url`), for the result list:
      * the image file's bytes (a JPEG or PNG about 130 to 180 pixels wide,
      * checked to be a picture of a sensible size), or `None` if the source
-     * has no cover. Only Open Library's and Google's cover hosts are
-     * asked; any other URL is refused. A network call, made without the
+     * has no cover. Only the sources' own image hosts (Open Library's,
+     * Inventaire's) are asked; any other URL is refused. A network call, made without the
      * journal's lock: call it off the UI thread, a few at a time (more
      * wait their turn). Answers are kept in memory while the journal is
      * open.
@@ -1345,6 +1428,20 @@ open func setProfileEmail(userId: String, email: String?)throws  -> Profile  {
 }
     
     /**
+     * Saves the sources this profile searches every time. At least one;
+     * "Added by hand" is ignored. The usual two are saved as no choice,
+     * so the profile follows them if they ever change.
+     */
+open func setSearchSources(userId: String, sources: [BookSource])throws   {try rustCallWithError(FfiConverterTypeCoreError_lift) {
+    uniffi_bookshelf_ffi_fn_method_journal_set_search_sources(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(userId),
+        FfiConverterSequenceTypeBookSource.lower(sources),$0
+    )
+}
+}
+    
+    /**
      * A profile's settings.
      */
 open func settings(userId: String)throws  -> ProfileSettings  {
@@ -1373,6 +1470,26 @@ open func shelf(userId: String, shelf: Shelf, today: String, utcOffsetMinutes: I
         FfiConverterTypeShelf_lower(shelf),
         FfiConverterString.lower(today),
         FfiConverterInt32.lower(utcOffsetMinutes),$0
+    )
+})
+}
+    
+    /**
+     * The same search, in the background: one thread per source, and a
+     * handle to follow it by (`SearchHandle::next_update`, `latest`), so
+     * results show as each source answers and each source's status ("Searching…",
+     * "Found 12", "Needs an ISBN", "Couldn't connect…") can be shown as
+     * it changes. Returns at once. Every source failing isn't an error
+     * here: each one's status says why.
+     */
+open func startSearch(userId: String, query: String, by: SearchBy, sources: [BookSource])throws  -> SearchHandle  {
+    return try  FfiConverterTypeSearchHandle_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
+    uniffi_bookshelf_ffi_fn_method_journal_start_search(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(userId),
+        FfiConverterString.lower(query),
+        FfiConverterTypeSearchBy_lower(by),
+        FfiConverterSequenceTypeBookSource.lower(sources),$0
     )
 })
 }
@@ -1581,6 +1698,201 @@ public func FfiConverterTypeRemovedEntry_lift(_ handle: UInt64) throws -> Remove
 #endif
 public func FfiConverterTypeRemovedEntry_lower(_ value: RemovedEntry) -> UInt64 {
     return FfiConverterTypeRemovedEntry.lower(value)
+}
+
+
+
+
+
+
+/**
+ * A search running in the background, one thread per source, from
+ * `Journal::start_search`. Ask how it stands as often as you like
+ * (`latest`), or wait for each change on a worker thread (`next_update`)
+ * and show results as each source answers. `cancel` (or dropping it)
+ * stops listening; a source still being asked finishes on its own, and
+ * its answer is dropped.
+ */
+public protocol SearchHandleProtocol: AnyObject, Sendable {
+    
+    /**
+     * Stops listening: a waiting `next_update` returns `None`, and later
+     * answers are dropped.
+     */
+    func cancel() 
+    
+    /**
+     * Whether every source has answered (or was skipped).
+     */
+    func isFinished()  -> Bool
+    
+    /**
+     * How the search stands now. Never waits.
+     */
+    func latest()  -> BookSearch
+    
+    /**
+     * Waits for the search to change, then says how it stands: the first
+     * call answers at once, each later one when another source has
+     * answered. `None` once the finished state has been given, or after
+     * `cancel`. Blocks: call it in a loop on a worker thread. Every
+     * source has a timeout (45 s at most), so it ends.
+     */
+    func nextUpdate()  -> BookSearch?
+    
+}
+/**
+ * A search running in the background, one thread per source, from
+ * `Journal::start_search`. Ask how it stands as often as you like
+ * (`latest`), or wait for each change on a worker thread (`next_update`)
+ * and show results as each source answers. `cancel` (or dropping it)
+ * stops listening; a source still being asked finishes on its own, and
+ * its answer is dropped.
+ */
+open class SearchHandle: SearchHandleProtocol, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_bookshelf_ffi_fn_clone_searchhandle(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_bookshelf_ffi_fn_free_searchhandle(handle, $0) }
+    }
+
+    
+
+    
+    /**
+     * Stops listening: a waiting `next_update` returns `None`, and later
+     * answers are dropped.
+     */
+open func cancel()  {try! rustCall() {
+    uniffi_bookshelf_ffi_fn_method_searchhandle_cancel(
+            self.uniffiCloneHandle(),$0
+    )
+}
+}
+    
+    /**
+     * Whether every source has answered (or was skipped).
+     */
+open func isFinished() -> Bool  {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+    uniffi_bookshelf_ffi_fn_method_searchhandle_is_finished(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+    /**
+     * How the search stands now. Never waits.
+     */
+open func latest() -> BookSearch  {
+    return try!  FfiConverterTypeBookSearch_lift(try! rustCall() {
+    uniffi_bookshelf_ffi_fn_method_searchhandle_latest(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+    /**
+     * Waits for the search to change, then says how it stands: the first
+     * call answers at once, each later one when another source has
+     * answered. `None` once the finished state has been given, or after
+     * `cancel`. Blocks: call it in a loop on a worker thread. Every
+     * source has a timeout (45 s at most), so it ends.
+     */
+open func nextUpdate() -> BookSearch?  {
+    return try!  FfiConverterOptionTypeBookSearch.lift(try! rustCall() {
+    uniffi_bookshelf_ffi_fn_method_searchhandle_next_update(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+
+    
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeSearchHandle: FfiConverter {
+    typealias FfiType = UInt64
+    typealias SwiftType = SearchHandle
+
+    public static func lift(_ handle: UInt64) throws -> SearchHandle {
+        return SearchHandle(unsafeFromHandle: handle)
+    }
+
+    public static func lower(_ value: SearchHandle) -> UInt64 {
+        return value.uniffiCloneHandle()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SearchHandle {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: SearchHandle, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSearchHandle_lift(_ handle: UInt64) throws -> SearchHandle {
+    return try FfiConverterTypeSearchHandle.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSearchHandle_lower(_ value: SearchHandle) -> UInt64 {
+    return FfiConverterTypeSearchHandle.lower(value)
 }
 
 
@@ -2503,33 +2815,41 @@ public func FfiConverterTypeBookInfo_lower(_ value: BookInfo) -> RustBuffer {
 
 
 /**
- * What a search of both sources found.
+ * A search of several sources, as it stands.
  */
 public struct BookSearch: Equatable, Hashable {
     /**
-     * Both sources' results, best match first, each book once.
+     * The results so far, merged: best match first, the sources taking
+     * turns, a book two sources found listed once (the fuller copy, its
+     * gaps filled from the other).
      */
     public var results: [SearchResult]
     /**
-     * Sources that couldn't be searched: their results are missing.
-     * Empty when both answered. (When neither did, the search is an error
-     * instead.)
+     * Every asked source and its state, in `book_sources` order.
      */
-    public var unavailable: [SourceProblem]
+    public var sources: [SourceStatus]
+    /**
+     * Whether every source has answered (or was skipped).
+     */
+    public var finished: Bool
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
     public init(
         /**
-         * Both sources' results, best match first, each book once.
+         * The results so far, merged: best match first, the sources taking
+         * turns, a book two sources found listed once (the fuller copy, its
+         * gaps filled from the other).
          */results: [SearchResult], 
         /**
-         * Sources that couldn't be searched: their results are missing.
-         * Empty when both answered. (When neither did, the search is an error
-         * instead.)
-         */unavailable: [SourceProblem]) {
+         * Every asked source and its state, in `book_sources` order.
+         */sources: [SourceStatus], 
+        /**
+         * Whether every source has answered (or was skipped).
+         */finished: Bool) {
         self.results = results
-        self.unavailable = unavailable
+        self.sources = sources
+        self.finished = finished
     }
 
     
@@ -2549,13 +2869,15 @@ public struct FfiConverterTypeBookSearch: FfiConverterRustBuffer {
         return
             try BookSearch(
                 results: FfiConverterSequenceTypeSearchResult.read(from: &buf), 
-                unavailable: FfiConverterSequenceTypeSourceProblem.read(from: &buf)
+                sources: FfiConverterSequenceTypeSourceStatus.read(from: &buf), 
+                finished: FfiConverterBool.read(from: &buf)
         )
     }
 
     public static func write(_ value: BookSearch, into buf: inout [UInt8]) {
         FfiConverterSequenceTypeSearchResult.write(value.results, into: &buf)
-        FfiConverterSequenceTypeSourceProblem.write(value.unavailable, into: &buf)
+        FfiConverterSequenceTypeSourceStatus.write(value.sources, into: &buf)
+        FfiConverterBool.write(value.finished, into: &buf)
     }
 }
 
@@ -3716,12 +4038,14 @@ public func FfiConverterTypeSaveResult_lower(_ value: SaveResult) -> RustBuffer 
  */
 public struct SearchResult: Equatable, Hashable {
     /**
-     * Where it was found: show it as a pill ("From Google Books").
+     * Where it was found: show it as a pill ("From Inventaire",
+     * `book_source_pill`) with its marker (`book_source_marker`).
      */
     public var source: BookSource
     /**
-     * The source's id: Open Library's key, like `/works/OL45804W`, or
-     * a Google Books volume id, like `4yS1DAAAQBAJ`.
+     * The source's id: Open Library's key, like `/works/OL45804W`, an
+     * Inventaire entity, like `wd:Q190192`, a catalogue's record number,
+     * a DOI (Crossref).
      */
     public var externalId: String
     /**
@@ -3759,8 +4083,9 @@ public struct SearchResult: Equatable, Hashable {
     public var pageCount: Int64?
     /**
      * An https link to the cover image. The cover is downloaded when the
-     * book is saved (a larger one, from Google Books), and one is
-     * sometimes found then for an Open Library result without.
+     * book is saved, and one is sometimes found then for a result without
+     * (another Open Library edition's, or Inventaire's for its ISBN). The
+     * library catalogues have no covers.
      */
     public var coverUrl: String?
     /**
@@ -3771,7 +4096,7 @@ public struct SearchResult: Equatable, Hashable {
     /**
      * Open Library's id for its cover (Open Library results only). Older
      * apps pass it to `Journal::search_cover_thumbnail`; use
-     * `thumbnail_url` instead, which works for both sources.
+     * `thumbnail_url` instead, which works for every source.
      */
     public var coverId: Int64?
     /**
@@ -3785,11 +4110,13 @@ public struct SearchResult: Equatable, Hashable {
     // declare one manually.
     public init(
         /**
-         * Where it was found: show it as a pill ("From Google Books").
+         * Where it was found: show it as a pill ("From Inventaire",
+         * `book_source_pill`) with its marker (`book_source_marker`).
          */source: BookSource, 
         /**
-         * The source's id: Open Library's key, like `/works/OL45804W`, or
-         * a Google Books volume id, like `4yS1DAAAQBAJ`.
+         * The source's id: Open Library's key, like `/works/OL45804W`, an
+         * Inventaire entity, like `wd:Q190192`, a catalogue's record number,
+         * a DOI (Crossref).
          */externalId: String, 
         /**
          * The title.
@@ -3818,8 +4145,9 @@ public struct SearchResult: Equatable, Hashable {
          */pageCount: Int64?, 
         /**
          * An https link to the cover image. The cover is downloaded when the
-         * book is saved (a larger one, from Google Books), and one is
-         * sometimes found then for an Open Library result without.
+         * book is saved, and one is sometimes found then for a result without
+         * (another Open Library edition's, or Inventaire's for its ISBN). The
+         * library catalogues have no covers.
          */coverUrl: String?, 
         /**
          * A small cover for the result list: pass it to
@@ -3828,7 +4156,7 @@ public struct SearchResult: Equatable, Hashable {
         /**
          * Open Library's id for its cover (Open Library results only). Older
          * apps pass it to `Journal::search_cover_thumbnail`; use
-         * `thumbnail_url` instead, which works for both sources.
+         * `thumbnail_url` instead, which works for every source.
          */coverId: Int64?, 
         /**
          * The edition that matched the search, like `/books/OL7353617M`, if
@@ -4315,18 +4643,33 @@ public func FfiConverterTypeShortcutGroup_lower(_ value: ShortcutGroup) -> RustB
 
 
 /**
- * A source that couldn't be searched, and why.
+ * One source to search, for the list of sources ("Advanced search",
+ * "Search these every time").
  */
-public struct SourceProblem: Equatable, Hashable {
+public struct SourceInfo: Equatable, Hashable {
     /**
      * Which one.
      */
     public var source: BookSource
     /**
-     * Why, as a sentence ("Google Books is turning requests away for
-     * now…").
+     * Its name: "Library of Congress".
      */
-    public var message: String
+    public var name: String
+    /**
+     * One line about it: "US library catalogue · slow, up to 30 s · no
+     * covers".
+     */
+    public var note: String
+    /**
+     * One of the usual sources (Open Library, Inventaire), searched
+     * every time unless the profile picked others. The rest are the
+     * backups.
+     */
+    public var usual: Bool
+    /**
+     * How its results are marked.
+     */
+    public var marker: SourceMarker
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -4335,11 +4678,25 @@ public struct SourceProblem: Equatable, Hashable {
          * Which one.
          */source: BookSource, 
         /**
-         * Why, as a sentence ("Google Books is turning requests away for
-         * now…").
-         */message: String) {
+         * Its name: "Library of Congress".
+         */name: String, 
+        /**
+         * One line about it: "US library catalogue · slow, up to 30 s · no
+         * covers".
+         */note: String, 
+        /**
+         * One of the usual sources (Open Library, Inventaire), searched
+         * every time unless the profile picked others. The rest are the
+         * backups.
+         */usual: Bool, 
+        /**
+         * How its results are marked.
+         */marker: SourceMarker) {
         self.source = source
-        self.message = message
+        self.name = name
+        self.note = note
+        self.usual = usual
+        self.marker = marker
     }
 
     
@@ -4348,24 +4705,30 @@ public struct SourceProblem: Equatable, Hashable {
 }
 
 #if compiler(>=6)
-extension SourceProblem: Sendable {}
+extension SourceInfo: Sendable {}
 #endif
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public struct FfiConverterTypeSourceProblem: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SourceProblem {
+public struct FfiConverterTypeSourceInfo: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SourceInfo {
         return
-            try SourceProblem(
+            try SourceInfo(
                 source: FfiConverterTypeBookSource.read(from: &buf), 
-                message: FfiConverterString.read(from: &buf)
+                name: FfiConverterString.read(from: &buf), 
+                note: FfiConverterString.read(from: &buf), 
+                usual: FfiConverterBool.read(from: &buf), 
+                marker: FfiConverterTypeSourceMarker.read(from: &buf)
         )
     }
 
-    public static func write(_ value: SourceProblem, into buf: inout [UInt8]) {
+    public static func write(_ value: SourceInfo, into buf: inout [UInt8]) {
         FfiConverterTypeBookSource.write(value.source, into: &buf)
-        FfiConverterString.write(value.message, into: &buf)
+        FfiConverterString.write(value.name, into: &buf)
+        FfiConverterString.write(value.note, into: &buf)
+        FfiConverterBool.write(value.usual, into: &buf)
+        FfiConverterTypeSourceMarker.write(value.marker, into: &buf)
     }
 }
 
@@ -4373,15 +4736,84 @@ public struct FfiConverterTypeSourceProblem: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSourceProblem_lift(_ buf: RustBuffer) throws -> SourceProblem {
-    return try FfiConverterTypeSourceProblem.lift(buf)
+public func FfiConverterTypeSourceInfo_lift(_ buf: RustBuffer) throws -> SourceInfo {
+    return try FfiConverterTypeSourceInfo.lift(buf)
 }
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSourceProblem_lower(_ value: SourceProblem) -> RustBuffer {
-    return FfiConverterTypeSourceProblem.lower(value)
+public func FfiConverterTypeSourceInfo_lower(_ value: SourceInfo) -> RustBuffer {
+    return FfiConverterTypeSourceInfo.lower(value)
+}
+
+
+/**
+ * One asked source's state.
+ */
+public struct SourceStatus: Equatable, Hashable {
+    /**
+     * Which one.
+     */
+    public var source: BookSource
+    /**
+     * How it stands.
+     */
+    public var state: SourceState
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * Which one.
+         */source: BookSource, 
+        /**
+         * How it stands.
+         */state: SourceState) {
+        self.source = source
+        self.state = state
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension SourceStatus: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeSourceStatus: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SourceStatus {
+        return
+            try SourceStatus(
+                source: FfiConverterTypeBookSource.read(from: &buf), 
+                state: FfiConverterTypeSourceState.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: SourceStatus, into buf: inout [UInt8]) {
+        FfiConverterTypeBookSource.write(value.source, into: &buf)
+        FfiConverterTypeSourceState.write(value.state, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSourceStatus_lift(_ buf: RustBuffer) throws -> SourceStatus {
+    return try FfiConverterTypeSourceStatus.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSourceStatus_lower(_ value: SourceStatus) -> RustBuffer {
+    return FfiConverterTypeSourceStatus.lower(value)
 }
 
 
@@ -4998,19 +5430,44 @@ public func FfiConverterTypeBookField_lower(_ value: BookField) -> RustBuffer {
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
- * Where a book's details came from.
+ * Where a book's details came from: a source, or the user ("Added by
+ * hand").
  */
 
 public enum BookSource: Equatable, Hashable {
     
     /**
-     * openlibrary.org.
+     * openlibrary.org. Usual.
      */
     case openLibrary
     /**
-     * Google Books.
+     * inventaire.io: open data from Wikidata. Usual.
      */
-    case googleBooks
+    case inventaire
+    /**
+     * No source: the user entered the book's details. Never searched.
+     */
+    case addedByHand
+    /**
+     * loc.gov. A backup: slow, no covers, no ISBN searches.
+     */
+    case libraryOfCongress
+    /**
+     * The Deutsche Nationalbibliothek's catalogue. A backup.
+     */
+    case germanNationalLibrary
+    /**
+     * The Bibliothèque nationale de France's catalogue. A backup.
+     */
+    case frenchNationalLibrary
+    /**
+     * Crossref: academic and research books. A backup.
+     */
+    case crossref
+    /**
+     * HathiTrust: ISBN searches only. A backup.
+     */
+    case hathiTrust
 
 
 
@@ -5034,7 +5491,19 @@ public struct FfiConverterTypeBookSource: FfiConverterRustBuffer {
         
         case 1: return .openLibrary
         
-        case 2: return .googleBooks
+        case 2: return .inventaire
+        
+        case 3: return .addedByHand
+        
+        case 4: return .libraryOfCongress
+        
+        case 5: return .germanNationalLibrary
+        
+        case 6: return .frenchNationalLibrary
+        
+        case 7: return .crossref
+        
+        case 8: return .hathiTrust
         
         default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -5048,8 +5517,32 @@ public struct FfiConverterTypeBookSource: FfiConverterRustBuffer {
             writeInt(&buf, Int32(1))
         
         
-        case .googleBooks:
+        case .inventaire:
             writeInt(&buf, Int32(2))
+        
+        
+        case .addedByHand:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .libraryOfCongress:
+            writeInt(&buf, Int32(4))
+        
+        
+        case .germanNationalLibrary:
+            writeInt(&buf, Int32(5))
+        
+        
+        case .frenchNationalLibrary:
+            writeInt(&buf, Int32(6))
+        
+        
+        case .crossref:
+            writeInt(&buf, Int32(7))
+        
+        
+        case .hathiTrust:
+            writeInt(&buf, Int32(8))
         
         }
     }
@@ -5166,8 +5659,8 @@ public enum CoreError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErr
          */message: String
     )
     /**
-     * Open Library or Google Books couldn't be reached, or answered
-     * with an error.
+     * A book source (Open Library, Inventaire, a backup) couldn't be
+     * reached, or answered with an error.
      */
     case Network(
         /**
@@ -6376,6 +6869,103 @@ public func FfiConverterTypeRunStyle_lower(_ value: RunStyle) -> RustBuffer {
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
+ * What a search looks in. Each source maps it to its own search; one
+ * that can't says so in its status (`SourceState::Skipped`).
+ */
+
+public enum SearchBy: Equatable, Hashable {
+    
+    /**
+     * Anything: title, author, words, or an ISBN on its own.
+     */
+    case anything
+    /**
+     * The title.
+     */
+    case title
+    /**
+     * The author.
+     */
+    case author
+    /**
+     * An ISBN (10 or 13 digits; spaces and dashes are fine).
+     */
+    case isbn
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension SearchBy: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeSearchBy: FfiConverterRustBuffer {
+    typealias SwiftType = SearchBy
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SearchBy {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .anything
+        
+        case 2: return .title
+        
+        case 3: return .author
+        
+        case 4: return .isbn
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: SearchBy, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .anything:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .title:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .author:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .isbn:
+            writeInt(&buf, Int32(4))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSearchBy_lift(_ buf: RustBuffer) throws -> SearchBy {
+    return try FfiConverterTypeSearchBy.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSearchBy_lower(_ value: SearchBy) -> RustBuffer {
+    return FfiConverterTypeSearchBy.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
  * One of the three shelves on the home page. A book's shelf follows
  * from its dates: finished, started, or neither.
  */
@@ -6664,6 +7254,232 @@ public func FfiConverterTypeShortcutKey_lift(_ buf: RustBuffer) throws -> Shortc
 #endif
 public func FfiConverterTypeShortcutKey_lower(_ value: ShortcutKey) -> RustBuffer {
     return FfiConverterTypeShortcutKey.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * How a source's results are marked beside the pill, so the two usual
+ * sources' results can be told apart without relying on color.
+ */
+
+public enum SourceMarker: Equatable, Hashable {
+    
+    /**
+     * A filled round dot: Open Library.
+     */
+    case dot
+    /**
+     * A filled square: Inventaire.
+     */
+    case square
+    /**
+     * An outline only (a ring): the backup sources.
+     */
+    case outline
+    /**
+     * No marker: a book added by hand.
+     */
+    case hidden
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension SourceMarker: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeSourceMarker: FfiConverterRustBuffer {
+    typealias SwiftType = SourceMarker
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SourceMarker {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .dot
+        
+        case 2: return .square
+        
+        case 3: return .outline
+        
+        case 4: return .hidden
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: SourceMarker, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .dot:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .square:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .outline:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .hidden:
+            writeInt(&buf, Int32(4))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSourceMarker_lift(_ buf: RustBuffer) throws -> SourceMarker {
+    return try FfiConverterTypeSourceMarker.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSourceMarker_lower(_ value: SourceMarker) -> RustBuffer {
+    return FfiConverterTypeSourceMarker.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * How one source's part of a search stands.
+ */
+
+public enum SourceState: Equatable, Hashable {
+    
+    /**
+     * Still waiting for its answer ("Searching…"). The Library of
+     * Congress often takes half a minute.
+     */
+    case searching
+    /**
+     * It found this many (some may be listed once with another source's
+     * copy of the same book).
+     */
+    case found(
+        /**
+         * How many.
+         */count: UInt32
+    )
+    /**
+     * It answered, and found nothing.
+     */
+    case nothingFound
+    /**
+     * It wasn't asked: it can't do this kind of search.
+     */
+    case skipped(
+        /**
+         * Why, to show as its status: "Needs an ISBN", "Can't search by
+         * ISBN".
+         */reason: String
+    )
+    /**
+     * It couldn't be searched (offline, too slow, an error); its results
+     * are missing.
+     */
+    case unavailable(
+        /**
+         * Why, as a sentence ("Crossref is turning requests away for
+         * now…").
+         */message: String
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension SourceState: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeSourceState: FfiConverterRustBuffer {
+    typealias SwiftType = SourceState
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SourceState {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .searching
+        
+        case 2: return .found(count: try FfiConverterUInt32.read(from: &buf)
+        )
+        
+        case 3: return .nothingFound
+        
+        case 4: return .skipped(reason: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 5: return .unavailable(message: try FfiConverterString.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: SourceState, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .searching:
+            writeInt(&buf, Int32(1))
+        
+        
+        case let .found(count):
+            writeInt(&buf, Int32(2))
+            FfiConverterUInt32.write(count, into: &buf)
+            
+        
+        case .nothingFound:
+            writeInt(&buf, Int32(3))
+        
+        
+        case let .skipped(reason):
+            writeInt(&buf, Int32(4))
+            FfiConverterString.write(reason, into: &buf)
+            
+        
+        case let .unavailable(message):
+            writeInt(&buf, Int32(5))
+            FfiConverterString.write(message, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSourceState_lift(_ buf: RustBuffer) throws -> SourceState {
+    return try FfiConverterTypeSourceState.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSourceState_lower(_ value: SourceState) -> RustBuffer {
+    return FfiConverterTypeSourceState.lower(value)
 }
 
 
@@ -7289,6 +8105,30 @@ fileprivate struct FfiConverterOptionTypeSourceMatch: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeBookSearch: FfiConverterRustBuffer {
+    typealias SwiftType = BookSearch?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeBookSearch.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeBookSearch.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypeTextEdit: FfiConverterRustBuffer {
     typealias SwiftType = TextEdit?
 
@@ -7563,23 +8403,48 @@ fileprivate struct FfiConverterSequenceTypeShortcutGroup: FfiConverterRustBuffer
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-fileprivate struct FfiConverterSequenceTypeSourceProblem: FfiConverterRustBuffer {
-    typealias SwiftType = [SourceProblem]
+fileprivate struct FfiConverterSequenceTypeSourceInfo: FfiConverterRustBuffer {
+    typealias SwiftType = [SourceInfo]
 
-    public static func write(_ value: [SourceProblem], into buf: inout [UInt8]) {
+    public static func write(_ value: [SourceInfo], into buf: inout [UInt8]) {
         let len = Int32(value.count)
         writeInt(&buf, len)
         for item in value {
-            FfiConverterTypeSourceProblem.write(item, into: &buf)
+            FfiConverterTypeSourceInfo.write(item, into: &buf)
         }
     }
 
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [SourceProblem] {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [SourceInfo] {
         let len: Int32 = try readInt(&buf)
-        var seq = [SourceProblem]()
+        var seq = [SourceInfo]()
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
-            seq.append(try FfiConverterTypeSourceProblem.read(from: &buf))
+            seq.append(try FfiConverterTypeSourceInfo.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeSourceStatus: FfiConverterRustBuffer {
+    typealias SwiftType = [SourceStatus]
+
+    public static func write(_ value: [SourceStatus], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeSourceStatus.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [SourceStatus] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [SourceStatus]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeSourceStatus.read(from: &buf))
         }
         return seq
     }
@@ -7680,6 +8545,31 @@ fileprivate struct FfiConverterSequenceTypeBookField: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeBookField.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeBookSource: FfiConverterRustBuffer {
+    typealias SwiftType = [BookSource]
+
+    public static func write(_ value: [BookSource], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeBookSource.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [BookSource] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [BookSource]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeBookSource.read(from: &buf))
         }
         return seq
     }
@@ -7800,13 +8690,44 @@ public func bookFieldLabel(field: BookField) -> String  {
 })
 }
 /**
- * A source's name for people: "Open Library", "Google Books". For the
- * pill, "From {name}".
+ * How a source's results are marked (see `SourceMarker`).
+ */
+public func bookSourceMarker(source: BookSource) -> SourceMarker  {
+    return try!  FfiConverterTypeSourceMarker_lift(try! rustCall() {
+    uniffi_bookshelf_ffi_fn_func_book_source_marker(
+        FfiConverterTypeBookSource_lower(source),$0
+    )
+})
+}
+/**
+ * A source's name for people: "Open Library", "Inventaire", "Added by
+ * hand". For the pill, use `book_source_pill`.
  */
 public func bookSourceName(source: BookSource) -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_book_source_name(
         FfiConverterTypeBookSource_lower(source),$0
+    )
+})
+}
+/**
+ * The source pill's words: "From Open Library", or "Added by hand".
+ */
+public func bookSourcePill(source: BookSource) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_bookshelf_ffi_fn_func_book_source_pill(
+        FfiConverterTypeBookSource_lower(source),$0
+    )
+})
+}
+/**
+ * Every source to search, usual ones first, in the order results are
+ * merged. (Not "Added by hand", which is no source.) The backups are the
+ * ones that aren't `usual`.
+ */
+public func bookSources() -> [SourceInfo]  {
+    return try!  FfiConverterSequenceTypeSourceInfo.lift(try! rustCall() {
+    uniffi_bookshelf_ffi_fn_func_book_sources($0
     )
 })
 }
@@ -8035,7 +8956,16 @@ private let initializationResult: InitializationResult = {
     if (uniffi_bookshelf_ffi_checksum_func_book_field_label() != 13160) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_book_source_name() != 50491) {
+    if (uniffi_bookshelf_ffi_checksum_func_book_source_marker() != 40134) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_func_book_source_name() != 35949) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_func_book_source_pill() != 34574) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_func_book_sources() != 47385) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_bookshelf_ffi_checksum_func_edited_line() != 58699) {
@@ -8086,10 +9016,25 @@ private let initializationResult: InitializationResult = {
     if (uniffi_bookshelf_ffi_checksum_func_render_markdown() != 48977) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_bookshelf_ffi_checksum_method_searchhandle_cancel() != 42044) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_method_searchhandle_is_finished() != 3614) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_method_searchhandle_latest() != 12306) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_method_searchhandle_next_update() != 3210) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_bookshelf_ffi_checksum_method_sourcematch_comparison() != 60975) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_bookshelf_ffi_checksum_method_sourcematch_edits_among() != 437) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_method_journal_add_book() != 52810) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_bookshelf_ffi_checksum_method_journal_add_to_shelf() != 53563) {
@@ -8134,7 +9079,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_bookshelf_ffi_checksum_method_journal_export_markdown() != 41124) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_find_source_match() != 27200) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_find_source_match() != 50586) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_bookshelf_ffi_checksum_method_journal_profiles() != 1246) {
@@ -8158,16 +9103,19 @@ private let initializationResult: InitializationResult = {
     if (uniffi_bookshelf_ffi_checksum_method_journal_save_body() != 62163) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_save_search_result() != 40892) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_save_search_result() != 32446) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_search_books() != 41903) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_search_books() != 43599) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_search_cover_thumbnail() != 25206) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_search_cover_thumbnail() != 59673) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_search_thumbnail() != 58233) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_search_sources() != 23711) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_method_journal_search_thumbnail() != 14277) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_bookshelf_ffi_checksum_method_journal_set_backup_folder() != 1091) {
@@ -8179,10 +9127,16 @@ private let initializationResult: InitializationResult = {
     if (uniffi_bookshelf_ffi_checksum_method_journal_set_profile_email() != 65164) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_bookshelf_ffi_checksum_method_journal_set_search_sources() != 53003) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_bookshelf_ffi_checksum_method_journal_settings() != 43200) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_bookshelf_ffi_checksum_method_journal_shelf() != 32868) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_method_journal_start_search() != 23651) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_bookshelf_ffi_checksum_method_journal_update_settings() != 59916) {
