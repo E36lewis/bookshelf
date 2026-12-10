@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using Bookshelf.Core.Editing;
 using Bookshelf.Ffi;
 using Bookshelf.Writing;
@@ -457,9 +458,29 @@ public sealed class WritingBox
     private async void OnPaste(object sender, TextControlPasteEventArgs e)
     {
         e.Handled = true; // never bring in another app's fonts and colors
-        var content = Clipboard.GetContent();
-        if (!content.Contains(StandardDataFormats.Text)) return;
-        var plain = await content.GetTextAsync();
+        // Another program can have the clipboard open for a moment (just
+        // after copying, say): the read then finds no text, or fails, and the
+        // paste was lost without a word (seen in CI). So it's tried again
+        // for up to a second.
+        string? plain = null;
+        for (var attempt = 0; attempt < 6 && string.IsNullOrEmpty(plain); attempt++)
+        {
+            if (attempt > 0) await Task.Delay(200);
+            try
+            {
+                var content = Clipboard.GetContent();
+                if (content.Contains(StandardDataFormats.Text)) plain = await content.GetTextAsync();
+            }
+            catch (Exception ex) when (ex is COMException or UnauthorizedAccessException)
+            {
+                if (LogTimings) StartupLog.Step($"Writer: the clipboard can't be read yet: {ex.GetType().Name}");
+            }
+        }
+        if (string.IsNullOrEmpty(plain))
+        {
+            if (LogTimings) StartupLog.Step("Writer: a paste found no text on the clipboard");
+            return;
+        }
         var selection = _box.Document.Selection;
         selection.SetText(TextSetOptions.None, plain.Replace("\r\n", "\r").Replace('\n', '\r'));
         selection.Collapse(false); // caret after the pasted text
