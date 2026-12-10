@@ -41,7 +41,7 @@ private struct WriterPage: View {
                 } label: {
                     Label("Done", systemImage: "chevron.backward")
                 }
-                .help("Save and go back to your shelf")
+                .help("Save and go back to the book")
                 .accessibilityIdentifier("page.back")
             }
             ToolbarItem(placement: .principal) {
