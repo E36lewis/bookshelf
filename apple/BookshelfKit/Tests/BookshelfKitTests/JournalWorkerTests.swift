@@ -15,9 +15,9 @@ final class JournalWorkerTests: XCTestCase {
 
     private func offlineBook(_ key: String, _ title: String) -> SearchResult {
         SearchResult(
-            externalId: key, title: title, subtitle: nil, author: "Frank Herbert", isbn: nil,
+            source: .openLibrary, externalId: key, title: title, subtitle: nil, author: "Frank Herbert", isbn: nil,
             publisher: nil, description: "Sand, and the people of it.", publishedDate: "1965",
-            pageCount: 412, coverUrl: nil, coverId: nil, editionKey: nil)
+            pageCount: 412, coverUrl: nil, thumbnailUrl: nil, coverId: nil, editionKey: nil)
     }
 
     private func folder(_ name: String) throws -> URL {
@@ -111,6 +111,106 @@ final class JournalWorkerTests: XCTestCase {
 
         try await worker.close()
         try await worker.close()
+    }
+
+    func testEditsAndBooksAddedByHandOffline() async throws {
+        let worker = try JournalWorker(directory: dir)
+        let avery = try await worker.createProfile(named: "Avery")
+        let saved = try await worker.saveSearchResult(offlineBook("/works/OL1W", "Dune"), for: avery.id)
+        XCTAssertEqual(saved.source, .openLibrary)
+        XCTAssertFalse(saved.isEdited)
+        XCTAssertNil(saved.editedAtMs)
+
+        var form = BookForm(book: saved)
+        form.publisher = "Chilton Books"
+        let edited = try await worker.editBook(saved.id, form.edit(cover: .keep))
+        XCTAssertTrue(edited.isEdited)
+        XCTAssertEqual(edited.publisher, "Chilton Books")
+        XCTAssertEqual(edited.editedFields, [.publisher])
+        XCTAssertNotNil(edited.editedAtMs)
+        let read = try await worker.book(saved.id)
+        XCTAssertEqual(read, edited)
+        let note = await JournalWorker.editNote(for: edited, format: .long)
+        XCTAssertTrue(note.hasPrefix("You changed: publisher · "), note)
+        let none = await JournalWorker.editNote(for: saved, format: .long)
+        XCTAssertEqual(none, "")
+
+        let unchanged = try await worker.editBook(saved.id, BookForm(book: edited).edit(cover: .keep))
+        XCTAssertEqual(unchanged.editedFields, [.publisher])
+
+        var bad = BookForm(book: edited)
+        bad.pages = "many"
+        do {
+            _ = try await worker.editBook(saved.id, bad.edit(cover: .keep))
+            XCTFail("pages that aren't a number should be refused")
+        } catch let error as CoreError {
+            guard case .Invalid = error else { return XCTFail("unexpected \(error)") }
+        }
+
+        var byHand = BookForm(query: " The Tombs of Atuan ", by: .title)
+        byHand.author = "Ursula K. Le Guin"
+        let added = try await worker.addBook(byHand.edit(cover: .remove))
+        XCTAssertEqual(added.source, .addedByHand)
+        XCTAssertEqual(added.title, "The Tombs of Atuan")
+        XCTAssertFalse(added.isEdited)
+        XCTAssertTrue(added.editedFields.isEmpty)
+        XCTAssertNil(added.coverPath)
+        do {
+            _ = try await worker.addBook(BookForm().edit(cover: .keep))
+            XCTFail("a book needs a title")
+        } catch let error as CoreError {
+            XCTAssertEqual(error.userMessage, "A book needs a title.")
+        }
+    }
+
+    func testTheSourcesToSearchEveryTime() async throws {
+        let worker = try JournalWorker(directory: dir)
+        let avery = try await worker.createProfile(named: "Avery")
+        let usual = try await worker.searchSources(for: avery.id)
+        XCTAssertEqual(usual, [.openLibrary, .inventaire])
+        try await worker.setSearchSources([.crossref, .openLibrary], for: avery.id)
+        let picked = try await worker.searchSources(for: avery.id)
+        XCTAssertEqual(picked, [.openLibrary, .crossref])
+        do {
+            try await worker.setSearchSources([], for: avery.id)
+            XCTFail("at least one source is needed")
+        } catch let error as CoreError {
+            guard case .Invalid = error else { return XCTFail("unexpected \(error)") }
+        }
+        do {
+            _ = try await worker.searchThumbnail("https://example.com/cover.jpg", for: avery.id)
+            XCTFail("only a source's cover host is allowed")
+        } catch let error as CoreError {
+            guard case .Invalid = error else { return XCTFail("unexpected \(error)") }
+        }
+    }
+
+    func testASearchStreamsEachSourcesAnswerOffline() async throws {
+        let worker = try JournalWorker(directory: dir)
+        let avery = try await worker.createProfile(named: "Avery")
+        let handle = try await worker.startSearch(
+            "dune", by: .title, sources: [.hathiTrust, .addedByHand], for: avery.id)
+        var updates: [BookSearch] = []
+        while let update = await JournalWorker.nextUpdate(of: handle) {
+            updates.append(update)
+        }
+        let last = try XCTUnwrap(updates.last)
+        XCTAssertTrue(last.finished)
+        XCTAssertTrue(last.results.isEmpty)
+        XCTAssertEqual(last.sources, [SourceStatus(source: .hathiTrust, state: .skipped(reason: "Needs an ISBN"))])
+        XCTAssertEqual(SearchPicture(last).headline(BookWords.fromCore()), "Nothing found")
+
+        let stopped = try await worker.startSearch("dune", by: .title, sources: [.hathiTrust], for: avery.id)
+        let task = Task { () -> Int in
+            var count = 0
+            while await JournalWorker.nextUpdate(of: stopped) != nil {
+                count += 1
+            }
+            return count
+        }
+        task.cancel()
+        let given = await task.value
+        XCTAssertLessThanOrEqual(given, 2)
     }
 
     func testProfilesAndSettings() async throws {

@@ -116,21 +116,81 @@ public actor JournalWorker {
         try journal.restoreEntry(removed: removed)
     }
 
-    // MARK: Open Library (beside the queue)
+    // MARK: Books and their details
 
-    public nonisolated func searchBooks(for userId: String, query: String) async throws -> [SearchResult] {
-        let journal = journal
-        return try await Self.inBackground { try journal.searchBooks(userId: userId, query: query) }
+    public func book(_ bookId: String) throws -> BookInfo {
+        try journal.book(bookId: bookId)
     }
 
-    public nonisolated func searchCoverThumbnail(_ coverId: Int64, for userId: String) async throws -> Data? {
+    public func addBook(_ edit: BookEdit) throws -> BookInfo {
+        try journal.addBook(edit: edit)
+    }
+
+    public func editBook(_ bookId: String, _ edit: BookEdit) throws -> BookInfo {
+        try journal.editBook(bookId: bookId, edit: edit)
+    }
+
+    public func searchSources(for userId: String) throws -> [BookSource] {
+        try journal.searchSources(userId: userId)
+    }
+
+    public func setSearchSources(_ sources: [BookSource], for userId: String) throws {
+        try journal.setSearchSources(userId: userId, sources: sources)
+    }
+
+    // MARK: Book sources (beside the queue)
+
+    public nonisolated func startSearch(
+        _ query: String, by: SearchBy, sources: [BookSource], for userId: String
+    ) async throws -> SearchHandle {
         let journal = journal
-        return try await Self.inBackground { try journal.searchCoverThumbnail(userId: userId, coverId: coverId) }
+        return try await Self.inBackground {
+            try journal.startSearch(userId: userId, query: query, by: by, sources: sources)
+        }
+    }
+
+    public static func nextUpdate(of handle: SearchHandle) async -> BookSearch? {
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<BookSearch?, Never>) in
+                DispatchQueue.global(qos: .userInitiated).async {
+                    continuation.resume(returning: handle.nextUpdate())
+                }
+            }
+        } onCancel: {
+            DispatchQueue.global(qos: .userInitiated).async { handle.cancel() }
+        }
+    }
+
+    public nonisolated func searchThumbnail(_ url: String, for userId: String) async throws -> Data? {
+        let journal = journal
+        return try await Self.inBackground { try journal.searchThumbnail(userId: userId, url: url) }
     }
 
     public nonisolated func saveSearchResult(_ result: SearchResult, for userId: String) async throws -> BookInfo {
         let journal = journal
         return try await Self.inBackground { try journal.saveSearchResult(userId: userId, result: result) }
+    }
+
+    public nonisolated func findSourceMatch(
+        _ source: BookSource, book bookId: String, for userId: String
+    ) async throws -> SourceUpdate? {
+        let journal = journal
+        return try await Self.inBackground {
+            try journal.findSourceMatch(userId: userId, bookId: bookId, source: source)
+                .map { SourceUpdate(comparison: $0.comparison(), match: $0) }
+        }
+    }
+
+    public nonisolated func applySourceMatch(
+        _ update: SourceUpdate, fields: [BookField], for userId: String
+    ) async throws -> BookInfo {
+        guard let match = update.match else {
+            throw CoreError.Invalid(message: "There's no match to take details from.")
+        }
+        let journal = journal
+        return try await Self.inBackground {
+            try journal.applySourceMatch(userId: userId, matched: match, fields: fields)
+        }
     }
 
     // MARK: Backups and export (beside the queue)
@@ -168,6 +228,16 @@ public actor JournalWorker {
 }
 
 extension Profile: Identifiable {}
+
+public struct SourceUpdate: Sendable {
+    public let comparison: BookComparison
+    public let match: SourceMatch?
+
+    public init(comparison: BookComparison, match: SourceMatch?) {
+        self.comparison = comparison
+        self.match = match
+    }
+}
 
 public struct Removal: Sendable {
     public let entry: RemovedEntry

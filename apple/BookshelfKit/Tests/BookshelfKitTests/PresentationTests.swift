@@ -5,7 +5,7 @@ final class PresentationTests: XCTestCase {
     private func entry(_ id: String, _ haystack: String) -> ShelfEntry {
         ShelfEntry(
             summaryId: id, bookId: "b\(id)", title: id, author: nil, coverPath: nil, meta: "", excerpt: "",
-            emptyNote: nil, haystack: haystack)
+            emptyNote: nil, haystack: haystack, isEdited: false)
     }
 
     func testShelvesBecomeSections() {
@@ -91,7 +91,8 @@ final class PresentationTests: XCTestCase {
 
         let book = BookInfo(
             id: "b", title: "Dune", subtitle: nil, author: "Frank Herbert", isbn: nil, publisher: "Ace",
-            description: nil, publishedDate: "1965", pageCount: 412, coverPath: nil)
+            description: nil, publishedDate: "1965", pageCount: 412, coverPath: nil,
+            source: .openLibrary, isEdited: false, editedFields: [], editedAtMs: nil)
         XCTAssertEqual(Wording.bookFacts(book), "Ace · 1965 · 412 pages")
         var bare = book
         bare.publisher = nil
@@ -108,6 +109,168 @@ final class PresentationTests: XCTestCase {
         var away = status
         away.available = false
         XCTAssertTrue(Wording.backup(away, format: .long).hasPrefix("That folder isn't available"))
+    }
+
+    private func dune(source: BookSource = .openLibrary, edited: [BookField] = []) -> BookInfo {
+        BookInfo(
+            id: "b", title: "Dune", subtitle: nil, author: "Frank Herbert", isbn: nil, publisher: "Ace",
+            description: "Sand.", publishedDate: "1965", pageCount: 412, coverPath: nil, source: source,
+            isEdited: !edited.isEmpty, editedFields: edited, editedAtMs: edited.isEmpty ? nil : 1_765_000_000_000)
+    }
+
+    private func row(
+        _ field: BookField, _ current: String?, _ incoming: String?, yours: Bool = false
+    ) -> FieldComparison {
+        let same = current == incoming
+        let offered = incoming != nil && !same
+        return FieldComparison(
+            field: field, current: current, incoming: incoming, same: same, offered: offered,
+            editedByYou: yours, ticked: offered && current == nil && !yours)
+    }
+
+    func testTheSourcesWordsComeFromTheCore() {
+        let words = BookWords.fromCore()
+        XCTAssertEqual(words.usual, [.openLibrary, .inventaire])
+        XCTAssertEqual(
+            words.backups,
+            [.libraryOfCongress, .germanNationalLibrary, .frenchNationalLibrary, .crossref, .hathiTrust])
+        XCTAssertEqual(words.sources.count, 7)
+        XCTAssertEqual(words.name(.libraryOfCongress), "Library of Congress")
+        XCTAssertEqual(words.pill(.inventaire), "From Inventaire")
+        XCTAssertEqual(words.pill(.addedByHand), "Added by hand")
+        XCTAssertEqual(words.marker(.openLibrary), .dot)
+        XCTAssertEqual(words.marker(.inventaire), .square)
+        XCTAssertEqual(words.marker(.crossref), .outline)
+        XCTAssertEqual(words.marker(.addedByHand), .hidden)
+        XCTAssertEqual(words.label(.pageCount), "pages")
+        XCTAssertEqual(words.fieldName(.publishedDate), "Year")
+        XCTAssertEqual(words.fieldName(.isbn), "ISBN")
+        XCTAssertEqual(words.fieldName(.description), "About")
+        XCTAssertEqual(words.formLabel(.title, edited: true), "Title · edited")
+        XCTAssertEqual(words.formLabel(.description, edited: false), "About this book")
+        XCTAssertEqual(words.inOrder([.hathiTrust, .openLibrary, .addedByHand]), [.openLibrary, .hathiTrust])
+        XCTAssertEqual(BookWords.empty.name(.crossref), "")
+    }
+
+    func testSearchWording() {
+        XCTAssertEqual(Wording.sourceStatus(.searching), "searching…")
+        XCTAssertEqual(Wording.sourceStatus(.found(count: 6)), "6 found")
+        XCTAssertEqual(Wording.sourceStatus(.nothingFound), "nothing found")
+        XCTAssertEqual(Wording.sourceStatus(.skipped(reason: "Needs an ISBN")), "needs an ISBN")
+        XCTAssertEqual(Wording.sourceStatus(.unavailable(message: "Couldn't connect.")), "didn’t answer")
+        XCTAssertEqual(
+            Wording.spokenStatus("Crossref", .unavailable(message: "Crossref is busy.")), "Crossref: Crossref is busy.")
+        XCTAssertEqual(Wording.spokenStatus("Inventaire", .found(count: 2)), "Inventaire: 2 found")
+        XCTAssertEqual(Wording.joined(["A", "B", "C"], with: "or"), "A, B or C")
+        XCTAssertEqual(Wording.joined(["A"], with: "or"), "A")
+        XCTAssertEqual(Wording.joined([], with: "or"), "")
+        XCTAssertEqual(Wording.sourcesPicked(3, of: 7), "· 3 of 7 picked")
+        XCTAssertEqual(Wording.sourcesPicked(0, of: 7), "· pick at least one")
+        XCTAssertEqual(Wording.searchKinds.map(Wording.searchByName), ["Anything", "Title", "Author", "ISBN"])
+        XCTAssertEqual(Wording.searchPrompt(.anything), "Search by title, author or ISBN")
+
+        let words = BookWords.fromCore()
+        let empty = SearchPicture(BookSearch(
+            results: [], sources: [
+                SourceStatus(source: .openLibrary, state: .nothingFound),
+                SourceStatus(source: .inventaire, state: .nothingFound),
+            ], finished: true))
+        XCTAssertTrue(empty.nothingFound)
+        XCTAssertEqual(empty.headline(words), "Nothing found in Open Library or Inventaire")
+        XCTAssertNil(empty.failureNote(words))
+        XCTAssertEqual(empty.backupsLeft(words).count, 5)
+
+        let half = SearchPicture(BookSearch(
+            results: [DemoJournal.searchResults[0]], sources: [
+                SourceStatus(source: .openLibrary, state: .found(count: 1)),
+                SourceStatus(source: .inventaire, state: .unavailable(message: "Couldn't connect to Inventaire.")),
+                SourceStatus(source: .hathiTrust, state: .skipped(reason: "Needs an ISBN")),
+            ], finished: true))
+        XCTAssertFalse(half.nothingFound)
+        XCTAssertEqual(half.failed, [.inventaire])
+        XCTAssertEqual(half.answered, [.openLibrary])
+        XCTAssertEqual(half.failureNote(words), "Inventaire didn’t answer, so these are from Open Library only.")
+        XCTAssertEqual(half.backupsLeft(words).count, 4)
+
+        let down = SearchPicture(BookSearch(
+            results: [], sources: [SourceStatus(source: .openLibrary, state: .unavailable(message: "Down."))],
+            finished: true))
+        XCTAssertEqual(down.headline(words), "Nothing found")
+        XCTAssertEqual(down.failureNote(words), "Open Library didn’t answer.")
+        XCTAssertFalse(SearchPicture(BookSearch(results: [], sources: [], finished: false)).nothingFound)
+    }
+
+    func testTheBookPagesWords() {
+        XCTAssertNil(Wording.descriptionCredit(dune()))
+        XCTAssertEqual(Wording.descriptionCredit(dune(source: .inventaire)), "Description from Wikipedia (CC BY-SA)")
+        XCTAssertNil(Wording.descriptionCredit(dune(source: .inventaire, edited: [.description])))
+        XCTAssertNotNil(Wording.descriptionCredit(dune(source: .inventaire, edited: [.title])))
+        var bare = dune(source: .inventaire)
+        bare.description = nil
+        XCTAssertNil(Wording.descriptionCredit(bare))
+    }
+
+    func testTheFormBecomesAnEdit() {
+        var form = BookForm(book: dune())
+        XCTAssertEqual(form.pages, "412")
+        XCTAssertTrue(form.hasTitle)
+        form.subtitle = "  "
+        form.publisher = ""
+        form.pages = " 500 "
+        form.about = "Line one\nLine two"
+        let edit = form.edit(cover: .remove)
+        XCTAssertEqual(edit.title, "Dune")
+        XCTAssertNil(edit.subtitle)
+        XCTAssertNil(edit.publisher)
+        XCTAssertEqual(edit.pageCount, 500)
+        XCTAssertEqual(edit.publishedDate, "1965")
+        XCTAssertEqual(edit.description, "Line one\nLine two")
+        XCTAssertEqual(edit.cover, .remove)
+        form.pages = "lots"
+        XCTAssertEqual(form.edit(cover: .keep).pageCount, 0)
+        form.pages = ""
+        XCTAssertNil(form.edit(cover: .keep).pageCount)
+
+        XCTAssertFalse(BookForm().hasTitle)
+        XCTAssertEqual(BookForm(query: " Dune ", by: .anything).title, "Dune")
+        XCTAssertEqual(BookForm(query: "Herbert", by: .author).author, "Herbert")
+        XCTAssertEqual(BookForm(query: "9780441013593", by: .isbn).isbn, "9780441013593")
+        XCTAssertEqual(BookForm(query: "9780441013593", by: .isbn).title, "")
+    }
+
+    func testTicksStartOnGapsAndWarnBeforeReplacingAnEdit() {
+        let words = BookWords.fromCore()
+        let comparison = BookComparison(
+            bookId: "b", source: .inventaire, foundTitle: "Piranesi", fields: [
+                row(.title, "Piranesi", "Piranesi: A Novel", yours: true),
+                row(.subtitle, nil, nil),
+                row(.author, "Susanna Clarke", "Susanna Clarke"),
+                row(.publisher, "Bloomsbury", "Bloomsbury Publishing USA"),
+                row(.pageCount, nil, "272"),
+                row(.cover, "/covers/a.jpg", "https://inventaire.io/img/entities/x", yours: true),
+            ], hasChanges: true, incomingCoverThumbnailUrl: nil)
+        var ticks = UpdateTicks(comparison)
+        XCTAssertEqual(ticks.rows.map(\.field), [.title, .author, .publisher, .pageCount, .cover])
+        XCTAssertEqual(ticks.fields, [.pageCount])
+        XCTAssertNil(ticks.warning(words))
+        XCTAssertEqual(ticks.buttonTitle, "Use 1 ticked")
+
+        ticks.set(.cover, on: true)
+        XCTAssertEqual(ticks.fields, [.pageCount, .cover])
+        XCTAssertEqual(ticks.replacedEdits, [.cover])
+        XCTAssertEqual(ticks.warning(words), "This replaces your edit: Cover.")
+        XCTAssertEqual(ticks.buttonTitle, "Replace my edit and use 2")
+
+        ticks.set(.title, on: true)
+        XCTAssertEqual(ticks.warning(words), "This replaces 2 of your edits: Title, Cover.")
+        XCTAssertEqual(ticks.buttonTitle, "Replace my edits and use 3")
+
+        ticks.set(.author, on: true)
+        XCTAssertFalse(ticks.isTicked(.author), "a detail that's the same can't be ticked")
+
+        for field in BookWords.everyField { ticks.set(field, on: false) }
+        XCTAssertEqual(ticks.buttonTitle, "Nothing ticked")
+        XCTAssertEqual(Wording.useFrom("Inventaire", "title"), "Use the title from Inventaire")
     }
 
     func testColors() {

@@ -51,6 +51,18 @@ extension JournalWorker {
     public static func displayed(_ path: String, home: String?) async -> String {
         displayPath(path: path, home: home)
     }
+
+    public static func bookWords() async -> BookWords {
+        BookWords.fromCore()
+    }
+
+    public static func editNote(for book: BookInfo, format: DateFormat, calendar: Calendar = .current) async -> String {
+        guard book.isEdited, let at = book.editedAtMs else { return "" }
+        let offset = JournalDate.utcOffsetMinutes(at: Date(unixMilliseconds: at), calendar: calendar)
+        let line = try? BookshelfFFI.editedLine(
+            fields: book.editedFields, editedAtMs: at, dateFormat: format, utcOffsetMinutes: offset)
+        return line ?? ""
+    }
 }
 
 public struct AccentPalettes: Equatable, Sendable {

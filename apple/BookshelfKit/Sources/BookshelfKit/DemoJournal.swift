@@ -17,7 +17,12 @@ public enum DemoJournal {
         var finished: Int? = nil
         var lastYear: (started: (Int, Int), finished: (Int, Int))? = nil
         var body = ""
+        var source: BookSource = .openLibrary
+        var editedPublisher: String? = nil
     }
+
+    public static let editedPublisher = "Bloomsbury Publishing"
+    public static let demoIsbn = "9780000000002"
 
     @discardableResult
     public static func seed(
@@ -43,23 +48,47 @@ public enum DemoJournal {
     }
 
     public static let searchResults: [SearchResult] = {
-        let found: [(key: String, title: String, subtitle: String?, year: String, cover: Int64?)] = [
-            ("/works/DEMO21W", "A Wizard of Earthsea", nil, "1968", 1),
-            ("/works/DEMO22W", "The Left Hand of Darkness", nil, "1969", 2),
-            ("/works/DEMO23W", "The Dispossessed", "An Ambiguous Utopia", "1974", 3),
-            ("/works/DEMO24W", "The Lathe of Heaven", nil, "1971", nil),
+        let found: [(source: BookSource, key: String, title: String, subtitle: String?, year: String, cover: Int?)] = [
+            (.openLibrary, "/works/DEMO21W", "A Wizard of Earthsea", nil, "1968", 1),
+            (.inventaire, "wd:DEMO22", "The Left Hand of Darkness", nil, "1969", 2),
+            (.openLibrary, "/works/DEMO23W", "The Dispossessed", "An Ambiguous Utopia", "1974", 3),
+            (.inventaire, "wd:DEMO24", "The Lathe of Heaven", nil, "1971", nil),
+            (.libraryOfCongress, "DEMO25", "Always Coming Home", nil, "1985", nil),
         ]
         return found.map { book in
             SearchResult(
-                externalId: book.key, title: book.title, subtitle: book.subtitle, author: "Ursula K. Le Guin",
-                isbn: nil, publisher: nil, description: "A demo book.", publishedDate: book.year, pageCount: nil,
-                coverUrl: nil, coverId: book.cover, editionKey: nil)
+                source: book.source, externalId: book.key, title: book.title, subtitle: book.subtitle,
+                author: "Ursula K. Le Guin", isbn: nil, publisher: nil, description: "A demo book.",
+                publishedDate: book.year, pageCount: nil, coverUrl: nil,
+                thumbnailUrl: book.cover.map { "demo-cover:\($0)" }, coverId: nil, editionKey: nil)
         }
     }()
 
-    public static func searchCover(_ coverId: Int64) -> Data? {
+    public static func search(_ query: String, by: SearchBy, sources: [BookSource]) async -> BookSearch {
+        let terms = queryTerms(query: query)
+        let asked = BookWords.everySource.filter { $0 != .addedByHand && sources.contains($0) }
+        let found: [SearchResult] = terms.isEmpty ? [] : searchResults.filter { result in
+            let haystack = [result.title, result.subtitle ?? "", result.author ?? ""].joined(separator: " ")
+            return asked.contains(result.source) && matches(haystack: haystack.lowercased(), terms: terms)
+        }
+        let states = asked.map { source -> SourceStatus in
+            if source == .hathiTrust && by != .isbn {
+                return SourceStatus(source: source, state: .skipped(reason: "Needs an ISBN"))
+            }
+            if source == .libraryOfCongress && by == .isbn {
+                return SourceStatus(source: source, state: .skipped(reason: "Can't search by ISBN"))
+            }
+            let count = found.filter { $0.source == source }.count
+            return SourceStatus(source: source, state: count == 0 ? .nothingFound : .found(count: UInt32(count)))
+        }
+        return BookSearch(results: found, sources: states, finished: true)
+    }
+
+    public static func searchCover(_ url: String) -> Data? {
+        let prefix = "demo-cover:"
+        guard url.hasPrefix(prefix), let number = Int(url.dropFirst(prefix.count)) else { return nil }
         let colours: [(CGFloat, CGFloat, CGFloat)] = [(0.42, 0.51, 0.45), (0.62, 0.42, 0.35), (0.36, 0.43, 0.56)]
-        let (red, green, blue) = colours[Int(coverId.magnitude % 3)]
+        let (red, green, blue) = colours[Int(number.magnitude % 3)]
         guard let context = CGContext(
             data: nil, width: 180, height: 270, bitsPerComponent: 8, bytesPerRow: 0,
             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
@@ -74,14 +103,66 @@ public enum DemoJournal {
         return CGImageDestinationFinalize(file) ? data as Data : nil
     }
 
+    public static func comparison(for book: BookInfo, from source: BookSource, named name: String) -> BookComparison {
+        let original = (averysBooks + samsBooks).first { $0.title == book.title }
+        func row(_ field: BookField, _ current: String?, _ incoming: String?) -> FieldComparison {
+            let same = current == incoming
+            let offered = incoming != nil && !same
+            let yours = book.editedFields.contains(field) || (book.source == .addedByHand && current != nil)
+            return FieldComparison(
+                field: field, current: current, incoming: incoming, same: same, offered: offered,
+                editedByYou: yours, ticked: offered && current == nil && !yours)
+        }
+        let pages = book.pageCount.map { String($0) }
+        let fields = [
+            row(.title, book.title, book.title),
+            row(.subtitle, book.subtitle, book.subtitle),
+            row(.author, book.author, book.author),
+            row(.publisher, book.publisher, original?.publisher ?? book.publisher),
+            row(.publishedDate, book.publishedDate, book.publishedDate),
+            row(.pageCount, pages, pages ?? "300"),
+            row(.isbn, book.isbn, book.isbn ?? demoIsbn),
+            row(.description, book.description, "A demo description from \(name)."),
+            row(.cover, book.coverPath, nil),
+        ]
+        return BookComparison(
+            bookId: book.id, source: source, foundTitle: book.title, fields: fields,
+            hasChanges: fields.contains { $0.offered }, incomingCoverThumbnailUrl: nil)
+    }
+
+    public static func applying(_ comparison: BookComparison, fields: [BookField], to book: BookInfo) -> BookEdit {
+        var form = BookForm(book: book)
+        for row in comparison.fields where fields.contains(row.field) {
+            let value = row.incoming ?? ""
+            switch row.field {
+            case .title: form.title = value
+            case .subtitle: form.subtitle = value
+            case .author: form.author = value
+            case .publisher: form.publisher = value
+            case .publishedDate: form.year = value
+            case .pageCount: form.pages = value
+            case .isbn: form.isbn = value
+            case .description: form.about = value
+            case .cover: break
+            }
+        }
+        return form.edit(cover: .keep)
+    }
+
     private static func add(
         _ book: Book, for profile: Profile, worker: JournalWorker, today: Date, calendar: Calendar
     ) async throws {
         let result = SearchResult(
-            externalId: book.key, title: book.title, subtitle: book.subtitle, author: book.author, isbn: nil,
-            publisher: book.publisher, description: book.about, publishedDate: book.year, pageCount: book.pages,
-            coverUrl: nil, coverId: nil, editionKey: nil)
+            source: book.source, externalId: book.key, title: book.title, subtitle: book.subtitle,
+            author: book.author, isbn: nil, publisher: book.publisher, description: book.about,
+            publishedDate: book.year, pageCount: book.pages, coverUrl: nil, thumbnailUrl: nil, coverId: nil,
+            editionKey: nil)
         let saved = try await worker.saveSearchResult(result, for: profile.id)
+        if let publisher = book.editedPublisher, saved.publisher != publisher {
+            var form = BookForm(book: saved)
+            form.publisher = publisher
+            _ = try await worker.editBook(saved.id, form.edit(cover: .keep))
+        }
         let id = try await worker.addToShelf(.eventually, for: profile.id, book: saved.id)
 
         func daysAgo(_ n: Int?) -> Date? {
@@ -148,7 +229,8 @@ public enum DemoJournal {
                 ---
 
                 I'd read it again in winter.
-                """),
+                """,
+            editedPublisher: DemoJournal.editedPublisher),
         Book(
             key: "/works/DEMO4W", title: "The Remains of the Day", author: "Kazuo Ishiguro", publisher: "Faber & Faber",
             year: "1989", pages: 245,
@@ -186,10 +268,11 @@ public enum DemoJournal {
             lastYear: ((5, 1), (5, 19)),
             body: "Funnier than I remembered. ~~Darcy is awful~~ Darcy is *shy*."),
         Book(
-            key: "/works/DEMO8W", title: "Moby-Dick", subtitle: "or, The Whale", author: "Herman Melville",
+            key: "wd:DEMO8", title: "Moby-Dick", subtitle: "or, The Whale", author: "Herman Melville",
             publisher: "Harper & Brothers", year: "1851", pages: 635,
             about: "Captain Ahab's obsessive hunt for the white whale, told by Ishmael, a sailor who signs on "
-                + "to the Pequod."),
+                + "to the Pequod.",
+            source: .inventaire),
         Book(
             key: "/works/DEMO9W", title: "The Overstory", author: "Richard Powers", publisher: "W. W. Norton",
             year: "2018", pages: 502,

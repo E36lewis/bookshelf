@@ -194,10 +194,327 @@ public enum Wording {
         return "One copy a day of every profile; the last \(status.keep) are kept. \(when)"
     }
 
+    public static let editedByYou = "Edited by you"
+    public static let yourEdit = "✎ Your edit"
+    public static let notSet = "Not set"
+    public static let same = "Same"
+    public static let wikipediaCredit = "Description from Wikipedia (CC BY-SA)"
+    public static let backupsHint = "Try the backup sources. They’re slower and most have no covers, "
+        + "but they know books the usual two don’t."
+    public static let editNote = "Saving marks the book “Edited by you” and each changed detail “✎ Your edit”. "
+        + "Nothing replaces them on its own: “Update from a source…” never ticks them, and warns you before "
+        + "you replace one."
+    public static let updateIntro = "Tick what you want to take. To start, only details you don’t have yet are "
+        + "ticked; your own edits (✎ Your edit) are never ticked for you."
+    public static let replacesEditsTail = "What you wrote there will be gone, though you can always edit it again."
+
+    public static let searchKinds: [SearchBy] = [.anything, .title, .author, .isbn]
+
+    public static func searchByName(_ by: SearchBy) -> String {
+        switch by {
+        case .anything: "Anything"
+        case .title: "Title"
+        case .author: "Author"
+        case .isbn: "ISBN"
+        }
+    }
+
+    public static func searchPrompt(_ by: SearchBy) -> String {
+        switch by {
+        case .anything: "Search by title, author or ISBN"
+        case .title: "A book’s title"
+        case .author: "An author’s name"
+        case .isbn: "An ISBN, 10 or 13 digits"
+        }
+    }
+
+    public static func capitalized(_ text: String) -> String {
+        guard let first = text.first else { return text }
+        return first.uppercased() + text.dropFirst()
+    }
+
+    public static func lowercasedFirst(_ text: String) -> String {
+        guard let first = text.first else { return text }
+        return first.lowercased() + text.dropFirst()
+    }
+
+    public static func joined(_ items: [String], with word: String) -> String {
+        guard let last = items.last else { return "" }
+        guard items.count > 1 else { return last }
+        return items.dropLast().joined(separator: ", ") + " \(word) " + last
+    }
+
+    public static func sourceStatus(_ state: SourceState) -> String {
+        switch state {
+        case .searching: "searching…"
+        case let .found(count): "\(count) found"
+        case .nothingFound: "nothing found"
+        case let .skipped(reason): lowercasedFirst(reason)
+        case .unavailable: "didn’t answer"
+        }
+    }
+
+    public static func spokenStatus(_ name: String, _ state: SourceState) -> String {
+        if case let .unavailable(message) = state { return "\(name): \(message)" }
+        return "\(name): \(sourceStatus(state))"
+    }
+
+    public static func nothingFound(in names: [String]) -> String {
+        names.isEmpty ? "Nothing found" : "Nothing found in " + joined(names, with: "or")
+    }
+
+    public static func didntAnswer(_ failed: [String], answered: [String]) -> String {
+        let who = joined(failed, with: "and")
+        guard !answered.isEmpty else { return "\(who) didn’t answer." }
+        return "\(who) didn’t answer, so these are from \(joined(answered, with: "and")) only."
+    }
+
+    public static func sourcesPicked(_ count: Int, of total: Int) -> String {
+        count == 0 ? "· pick at least one" : "· \(count) of \(total) picked"
+    }
+
+    public static func descriptionCredit(_ book: BookInfo) -> String? {
+        guard book.source == .inventaire, !book.editedFields.contains(.description),
+              let about = book.description, !about.isEmpty
+        else { return nil }
+        return wikipediaCredit
+    }
+
+    public static func replacesEdits(_ names: [String]) -> String? {
+        switch names.count {
+        case 0: return nil
+        case 1: return "This replaces your edit: \(names[0])."
+        default: return "This replaces \(names.count) of your edits: \(names.joined(separator: ", "))."
+        }
+    }
+
+    public static func useTicked(_ count: Int, replacing edits: Int) -> String {
+        if count == 0 { return "Nothing ticked" }
+        switch edits {
+        case 0: return "Use \(count) ticked"
+        case 1: return "Replace my edit and use \(count)"
+        default: return "Replace my edits and use \(count)"
+        }
+    }
+
+    public static func useFrom(_ source: String, _ label: String) -> String {
+        "Use the \(label) from \(source)"
+    }
+
+    public static func found(_ title: String, in source: String) -> String {
+        "\(source) found “\(title)”."
+    }
+
+    public static func noMatch(in source: String) -> String {
+        "\(source) has no match for this book."
+    }
+
+    public static func upToDate(with source: String) -> String {
+        "Already up to date: \(source) has nothing different."
+    }
+
+    public static func looking(in source: String) -> String {
+        "Looking in \(source)…"
+    }
+
     public static let emailWhy = "Optional. Book details and covers come from Open Library, a free public library "
         + "service run by the Internet Archive. If you add an email, it's sent along with your book searches and "
         + "cover downloads so they can contact you if there's ever a problem. It goes nowhere else. Leave it "
         + "blank to send nothing."
+}
+
+public struct BookWords: Sendable {
+    public static let everySource: [BookSource] = [
+        .openLibrary, .inventaire, .addedByHand, .libraryOfCongress, .germanNationalLibrary,
+        .frenchNationalLibrary, .crossref, .hathiTrust,
+    ]
+    public static let everyField: [BookField] = [
+        .title, .subtitle, .author, .publisher, .publishedDate, .pageCount, .isbn, .description, .cover,
+    ]
+    public static let empty = BookWords(sources: [], names: [:], pills: [:], markers: [:], labels: [:])
+
+    public let sources: [SourceInfo]
+    private let names: [BookSource: String]
+    private let pills: [BookSource: String]
+    private let markers: [BookSource: SourceMarker]
+    private let labels: [BookField: String]
+
+    public init(
+        sources: [SourceInfo], names: [BookSource: String], pills: [BookSource: String],
+        markers: [BookSource: SourceMarker], labels: [BookField: String]
+    ) {
+        self.sources = sources
+        self.names = names
+        self.pills = pills
+        self.markers = markers
+        self.labels = labels
+    }
+
+    public static func fromCore() -> BookWords {
+        BookWords(
+            sources: bookSources(),
+            names: Dictionary(uniqueKeysWithValues: everySource.map { ($0, bookSourceName(source: $0)) }),
+            pills: Dictionary(uniqueKeysWithValues: everySource.map { ($0, bookSourcePill(source: $0)) }),
+            markers: Dictionary(uniqueKeysWithValues: everySource.map { ($0, bookSourceMarker(source: $0)) }),
+            labels: Dictionary(uniqueKeysWithValues: everyField.map { ($0, bookFieldLabel(field: $0)) }))
+    }
+
+    public func name(_ source: BookSource) -> String { names[source] ?? "" }
+    public func pill(_ source: BookSource) -> String { pills[source] ?? "" }
+    public func marker(_ source: BookSource) -> SourceMarker { markers[source] ?? .hidden }
+    public func label(_ field: BookField) -> String { labels[field] ?? "" }
+
+    public func fieldName(_ field: BookField) -> String {
+        field == .description ? "About" : Wording.capitalized(label(field))
+    }
+
+    public func formLabel(_ field: BookField, edited: Bool) -> String {
+        let name = field == .description ? "About this book" : fieldName(field)
+        return edited ? "\(name) · edited" : name
+    }
+
+    public func spokenNames(_ list: [BookSource]) -> [String] {
+        list.map { name($0) }
+    }
+
+    public var usual: [BookSource] { sources.filter(\.usual).map(\.source) }
+    public var backups: [BookSource] { sources.filter { !$0.usual }.map(\.source) }
+
+    public func inOrder(_ picked: Set<BookSource>) -> [BookSource] {
+        sources.map(\.source).filter { picked.contains($0) }
+    }
+}
+
+public struct SearchPicture: Equatable, Sendable {
+    public let search: BookSearch
+
+    public init(_ search: BookSearch) {
+        self.search = search
+    }
+
+    public var asked: [BookSource] { search.sources.map(\.source) }
+    public var failed: [BookSource] { states(where: Self.isUnavailable) }
+    public var emptyHanded: [BookSource] { states(where: { $0 == .nothingFound }) }
+    public var answered: [BookSource] { states(where: Self.isFound) }
+    public var nothingFound: Bool { search.finished && search.results.isEmpty }
+
+    public func backupsLeft(_ words: BookWords) -> [BookSource] {
+        words.backups.filter { !asked.contains($0) }
+    }
+
+    public func headline(_ words: BookWords) -> String {
+        Wording.nothingFound(in: words.spokenNames(emptyHanded))
+    }
+
+    public func failureNote(_ words: BookWords) -> String? {
+        guard !failed.isEmpty else { return nil }
+        return Wording.didntAnswer(words.spokenNames(failed), answered: words.spokenNames(answered))
+    }
+
+    private func states(where test: (SourceState) -> Bool) -> [BookSource] {
+        search.sources.filter { test($0.state) }.map(\.source)
+    }
+
+    private static func isUnavailable(_ state: SourceState) -> Bool {
+        if case .unavailable = state { return true }
+        return false
+    }
+
+    private static func isFound(_ state: SourceState) -> Bool {
+        if case .found = state { return true }
+        return false
+    }
+}
+
+public struct BookForm: Equatable, Sendable {
+    public var title = ""
+    public var subtitle = ""
+    public var author = ""
+    public var publisher = ""
+    public var year = ""
+    public var pages = ""
+    public var isbn = ""
+    public var about = ""
+
+    public init() {}
+
+    public init(book: BookInfo) {
+        title = book.title
+        subtitle = book.subtitle ?? ""
+        author = book.author ?? ""
+        publisher = book.publisher ?? ""
+        year = book.publishedDate ?? ""
+        pages = book.pageCount.map { String($0) } ?? ""
+        isbn = book.isbn ?? ""
+        about = book.description ?? ""
+    }
+
+    public init(query: String, by: SearchBy) {
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch by {
+        case .anything, .title: title = text
+        case .author: author = text
+        case .isbn: isbn = text
+        }
+    }
+
+    public var hasTitle: Bool { Self.filled(title) != nil }
+
+    public func edit(cover: CoverChange) -> BookEdit {
+        BookEdit(
+            title: title, subtitle: Self.filled(subtitle), author: Self.filled(author),
+            publisher: Self.filled(publisher), publishedDate: Self.filled(year), pageCount: Self.pageCount(pages),
+            isbn: Self.filled(isbn), description: Self.filled(about), cover: cover)
+    }
+
+    static func filled(_ text: String) -> String? {
+        text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : text
+    }
+
+    static func pageCount(_ text: String) -> Int64? {
+        let digits = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !digits.isEmpty else { return nil }
+        return Int64(digits) ?? 0
+    }
+}
+
+public struct UpdateTicks: Equatable, Sendable {
+    public let rows: [FieldComparison]
+    public private(set) var ticked: Set<BookField>
+
+    public init(_ comparison: BookComparison) {
+        rows = comparison.fields.filter { $0.offered || ($0.same && !($0.current ?? "").isEmpty) }
+        ticked = Set(comparison.fields.filter { $0.offered && $0.ticked }.map(\.field))
+    }
+
+    public func isTicked(_ field: BookField) -> Bool {
+        ticked.contains(field)
+    }
+
+    public mutating func set(_ field: BookField, on: Bool) {
+        guard rows.contains(where: { $0.field == field && $0.offered }) else { return }
+        if on {
+            ticked.insert(field)
+        } else {
+            ticked.remove(field)
+        }
+    }
+
+    public var fields: [BookField] {
+        rows.map(\.field).filter { ticked.contains($0) }
+    }
+
+    public var replacedEdits: [BookField] {
+        rows.filter { $0.editedByYou && ticked.contains($0.field) }.map(\.field)
+    }
+
+    public func warning(_ words: BookWords) -> String? {
+        Wording.replacesEdits(replacedEdits.map { words.fieldName($0) })
+    }
+
+    public var buttonTitle: String {
+        Wording.useTicked(ticked.count, replacing: replacedEdits.count)
+    }
 }
 
 public struct RGB: Equatable, Sendable {

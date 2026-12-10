@@ -31,6 +31,14 @@ final class DemoJournalTests: XCTestCase {
         XCTAssertTrue(all.allSatisfy { $0.coverPath == nil })
         XCTAssertTrue(all.contains { $0.excerpt.contains("Gobrin Ice") })
         XCTAssertTrue(all.contains { $0.emptyNote != nil })
+        XCTAssertEqual(all.filter(\.isEdited).map(\.title), ["Piranesi"])
+
+        let piranesi = try await worker.entry(try XCTUnwrap(all.first { $0.title == "Piranesi" }).summaryId).book
+        XCTAssertEqual(piranesi.publisher, DemoJournal.editedPublisher)
+        XCTAssertEqual(piranesi.editedFields, [.publisher])
+        let moby = try await worker.entry(try XCTUnwrap(all.first { $0.title == "Moby-Dick" }).summaryId).book
+        XCTAssertEqual(moby.source, .inventaire)
+        XCTAssertNotNil(Wording.descriptionCredit(moby))
 
         guard case let .entry(first) = reading.rows.first else { return XCTFail("no entry") }
         let removal = try await worker.remove(first.summaryId)
@@ -49,12 +57,13 @@ final class DemoJournalTests: XCTestCase {
     }
 
     func testDemoSearchResultsHaveMadeUpCoversAndSaveOffline() async throws {
-        let withCovers = DemoJournal.searchResults.compactMap(\.coverId)
-        XCTAssertEqual(withCovers.count, DemoJournal.searchResults.count - 1, "one shows the stand-in")
-        for id in withCovers {
-            let png = try XCTUnwrap(DemoJournal.searchCover(id))
+        let withCovers = DemoJournal.searchResults.compactMap(\.thumbnailUrl)
+        XCTAssertEqual(withCovers.count, DemoJournal.searchResults.count - 2, "two show the stand-in")
+        for url in withCovers {
+            let png = try XCTUnwrap(DemoJournal.searchCover(url))
             XCTAssertEqual(Array(png.prefix(4)), [0x89, 0x50, 0x4E, 0x47])
         }
+        XCTAssertNil(DemoJournal.searchCover("https://covers.openlibrary.org/b/id/1-M.jpg"))
 
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("bookshelf-demo-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -63,5 +72,35 @@ final class DemoJournalTests: XCTestCase {
         let book = try await worker.saveSearchResult(DemoJournal.searchResults[2], for: avery.id)
         XCTAssertEqual(book.subtitle, "An Ambiguous Utopia")
         XCTAssertNil(book.coverPath)
+        let fromInventaire = try await worker.saveSearchResult(DemoJournal.searchResults[1], for: avery.id)
+        XCTAssertEqual(fromInventaire.source, .inventaire)
+        let fromBackup = try await worker.saveSearchResult(DemoJournal.searchResults[4], for: avery.id)
+        XCTAssertEqual(fromBackup.source, .libraryOfCongress)
+
+        let comparison = DemoJournal.comparison(for: book, from: .inventaire, named: "Inventaire")
+        let ticks = UpdateTicks(comparison)
+        XCTAssertEqual(ticks.fields, [.pageCount, .isbn])
+        let updated = try await worker.editBook(
+            book.id, DemoJournal.applying(comparison, fields: ticks.fields, to: book))
+        XCTAssertEqual(updated.pageCount, 300)
+        XCTAssertEqual(updated.isbn, DemoJournal.demoIsbn)
+    }
+
+    func testTheDemoSearchFollowsTheSourcesAsked() async {
+        let usual = await DemoJournal.search("le guin", by: .anything, sources: [.openLibrary, .inventaire])
+        XCTAssertTrue(usual.finished)
+        XCTAssertEqual(usual.results.map(\.title), [
+            "A Wizard of Earthsea", "The Left Hand of Darkness", "The Dispossessed", "The Lathe of Heaven",
+        ])
+        XCTAssertEqual(usual.sources.map(\.state), [.found(count: 2), .found(count: 2)])
+
+        let backups = await DemoJournal.search(
+            "le guin", by: .anything, sources: [.hathiTrust, .libraryOfCongress, .crossref])
+        XCTAssertEqual(backups.results.map(\.title), ["Always Coming Home"])
+        XCTAssertEqual(backups.sources.map(\.source), [.libraryOfCongress, .crossref, .hathiTrust])
+        XCTAssertEqual(backups.sources.last?.state, .skipped(reason: "Needs an ISBN"))
+
+        let none = await DemoJournal.search("der hund", by: .anything, sources: [.openLibrary, .inventaire])
+        XCTAssertTrue(SearchPicture(none).nothingFound)
     }
 }
