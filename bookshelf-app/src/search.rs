@@ -13,20 +13,14 @@ use gtk::{gdk, gio, glib};
 
 use crate::{editor, friendly, plain_toast, Ctx};
 
-/// Size of the covers beside the results.
 const THUMBNAIL: (i32, i32) = (40, 60);
-/// How many result covers load at once (the core keeps to a few as well).
 const THUMBNAIL_LOADS: usize = 3;
 
-/// A search: the results, or why there are none.
 type Search = dyn Fn(&str) -> Result<Vec<NewBook>, String> + Send + Sync;
 
-/// Where results and their covers come from: Open Library, or made-up
-/// ones for screenshots. Both are called on worker threads.
 #[derive(Clone)]
 pub(crate) struct Source {
     pub(crate) search: Arc<Search>,
-    /// A cover's image file, by its Open Library id; None if there's none.
     pub(crate) thumbnail: Arc<dyn Fn(i64) -> Option<Vec<u8>> + Send + Sync>,
 }
 
@@ -35,20 +29,17 @@ impl Source {
         let (searcher, thumbnailer) = (ol.clone(), ol.clone());
         Self {
             search: Arc::new(move |query| searcher.search(query).map_err(|e| e.to_string())),
-            // A cover that can't be had is just left out: it's decoration.
             thumbnail: Arc::new(move |id| thumbnailer.search_thumbnail(id).ok().flatten()),
         }
     }
 }
 
-/// Result covers waiting to load, for the latest results only.
 #[derive(Default)]
 struct Thumbnails {
     waiting: RefCell<VecDeque<(i64, glib::WeakRef<gtk::Picture>)>>,
     loading: Cell<usize>,
 }
 
-/// Everything the result rows need, cloned cheaply into callbacks.
 #[derive(Clone)]
 struct Ui {
     ctx: Rc<Ctx>,
@@ -62,14 +53,12 @@ struct Ui {
 }
 
 pub fn search_page(ctx: &Rc<Ctx>, user: &User) -> adw::NavigationPage {
-    // Read fresh: the email may have been changed in settings since `user` was loaded.
     let contact = get_user(&ctx.conn, &user.id).ok().and_then(|u| u.email);
     let sources = ctx.sources.with_contact(contact.as_deref());
     let source = Source::open_library(sources.open_library());
     search_page_from(ctx, user, sources, source).0
 }
 
-/// The page, searching `source`, and its search field.
 pub(crate) fn search_page_from(
     ctx: &Rc<Ctx>,
     user: &User,
@@ -134,8 +123,6 @@ pub(crate) fn search_page_from(
     };
     let generation = Rc::new(Cell::new(0u64));
 
-    // Result rows hold on to the list through their click handlers; clearing
-    // them when the page goes lets it all be freed.
     {
         let ui = ui.clone();
         page.connect_hidden(move |_| clear(&ui));
@@ -157,12 +144,11 @@ pub(crate) fn search_page_from(
         let ui = ui.clone();
         let generation = generation.clone();
         glib::spawn_future_local(async move {
-            // Network work happens on a worker thread, never the UI thread.
             let search = ui.source.search.clone();
             let result = gio::spawn_blocking(move || search(&query)).await;
 
             if generation.get() != gen {
-                return; // a newer search superseded this one
+                return;
             }
             ui.spinner.set_spinning(false);
             clear(&ui);
@@ -183,7 +169,6 @@ pub(crate) fn search_page_from(
     (page, field)
 }
 
-/// Empties the list, and drops the covers still waiting to load for it.
 fn clear(ui: &Ui) {
     ui.thumbnails.waiting.borrow_mut().clear();
     ui.list.remove_all();
@@ -205,8 +190,6 @@ fn result_row(ui: &Ui, book: NewBook) -> adw::ActionRow {
         .use_markup(false)
         .activatable(true)
         .build();
-    // The cover, or the empty tinted box of a book without one. Screen
-    // readers skip it: the row says which book it is.
     let cover = gtk::Picture::builder()
         .accessible_role(gtk::AccessibleRole::Presentation)
         .width_request(THUMBNAIL.0)
@@ -230,9 +213,6 @@ fn result_row(ui: &Ui, book: NewBook) -> adw::ActionRow {
     row
 }
 
-/// Queues a result's cover. A few load at a time, on worker threads, so
-/// the list is never held up; covers for results that are gone by their
-/// turn are skipped.
 fn load_thumbnail(ui: &Ui, cover_id: i64, picture: &gtk::Picture) {
     let thumbs = ui.thumbnails.clone();
     thumbs
@@ -240,7 +220,7 @@ fn load_thumbnail(ui: &Ui, cover_id: i64, picture: &gtk::Picture) {
         .borrow_mut()
         .push_back((cover_id, picture.downgrade()));
     if thumbs.loading.get() >= THUMBNAIL_LOADS {
-        return; // one of the running loaders will get to it
+        return;
     }
     thumbs.loading.set(thumbs.loading.get() + 1);
     let fetch = ui.source.thumbnail.clone();
@@ -261,9 +241,6 @@ fn load_thumbnail(ui: &Ui, cover_id: i64, picture: &gtk::Picture) {
     });
 }
 
-/// Decodes a cover at twice its size on screen, for high-density
-/// displays. Runs on a worker thread. The core has already checked that
-/// it's an image of a sensible size.
 fn decode_thumbnail(bytes: Vec<u8>) -> Option<gdk::Texture> {
     let stream = gio::MemoryInputStream::from_bytes(&glib::Bytes::from_owned(bytes));
     let (w, h) = (THUMBNAIL.0 * 2, THUMBNAIL.1 * 2);
@@ -273,8 +250,6 @@ fn decode_thumbnail(bytes: Vec<u8>) -> Option<gdk::Texture> {
     Some(gdk::Texture::for_pixbuf(&pixbuf))
 }
 
-/// User picked a result: save it (description + cover) on a worker thread,
-/// then ask which shelf it goes on and open its page.
 fn pick(ui: &Ui, picked: NewBook) {
     ui.list.set_sensitive(false);
     ui.spinner.set_spinning(true);
@@ -318,7 +293,6 @@ fn open_entry(ui: &Ui, summary_id: &str) {
     ui.ctx.nav.push(&editor::summary_page(&ui.ctx, summary_id));
 }
 
-/// Already on their shelf: open that entry, or log another reading.
 fn ask_open_or_reread(ui: &Ui, book: &Book, existing_id: String) {
     let dialog = adw::AlertDialog::builder()
         .heading("You've logged this book before")
@@ -342,8 +316,6 @@ fn ask_open_or_reread(ui: &Ui, book: &Book, existing_id: String) {
     dialog.present(Some(&ui.list));
 }
 
-/// Which shelf does a newly added book go on? Dates start as today and can
-/// be changed on the book page.
 fn ask_shelf(ui: &Ui, book: &Book) {
     let dialog = adw::AlertDialog::builder()
         .heading(format!("Add “{}”", book.title))
@@ -356,7 +328,7 @@ fn ask_shelf(ui: &Ui, book: &Book) {
     ]);
     dialog.set_response_appearance("reading", adw::ResponseAppearance::Suggested);
     dialog.set_default_response(Some("reading"));
-    dialog.set_close_response("cancel"); // Esc adds nothing
+    dialog.set_close_response("cancel");
 
     let this = ui.clone();
     let book_id = book.id.clone();

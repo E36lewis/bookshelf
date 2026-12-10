@@ -26,27 +26,19 @@ use bookshelf_core::sources::Sources;
 use bookshelf_core::{backup, db};
 use gtk::{gdk, gio, glib};
 
-/// Debug builds get their own id, so a development copy can run next to the
-/// installed app instead of handing off to it.
 const APP_ID: &str = if cfg!(debug_assertions) {
     "com.bookshelf.Bookshelf.Devel"
 } else {
     "com.bookshelf.Bookshelf"
 };
 
-/// Shared app state. The UI thread owns this connection; worker threads
-/// (search, cover downloads) open their own. The Open Library client is
-/// shared by everyone (it's a cheap clone) so connections get reused.
 pub(crate) struct Ctx {
     pub(crate) conn: Connection,
     pub(crate) paths: AppPaths,
     pub(crate) nav: adw::NavigationView,
     pub(crate) sources: Sources,
-    /// App-wide toasts: they outlive the page that raised them ("Removed · Undo").
     pub(crate) toasts: adw::ToastOverlay,
-    /// Reloads the home lists. Set by the home page; used after an Undo.
     pub(crate) home_refresher: RefCell<Option<Rc<dyn Fn()>>>,
-    /// Decoded list-size covers, by file name. Covers never change once saved.
     pub(crate) covers: RefCell<HashMap<String, gdk::Texture>>,
 }
 
@@ -64,10 +56,6 @@ fn main() -> glib::ExitCode {
     let app = adw::Application::builder().application_id(APP_ID).build();
     app.connect_startup(|_| {
         theme::install();
-        // Titles, book details and the manual are selectable so you can copy
-        // from them. By default GTK selects all of a selectable label's text
-        // when it gets keyboard focus, which happens as a page opens and
-        // leaves the text highlighted. Keep the copying, drop the highlight.
         if let Some(settings) = gtk::Settings::default() {
             settings.set_gtk_label_select_on_focus(false);
         }
@@ -77,8 +65,6 @@ fn main() -> glib::ExitCode {
 }
 
 fn build_ui(app: &adw::Application) {
-    // Launched again while running: bring the open window forward instead
-    // of opening a second one.
     if let Some(window) = app.active_window() {
         window.present();
         return;
@@ -109,7 +95,6 @@ fn build_ui(app: &adw::Application) {
             #[cfg(debug_assertions)]
             shots::run(&ctx, &window);
 
-            // Help from anywhere: F1 the manual, Ctrl+? every shortcut.
             let help_keys = gtk::ShortcutController::new();
             help_keys.set_scope(gtk::ShortcutScope::Global);
             {
@@ -142,8 +127,6 @@ fn build_ui(app: &adw::Application) {
             }
             window.add_controller(help_keys);
 
-            // Today's copy now, and an hourly check (still one copy a day)
-            // so it keeps happening if Bookshelf stays open for days.
             back_up_in_background(&ctx.paths);
             let paths = ctx.paths.clone();
             glib::timeout_add_seconds_local(60 * 60, move || {
@@ -151,8 +134,6 @@ fn build_ui(app: &adw::Application) {
                 glib::ControlFlow::Continue
             });
 
-            // On quit, fold the write-ahead log into the journal so nothing
-            // stale is left beside it (it would be replayed onto a restored backup).
             let weak = Rc::downgrade(&ctx);
             app.connect_shutdown(move |_| {
                 if let Some(ctx) = weak.upgrade() {
@@ -185,8 +166,6 @@ fn open_journal() -> Result<(AppPaths, Connection, Sources), String> {
     Ok((paths, conn, sources))
 }
 
-/// Shown instead of the app when the journal can't be opened, so the
-/// window explains itself rather than the app silently crashing.
 fn startup_error(message: &str) -> adw::ToolbarView {
     let text = format!(
         "{message}\n\nIf your journal file is damaged, daily backups are kept in the \
@@ -198,13 +177,12 @@ fn startup_error(message: &str) -> adw::ToolbarView {
         &adw::StatusPage::builder()
             .icon_name("dialog-error-symbolic")
             .title("Bookshelf couldn't start")
-            .description(glib::markup_escape_text(&text)) // the description is markup
+            .description(glib::markup_escape_text(&text))
             .build(),
     ));
     toolbar
 }
 
-/// Today's safety copy of the database, on its own thread and connection.
 fn back_up_in_background(paths: &AppPaths) {
     let paths = paths.clone();
     std::thread::spawn(move || {
@@ -216,8 +194,6 @@ fn back_up_in_background(paths: &AppPaths) {
     });
 }
 
-/// A toast showing `message` as plain text. Toasts parse Pango markup by
-/// default, and an error message with a stray `&` or `<` would vanish.
 pub(crate) fn plain_toast(message: &str) -> adw::Toast {
     adw::Toast::builder()
         .title(message)
@@ -225,19 +201,14 @@ pub(crate) fn plain_toast(message: &str) -> adw::Toast {
         .build()
 }
 
-/// An error as a sentence for people: "That name is already taken."
 pub(crate) fn friendly(e: &bookshelf_core::Error) -> String {
     e.user_message()
 }
 
-/// A path for people: the home folder shown as `~`.
 pub(crate) fn display_path(path: &Path) -> String {
     bookshelf_core::paths::display_path(path, Some(&glib::home_dir()))
 }
 
-/// Keyboard shortcuts that belong to one page. They act only while that page
-/// is the one showing, and they're handled before anything else on it (so
-/// "1" switches shelves instead of starting a type-to-search).
 pub(crate) struct PageKeys {
     controller: gtk::ShortcutController,
     nav: adw::NavigationView,
@@ -256,7 +227,6 @@ impl PageKeys {
         }
     }
 
-    /// `action` returns false to let the key through to the page.
     pub(crate) fn add(
         &self,
         key: gdk::Key,
@@ -284,15 +254,12 @@ fn flat_toolbar() -> adw::ToolbarView {
     toolbar
 }
 
-// ------------------------------------------------------------ profiles
-
 fn profiles_page(ctx: &Rc<Ctx>) -> adw::NavigationPage {
     let existing = gtk::ListBox::builder()
         .selection_mode(gtk::SelectionMode::None)
         .css_classes(["boxed-list"])
         .build();
 
-    // ---- new profile: name, optional email, a clear button --------------
     let name_row = adw::EntryRow::builder().title("Name").build();
     let email_entry = email_row();
     let new_group = adw::PreferencesGroup::builder()
@@ -340,7 +307,6 @@ fn profiles_page(ctx: &Rc<Ctx>) -> adw::NavigationPage {
                 error.set_label(&friendly(e));
                 error.set_visible(true);
             };
-            // Check the email first so a bad one doesn't leave a half-made profile.
             let email = match validate_email(email_entry.text().as_str()) {
                 Ok(email) => email,
                 Err(e) => return show(&email_entry, &e),
@@ -422,8 +388,7 @@ fn profiles_page(ctx: &Rc<Ctx>) -> adw::NavigationPage {
 
     let ctx_show = ctx.clone();
     page.connect_showing(move |_| {
-        theme::apply(&UserSettings::defaults()); // neutral look until someone is chosen
-                                                 // If the journal can't be read, say so: "Welcome" here would suggest it's empty.
+        theme::apply(&UserSettings::defaults());
         let any = match populate_profiles(&ctx_show, &existing) {
             Ok(any) => any,
             Err(e) => {
@@ -434,7 +399,6 @@ fn profiles_page(ctx: &Rc<Ctx>) -> adw::NavigationPage {
                 return;
             }
         };
-        // First run reads as a welcome, not a "who's back?".
         heading.set_label(if any { "Who's reading?" } else { "Welcome" });
         lede.set_label(if any {
             "Pick up where you left off."
@@ -446,8 +410,6 @@ fn profiles_page(ctx: &Rc<Ctx>) -> adw::NavigationPage {
     page
 }
 
-/// A button's label with an icon after it ("Create profile →"). Buttons
-/// take their accessible name from the label.
 fn label_then_icon(label: &str, icon: &str) -> gtk::Box {
     let content = gtk::Box::builder()
         .orientation(gtk::Orientation::Horizontal)
@@ -459,7 +421,6 @@ fn label_then_icon(label: &str, icon: &str) -> gtk::Box {
     content
 }
 
-/// Optional contact email, used when creating and editing a profile.
 pub(crate) fn email_row() -> adw::EntryRow {
     const WHY: &str = "Optional. Book details and covers come from Open Library, a free \
                        public library service run by the Internet Archive. If you add an \
@@ -471,7 +432,6 @@ pub(crate) fn email_row() -> adw::EntryRow {
         .input_purpose(gtk::InputPurpose::Email)
         .tooltip_text(WHY)
         .build();
-    // A visible "what's this?" mark, so nobody has to discover the tooltip by accident.
     let info = gtk::Image::builder()
         .icon_name("dialog-information-symbolic")
         .tooltip_text(WHY)
@@ -484,8 +444,6 @@ pub(crate) fn email_row() -> adw::EntryRow {
     row
 }
 
-/// Fills the list of profiles; returns whether there are any. On a read
-/// error the list is left as it was.
 fn populate_profiles(ctx: &Rc<Ctx>, list: &gtk::ListBox) -> bookshelf_core::Result<bool> {
     let users = list_users(&ctx.conn)?;
     list.remove_all();
@@ -506,9 +464,6 @@ fn populate_profiles(ctx: &Rc<Ctx>, list: &gtk::ListBox) -> bookshelf_core::Resu
     Ok(any)
 }
 
-// ---------------------------------------------------------------- home
-
-/// (stack name, tab title, icon, milestone, page heading, empty-state text)
 const TABS: [(&str, &str, &str, Milestone, &str, &str); 3] = [
     (
         "reading",
@@ -536,23 +491,17 @@ const TABS: [(&str, &str, &str, Milestone, &str, &str); 3] = [
     ),
 ];
 
-/// One tab of the home page.
 struct Tab {
     milestone: Milestone,
-    /// The book cards and year headings (see shelf_grid.rs).
     grid: gtk::Box,
     count: gtk::Label,
     empty: adw::StatusPage,
     empty_text: &'static str,
     add_btn: gtk::Button,
-    /// The summary whose card was last opened (shared by the tabs).
     opened: Rc<RefCell<Option<String>>>,
 }
 
 impl Tab {
-    /// Shows the cards that match the search (all of them when there's no
-    /// search), and the empty state when none do. Year headings have no
-    /// text to match, so they step aside while searching.
     fn filter(&self, query: &str, terms: &[String], haystacks: &HashMap<String, String>) {
         let mut any = false;
         let mut child = self.grid.first_child();
@@ -577,7 +526,6 @@ impl Tab {
         }
     }
 
-    /// The card for summary `id`, if it's on this shelf.
     fn card(&self, id: &str) -> Option<gtk::Widget> {
         let mut child = self.grid.first_child();
         while let Some(c) = child {
@@ -589,7 +537,6 @@ impl Tab {
         None
     }
 
-    /// The empty state: an invitation normally, "no matches" while searching.
     fn show_empty_state(&self, query: &str) {
         if query.is_empty() {
             self.empty.set_icon_name(Some("library-symbolic"));
@@ -613,9 +560,6 @@ fn home_page(ctx: &Rc<Ctx>, user: &User) -> adw::NavigationPage {
         let user = user.clone();
         Rc::new(move || ctx.nav.push(&search::search_page(&ctx, &user)))
     };
-    // Search state shared by every tab: the query (trimmed and lowercased,
-    // for the "no matches" text), its words, and per summary the lowercased
-    // text it can be found by (title, author, what you wrote).
     let query: Rc<RefCell<String>> = Rc::default();
     let terms: Rc<RefCell<Vec<String>>> = Rc::default();
     let haystacks: Rc<RefCell<HashMap<String, String>>> = Rc::default();
@@ -720,7 +664,6 @@ fn home_page(ctx: &Rc<Ctx>, user: &User) -> adw::NavigationPage {
     }
     header.pack_end(&settings_btn);
 
-    // ---- search your shelf ----------------------------------------------
     let search_btn = gtk::ToggleButton::builder()
         .icon_name("system-search-symbolic")
         .tooltip_text("Search your shelf (Ctrl+F)")
@@ -748,7 +691,7 @@ fn home_page(ctx: &Rc<Ctx>, user: &User) -> adw::NavigationPage {
         let search_entry = search_entry.clone();
         search_bar.connect_search_mode_enabled_notify(move |bar| {
             if !bar.is_search_mode() {
-                search_entry.set_text(""); // closing the search shows everything again
+                search_entry.set_text("");
             }
         });
     }
@@ -774,7 +717,7 @@ fn home_page(ctx: &Rc<Ctx>, user: &User) -> adw::NavigationPage {
     toolbar.add_top_bar(&header);
     toolbar.add_top_bar(&search_bar);
     toolbar.set_content(Some(&stack));
-    search_bar.set_key_capture_widget(Some(&toolbar)); // just start typing to search
+    search_bar.set_key_capture_widget(Some(&toolbar));
 
     let page = adw::NavigationPage::builder()
         .title(&user.name)
@@ -782,7 +725,6 @@ fn home_page(ctx: &Rc<Ctx>, user: &User) -> adw::NavigationPage {
         .child(&toolbar)
         .build();
 
-    // ---- keyboard shortcuts (only while this page is the one showing) -----
     let keys = PageKeys::new(ctx, &page);
     let ctrl = gdk::ModifierType::CONTROL_MASK;
     {
@@ -803,7 +745,6 @@ fn home_page(ctx: &Rc<Ctx>, user: &User) -> adw::NavigationPage {
             true
         });
     }
-    // 1, 2, 3: the three shelves, in the order of the tabs.
     let shelf_keys = [
         ([gdk::Key::_1, gdk::Key::KP_1], "reading"),
         ([gdk::Key::_2, gdk::Key::KP_2], "finished"),
@@ -815,7 +756,7 @@ fn home_page(ctx: &Rc<Ctx>, user: &User) -> adw::NavigationPage {
             let search_bar = search_bar.clone();
             keys.add(key, gdk::ModifierType::empty(), move || {
                 if search_bar.is_search_mode() {
-                    return false; // while searching, digits are part of the search
+                    return false;
                 }
                 stack.set_visible_child_name(shelf);
                 true
@@ -824,13 +765,10 @@ fn home_page(ctx: &Rc<Ctx>, user: &User) -> adw::NavigationPage {
     }
     keys.attach(&toolbar);
 
-    // ---- filling the lists ------------------------------------------------
     let refresh: Rc<dyn Fn()> = {
         let ctx = Rc::downgrade(ctx);
         let user_id = user.id.clone();
         let tabs = tabs.clone();
-        // What the lists were last built from. Coming back from a book page
-        // you only looked at shouldn't rebuild every card.
         let built_from: Cell<Option<(u64, i64, chrono::NaiveDate)>> = Cell::new(None);
         Rc::new(move || {
             let Some(ctx) = ctx.upgrade() else { return };
@@ -838,8 +776,6 @@ fn home_page(ctx: &Rc<Ctx>, user: &User) -> adw::NavigationPage {
                 get_settings(&ctx.conn, &user_id).unwrap_or_else(|_| UserSettings::defaults());
             theme::apply(&settings);
 
-            // Writes on this connection, writes by others (cover downloads,
-            // saves from worker threads), and today's date ("day 12").
             let others = ctx
                 .conn
                 .query_row("PRAGMA data_version", [], |r| r.get::<_, i64>(0))
@@ -869,15 +805,13 @@ fn home_page(ctx: &Rc<Ctx>, user: &User) -> adw::NavigationPage {
     *ctx.home_refresher.borrow_mut() = Some(refresh.clone());
     page.connect_showing(move |_| refresh());
 
-    // Back from a book, the focus returns to its card, even when the shelf
-    // was rebuilt meanwhile (after an edit) and the card is a new one.
     page.connect_shown(move |page| {
         let Some(id) = opened.borrow_mut().take() else {
             return;
         };
         let focus = page.root().and_then(|r| r.focus());
         if focus.is_some_and(|f| f.has_css_class("book-card") && f.widget_name() == id) {
-            return; // the same card, still there
+            return;
         }
         let showing = stack.visible_child_name();
         let tab = TABS
@@ -891,10 +825,6 @@ fn home_page(ctx: &Rc<Ctx>, user: &User) -> adw::NavigationPage {
     page
 }
 
-/// The three shelves as a row of pill buttons (styled in style.css), in
-/// place of libadwaita's view switcher. Like it, they're a tab list to
-/// assistive technology, one tab selected, and they follow the stack when
-/// something else (the 1/2/3 keys) changes the shelf.
 fn shelf_tabs(stack: &adw::ViewStack) -> gtk::Box {
     let tabs = gtk::Box::builder()
         .orientation(gtk::Orientation::Horizontal)
@@ -935,7 +865,7 @@ fn shelf_tabs(stack: &adw::ViewStack) -> gtk::Box {
         let showing = stack.visible_child_name();
         for (button, name) in &buttons {
             if showing.as_deref() == Some(*name) {
-                button.set_active(true); // its group turns the others off
+                button.set_active(true);
             }
         }
     };
@@ -944,8 +874,6 @@ fn shelf_tabs(stack: &adw::ViewStack) -> gtk::Box {
     tabs
 }
 
-/// Fills one tab from the core's layout of it (finished books grouped under
-/// year headings). Returns the count line for the tab's heading.
 fn populate_list(
     ctx: &Rc<Ctx>,
     user_id: &str,
@@ -957,7 +885,6 @@ fn populate_list(
     let rows = match list_summaries(&ctx.conn, user_id, tab.milestone) {
         Ok(rows) => rows,
         Err(e) => {
-            // Keep what's showing; an empty shelf would look like lost books.
             ctx.toasts.add_toast(plain_toast(&format!(
                 "Couldn't read your shelf: {}",
                 friendly(&e)
@@ -990,7 +917,6 @@ fn populate_list(
     view.count_line
 }
 
-/// "2026 · 12 books" above the finished books of that year.
 fn year_heading(heading: &YearHeading) -> gtk::Box {
     let line = gtk::Box::builder()
         .orientation(gtk::Orientation::Horizontal)
@@ -1016,7 +942,6 @@ fn year_heading(heading: &YearHeading) -> gtk::Box {
     line
 }
 
-/// A centred line of a card, cut short after `lines` lines.
 fn card_label(text: &str, class: &str, lines: i32) -> gtk::Label {
     gtk::Label::builder()
         .label(text)
@@ -1029,10 +954,6 @@ fn card_label(text: &str, class: &str, lines: i32) -> gtk::Label {
         .build()
 }
 
-/// One journal entry as a card: the cover, then the title, author, a dated
-/// line and a taste of what you wrote. The card's widget name carries the
-/// summary id. To assistive technology it's one button named by all of
-/// that in a sentence; what's inside is left out (the cover is decoration).
 fn book_card(
     ctx: &Rc<Ctx>,
     entry: &ShelfEntry,
@@ -1097,11 +1018,8 @@ fn book_card(
     card
 }
 
-/// Size of the covers on the shelf; these are kept decoded in memory.
 const LIST_COVER: (i32, i32) = (104, 156);
 
-/// Cover image from the local covers folder, or an empty tinted box. The
-/// image is decoded on a worker thread and fills in when ready.
 pub(crate) fn cover_picture(ctx: &Rc<Ctx>, book: &Book, width: i32, height: i32) -> gtk::Picture {
     let picture = gtk::Picture::new();
     picture.set_size_request(width, height);
@@ -1126,7 +1044,6 @@ pub(crate) fn cover_picture(ctx: &Rc<Ctx>, book: &Book, width: i32, height: i32)
     let ctx = Rc::downgrade(ctx);
     let target = picture.downgrade();
     glib::spawn_future_local(async move {
-        // Twice the size on screen, so it's sharp on high-density displays.
         let loaded = gio::spawn_blocking(move || load_cover(&path, width * 2, height * 2)).await;
         let Ok(Some(texture)) = loaded else { return };
         if cache {
@@ -1141,9 +1058,6 @@ pub(crate) fn cover_picture(ctx: &Rc<Ctx>, book: &Book, width: i32, height: i32)
     picture
 }
 
-/// Decodes a cover scaled to fit `width`×`height`. Runs on a worker thread.
-/// Images with an absurd pixel count are refused: a small file can still
-/// decode to gigabytes.
 fn load_cover(path: &Path, width: i32, height: i32) -> Option<gdk::Texture> {
     const MAX_PIXELS: i64 = 40_000_000;
     let (_, w, h) = gtk::gdk_pixbuf::Pixbuf::file_info(path)?;

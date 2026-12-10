@@ -1,4 +1,3 @@
-<!-- release.yml fills in @VERSION@ and uses this as the release's notes. -->
 Bookshelf @VERSION@: a quiet place to write down what you thought of the books you read.
 
 The first release for Windows, the Mac and Linux. The Mac app hasn't been tried by hand yet, hence 0.9. Your journal stays on your computer.

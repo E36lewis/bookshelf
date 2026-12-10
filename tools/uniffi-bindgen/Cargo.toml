@@ -7,5 +7,4 @@ publish = false
 description = "Generates the Swift bindings for bookshelf-ffi (see scripts/gen-bindings.sh)."
 
 [dependencies]
-# Must match bookshelf-ffi's uniffi version exactly.
 uniffi = { version = "=0.31.0", features = ["cli"] }

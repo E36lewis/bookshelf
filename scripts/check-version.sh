@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Checks that every part of Bookshelf says the same version, and that it's
-# the release tag's (v0.9.0 for 0.9.0) when one is given. Prints
-# "version=<x.y.z>" (release.yml adds it to the job's outputs).
-#
-#   scripts/check-version.sh [tag]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

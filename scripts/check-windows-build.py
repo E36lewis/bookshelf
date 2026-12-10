@@ -25,12 +25,8 @@ import os
 import struct
 import sys
 
-# DLLs that are part of Windows 10, version 1809 (the app's minimum) and later.
 WINDOWS = {
     "advapi32.dll", "bcp47langs.dll", "bcp47mrm.dll", "bcrypt.dll",
-    # combase: COM's home since Windows 8 (ole32's CoTaskMemFree forwards
-    # to it). The Rust core links it for the known-folder lookup that finds
-    # %LOCALAPPDATA% (directories -> dirs-sys -> windows-sys).
     "bcryptprimitives.dll", "combase.dll", "comctl32.dll", "coremessaging.dll",
     "crypt32.dll", "d2d1.dll", "d3d11.dll", "d3d12.dll", "d3dcompiler_47.dll",
     "dbghelp.dll", "dcomp.dll", "dwmapi.dll", "dwrite.dll", "dxgi.dll",
@@ -43,22 +39,16 @@ WINDOWS = {
     "windowscodecs.dll", "winmm.dll", "ws2_32.dll", "xmllite.dll",
 }
 
-# Newer-Windows DLLs, allowed only for the Windows App SDK parts that the
-# app never loads (Windows AI and search). If anything else starts to need
-# them, the check fails so we can look at Windows 10 support again.
 ONLY_FOR = {
-    "icu.dll": {"microsoft.windows.search.dll"},  # Windows 10 1903+
-    "dxcore.dll": {"npudetect.dll"},  # Windows 10 2004+
+    "icu.dll": {"microsoft.windows.search.dll"},
+    "dxcore.dll": {"npudetect.dll"},
 }
 
 
-# Only .NET's app hosts (apphost, singlefilehost) contain this setting name.
 DOTNET_HOST = "DOTNET_DISABLE_GUI_ERRORS".encode("utf-16-le")
 
 
 def inspect(path):
-    """Returns (is_managed, [imported DLL names], is_dotnet_host, is_cet,
-    is_dotnet_host_without_icon) for a PE file, or None if it isn't one."""
     with open(path, "rb") as f:
         data = f.read()
     if data[:2] != b"MZ":
@@ -89,24 +79,18 @@ def inspect(path):
         start = offset(rva)
         return data[start:data.index(b"\0", start)].decode("ascii").lower()
 
-    # .NET assemblies (IL or ReadyToRun) are loaded by the runtime, not by
-    # Windows, so their stub import of mscoree.dll is never used.
     if directory(14)[0]:
         return True, [], False, False, False
     host = DOTNET_HOST in data
 
-    # Extended DLL characteristics live in a debug directory entry
-    # (type 20); bit 0 is IMAGE_DLLCHARACTERISTICS_EX_CET_COMPAT.
     cet = False
-    rva, size = directory(6)  # debug directory: 28-byte entries
+    rva, size = directory(6)
     for entry in range(offset(rva), offset(rva) + size, 28) if rva and host else ():
         kind = struct.unpack_from("<I", data, entry + 12)[0]
         raw = struct.unpack_from("<I", data, entry + 24)[0]
         if kind == 20 and struct.unpack_from("<I", data, raw)[0] & 1:
             cet = True
 
-    # The resource directory's top level is one entry per resource type;
-    # 14 is RT_GROUP_ICON. Named entries (high bit set) come first.
     no_icon = False
     if host:
         rva, _ = directory(2)
@@ -118,7 +102,7 @@ def inspect(path):
         no_icon = 14 not in types
 
     names = []
-    rva, _ = directory(1)  # import table: 20-byte entries, name at +12
+    rva, _ = directory(1)
     while rva:
         entry = offset(rva)
         if not any(data[entry:entry + 20]):
@@ -127,13 +111,12 @@ def inspect(path):
         rva += 20
     image_base = struct.unpack_from("<Q", data, opt + 24)[0] if magic == 0x20B else \
         struct.unpack_from("<I", data, opt + 28)[0]
-    rva, _ = directory(13)  # delay-load table: 32-byte entries, name at +4
+    rva, _ = directory(13)
     while rva:
         entry = offset(rva)
         if not any(data[entry:entry + 32]):
             break
         attributes, dll = struct.unpack_from("<II", data, entry)
-        # Old-style entries (attribute bit 0 clear) hold addresses, not RVAs.
         names.append(name(dll if attributes & 1 else dll - image_base))
         rva += 32
     return False, names, host, cet, no_icon
@@ -170,8 +153,6 @@ def main():
         for dll in result[1]:
             if dll in shipped or dll in WINDOWS:
                 continue
-            # API sets are resolved by Windows itself (the C runtime's
-            # api-ms-win-crt-* sets are part of Windows 10 too).
             if dll.startswith(("api-ms-win-", "ext-ms-win-")):
                 continue
             if importer in ONLY_FOR.get(dll, ()):

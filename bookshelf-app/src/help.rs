@@ -1,6 +1,3 @@
-//! Help: the user manual (MANUAL.md at the top of the repo, built into the
-//! app) and the keyboard shortcuts window.
-
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -10,10 +7,8 @@ use bookshelf_core::shortcuts::{shortcuts, Accel, Platform};
 
 use crate::{markdown, Ctx};
 
-/// The same file GitHub shows, so the two never drift apart.
 pub const MANUAL: &str = include_str!("../../MANUAL.md");
 
-/// Opens the manual (unless it's already the page showing).
 pub fn open_manual(ctx: &Rc<Ctx>) {
     if ctx.nav.visible_page().and_then(|p| p.tag()).as_deref() == Some("manual") {
         return;
@@ -24,7 +19,6 @@ pub fn open_manual(ctx: &Rc<Ctx>) {
 fn manual_page() -> adw::NavigationPage {
     let manual = manual_for(MANUAL, Platform::Linux);
 
-    // One label per section, so the Contents can scroll to each of them.
     let column = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
         .spacing(16)
@@ -53,11 +47,9 @@ fn manual_page() -> adw::NavigationPage {
     let scroll = gtk::ScrolledWindow::builder()
         .child(&clamp)
         .vexpand(true)
-        .focusable(true) // arrow keys and Page Up/Down scroll right away
+        .focusable(true)
         .build();
 
-    // Scrolls so the section's heading sits at the top. Weak refs: the
-    // buttons calling this live inside the scroller.
     let jump: Rc<dyn Fn(&str)> = {
         let scroll = scroll.downgrade();
         let clamp = clamp.downgrade();
@@ -98,7 +90,6 @@ fn manual_page() -> adw::NavigationPage {
         contents.append(&button);
     }
 
-    // The same sections from the header, so there's no scrolling back up.
     let menu_items = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
         .margin_top(6)
@@ -107,7 +98,7 @@ fn manual_page() -> adw::NavigationPage {
     let popover = gtk::Popover::builder().child(&menu_items).build();
     for entry in manual.contents.iter().filter(|e| !e.nested) {
         let button = entry_button(entry);
-        let popover = popover.downgrade(); // the button lives inside it
+        let popover = popover.downgrade();
         button.connect_clicked(move |_| {
             if let Some(p) = popover.upgrade() {
                 p.popdown();
@@ -133,7 +124,6 @@ fn manual_page() -> adw::NavigationPage {
         .tag("manual")
         .child(&toolbar)
         .build();
-    // Focus the scroller, not the text, so nothing starts out selected.
     page.connect_shown(move |_| {
         scroll.grab_focus();
     });
@@ -153,8 +143,6 @@ fn text_label(markdown: &str) -> gtk::Label {
     label
 }
 
-/// The standard GNOME "Keyboard Shortcuts" window, listing bookshelf-core's
-/// Linux shortcuts.
 pub fn show_shortcuts(parent: Option<&gtk::Window>) {
     let builder = gtk::Builder::from_string(&shortcuts_ui());
     let Some(window) = builder.object::<gtk::ShortcutsWindow>("shortcuts") else {
@@ -164,7 +152,6 @@ pub fn show_shortcuts(parent: Option<&gtk::Window>) {
     window.present();
 }
 
-/// The window's GtkBuilder XML, built from the shared Linux list.
 fn shortcuts_ui() -> String {
     let mut xml = String::from(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
@@ -204,7 +191,6 @@ fn shortcuts_ui() -> String {
     xml
 }
 
-/// Escapes text inside an XML element. Quotes may stay as they are there.
 fn xml_escape(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -215,7 +201,6 @@ fn xml_escape(s: &str) -> String {
 mod tests {
     use super::*;
 
-    /// A markup mistake would make the whole manual page blank.
     #[test]
     fn the_manual_renders_as_valid_markup() {
         let markup = markdown::to_pango(&bookshelf_core::manual::platform_text(
@@ -226,9 +211,6 @@ mod tests {
         assert!(markup.len() > 1000, "the manual is all there");
     }
 
-    /// Each section is its own label, so each must be valid on its own.
-    /// (That every Contents entry finds its section is tested in
-    /// bookshelf-core, next to the parser.)
     #[test]
     fn every_section_renders_as_valid_markup() {
         let manual = manual_for(MANUAL, Platform::Linux);
@@ -241,7 +223,6 @@ mod tests {
 
     #[test]
     fn the_shortcuts_list_is_well_formed() {
-        // Every accelerator in the window must parse, or GTK shows a blank key.
         let ui = shortcuts_ui();
         let mut count = 0;
         for line in ui.lines() {
@@ -260,15 +241,11 @@ mod tests {
         assert!(count > 10, "the accelerators are all there");
     }
 
-    /// The window is generated from bookshelf-core's table now; it must be
-    /// exactly the XML that used to be written out by hand.
     #[test]
     fn the_shortcuts_window_is_unchanged() {
         assert_eq!(shortcuts_ui(), OLD_SHORTCUTS_UI);
     }
 
-    /// The hand-written window as it was before the table moved to
-    /// bookshelf-core, frozen. Don't edit it.
     const OLD_SHORTCUTS_UI: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <interface>
   <object class="GtkShortcutsWindow" id="shortcuts">

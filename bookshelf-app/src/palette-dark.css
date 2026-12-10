@@ -1,9 +1,8 @@
-/* Dark palette, converted from the shared web stylesheet (oklch -> sRGB). */
-@define-color journal_paper  #0d181d;   /* canvas: the desk */
-@define-color journal_card   #1c222c;   /* ink-lightest: the page */
-@define-color journal_ink    #f0f2f4;   /* ink-darkest */
-@define-color journal_muted  #a7abb0;   /* ink-dark */
-@define-color journal_rule   #292e37;   /* ink-lighter */
+@define-color journal_paper  #0d181d;
+@define-color journal_card   #1c222c;
+@define-color journal_ink    #f0f2f4;
+@define-color journal_muted  #a7abb0;
+@define-color journal_rule   #292e37;
 
 @define-color window_bg_color @journal_paper;
 @define-color window_fg_color @journal_ink;
@@ -20,9 +19,9 @@
 @define-color dialog_bg_color @journal_card;
 @define-color dialog_fg_color @journal_ink;
 
-@define-color accent_bg_color #4385e4;  /* blue-medium */
+@define-color accent_bg_color #4385e4;
 @define-color accent_fg_color #ffffff;
-@define-color accent_color #72adfb;     /* blue-dark (lighter in dark mode) */
+@define-color accent_color #72adfb;
 
 @define-color success_color #7abe7c;
 @define-color warning_color #d8a033;

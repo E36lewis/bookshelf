@@ -1,18 +1,3 @@
-//! Debug builds only: screenshots of the app on a made-up journal, for the
-//! README and the website (site/screenshots). Not in release builds.
-//!
-//!     gtk4-broadwayd :5 &    # an off-screen display: no windows pop up
-//!     GDK_BACKEND=broadway BROADWAY_DISPLAY=:5 \
-//!     BOOKSHELF_DIR=<empty scratch folder> BOOKSHELF_SCREENSHOTS=<out folder> \
-//!         cargo run -p bookshelf-app
-//!
-//! Point XDG_DATA_HOME, XDG_CONFIG_HOME and XDG_CACHE_HOME at scratch folders
-//! too, and FONTCONFIG_FILE at a fonts.conf that adds packaging/fonts (as
-//! packaging/apprun-hooks does), so the fonts match the AppImage's. It
-//! refuses to run without BOOKSHELF_DIR, or on a journal that already has
-//! profiles, so it never touches a real one. The books are Avery's from the
-//! Mac app's demo journal (apple/BookshelfKit/.../DemoJournal.swift).
-
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
@@ -24,7 +9,6 @@ use gtk::glib;
 
 use crate::Ctx;
 
-/// What to show, in order, each in light and then dark.
 const STEPS: [&str; 11] = [
     "profiles", "shelf", "tabs", "search", "book", "settings", "dialog", "add", "results",
     "writer", "reader",
@@ -43,10 +27,7 @@ pub(crate) fn run(ctx: &Rc<Ctx>, window: &adw::ApplicationWindow) {
     std::fs::create_dir_all(&out).expect("making the screenshots folder");
     window.set_default_size(1000, 700);
     if let Some(settings) = gtk::Settings::default() {
-        // No pages caught mid-slide.
         settings.set_gtk_enable_animations(false);
-        // Broadway reports no text DPI, which shrinks libadwaita's clamps
-        // (sized in scaled points) to nothing. 96 dpi is GTK's normal.
         settings.set_gtk_xft_dpi(96 * 1024);
     }
 
@@ -57,11 +38,9 @@ pub(crate) fn run(ctx: &Rc<Ctx>, window: &adw::ApplicationWindow) {
         pause().await;
         for step in STEPS {
             match step {
-                // Again, now that there are profiles to list.
                 "profiles" => ctx.nav.replace(&[crate::profiles_page(&ctx)]),
                 "shelf" => ctx.nav.push(&crate::home_page(&ctx, &user)),
                 "search" => {
-                    // The shelf's own search: it filters what's there, no network.
                     if let Some(bar) = showing(&ctx).and_then(|p| find::<gtk::SearchBar>(&p)) {
                         bar.set_search_mode(true);
                     }
@@ -71,7 +50,6 @@ pub(crate) fn run(ctx: &Rc<Ctx>, window: &adw::ApplicationWindow) {
                     }
                 }
                 "tabs" => {
-                    // The keyboard focus on the shelf tabs, to show its ring.
                     window.set_focus_visible(true);
                     let header = showing(&ctx).and_then(|p| find::<adw::HeaderBar>(&p));
                     let tabs = header.and_then(|h| h.title_widget());
@@ -82,7 +60,6 @@ pub(crate) fn run(ctx: &Rc<Ctx>, window: &adw::ApplicationWindow) {
                 "book" => ctx.nav.push(&crate::editor::summary_page(&ctx, &piranesi)),
                 "settings" => ctx.nav.push(&crate::settings::settings_page(&ctx, &user)),
                 "dialog" => {
-                    // Settings' "Delete this profile…", to show a dialog's buttons.
                     ctx.nav.push(&crate::settings::settings_page(&ctx, &user));
                     pause().await;
                     let page = showing(&ctx);
@@ -95,7 +72,6 @@ pub(crate) fn run(ctx: &Rc<Ctx>, window: &adw::ApplicationWindow) {
                 "add" => ctx.nav.push(&crate::search::search_page(&ctx, &user)),
                 "writer" => ctx.nav.push(&crate::writer::writer_page(&ctx, &piranesi)),
                 "reader" => ctx.nav.push(&crate::reader::reader_page(&ctx, &piranesi)),
-                // "results": Add a book with made-up search results and covers.
                 _ => {
                     let source = demo_search();
                     let (page, field) =
@@ -105,7 +81,6 @@ pub(crate) fn run(ctx: &Rc<Ctx>, window: &adw::ApplicationWindow) {
                 }
             }
             pause().await;
-            // Long pages are shown a screenful at a time.
             let page = ctx.nav.visible_page();
             let scroller = page.as_ref().and_then(find::<gtk::ScrolledWindow>);
             let screens = match (step, &scroller) {
@@ -113,8 +88,8 @@ pub(crate) fn run(ctx: &Rc<Ctx>, window: &adw::ApplicationWindow) {
                     let adj = s.vadjustment();
                     ((adj.upper() / adj.page_size().max(1.0)).ceil() as usize).clamp(1, 6)
                 }
-                ("add", _) => 2,  // empty, then with results
-                ("tabs", _) => 2, // the shelf tabs as pills, then as one joined group
+                ("add", _) => 2,
+                ("tabs", _) => 2,
                 _ => 1,
             };
             for screen in 0..screens {
@@ -141,7 +116,7 @@ pub(crate) fn run(ctx: &Rc<Ctx>, window: &adw::ApplicationWindow) {
                     crate::theme::apply(&s);
                     pause().await;
                     if step == "tabs" {
-                        window.set_focus_visible(true); // GTK drops it after a while
+                        window.set_focus_visible(true);
                         glib::timeout_future(Duration::from_millis(300)).await;
                     }
                     let file = out.join(format!("linux-{name}-{theme}.png"));
@@ -155,7 +130,7 @@ pub(crate) fn run(ctx: &Rc<Ctx>, window: &adw::ApplicationWindow) {
                 "profiles" | "shelf" => {}
                 "search" => {
                     if let Some(bar) = showing(&ctx).and_then(|p| find::<gtk::SearchBar>(&p)) {
-                        bar.set_search_mode(false); // which also clears it
+                        bar.set_search_mode(false);
                     }
                 }
                 "tabs" => {
@@ -170,7 +145,7 @@ pub(crate) fn run(ctx: &Rc<Ctx>, window: &adw::ApplicationWindow) {
                     ctx.nav.pop();
                 }
                 _ => {
-                    ctx.nav.pop(); // back to the shelf for the next page
+                    ctx.nav.pop();
                 }
             }
         }
@@ -178,12 +153,10 @@ pub(crate) fn run(ctx: &Rc<Ctx>, window: &adw::ApplicationWindow) {
     });
 }
 
-/// The page on top.
 fn showing(ctx: &Ctx) -> Option<gtk::Widget> {
     ctx.nav.visible_page().map(|p| p.upcast())
 }
 
-/// The first `T` with CSS class `class` inside `root`, depth first.
 fn find_class<T: IsA<gtk::Widget>>(root: &impl IsA<gtk::Widget>, class: &str) -> Option<T> {
     let mut child = root.as_ref().first_child();
     while let Some(widget) = child {
@@ -204,8 +177,6 @@ thread_local! {
     static JOINED: gtk::CssProvider = gtk::CssProvider::new();
 }
 
-/// The other look considered for the shelf tabs: one group, joined, only
-/// its outer corners rounded. Shown for comparison; not in the app.
 fn joined_tabs(on: bool) {
     let Some(display) = gtk::gdk::Display::default() else {
         return;
@@ -229,7 +200,6 @@ fn joined_tabs(on: bool) {
     });
 }
 
-/// The first `T` inside `root`, depth first.
 fn find<T: IsA<gtk::Widget>>(root: &impl IsA<gtk::Widget>) -> Option<T> {
     let mut child = root.as_ref().first_child();
     while let Some(widget) = child {
@@ -244,8 +214,6 @@ fn find<T: IsA<gtk::Widget>>(root: &impl IsA<gtk::Widget>) -> Option<T> {
     None
 }
 
-/// The add-a-book page with results in it. A real search would go to Open
-/// Library, so these rows stand in for them, built the way search.rs does.
 fn stand_in_results(page: &adw::NavigationPage) {
     let Some(list) = find::<gtk::ListBox>(page) else {
         return;
@@ -265,7 +233,6 @@ fn stand_in_results(page: &adw::NavigationPage) {
     }
 }
 
-/// The window as a PNG, cropped to its contents (so without its shadow).
 fn snap(window: &adw::ApplicationWindow, file: &std::path::Path) -> Result<(), String> {
     let content = window.content().ok_or("no content")?;
     let area = content.compute_bounds(window).ok_or("no bounds")?;
@@ -280,8 +247,6 @@ fn snap(window: &adw::ApplicationWindow, file: &std::path::Path) -> Result<(), S
         .map_err(|e| e.to_string())
 }
 
-/// Add a book, without the network: made-up results, and made-up covers
-/// (plain colours) for all but the last, which shows the stand-in.
 fn demo_search() -> crate::search::Source {
     let result = |title: &str, author: &str, year: &str, cover_id: Option<i64>| NewBook {
         external_id: format!("/works/DEMO{}W", cover_id.unwrap_or(9)),
@@ -317,8 +282,6 @@ fn demo_search() -> crate::search::Source {
     }
 }
 
-/// Avery's shelves from the Mac demo journal; returns Avery and Piranesi's entry.
-/// Each book gets a made-up cover (a plain colour), as a download would leave it.
 fn seed(
     conn: &bookshelf_core::rusqlite::Connection,
     paths: &bookshelf_core::paths::AppPaths,
@@ -332,7 +295,6 @@ fn seed(
     let today = Local::now().date_naive();
     let ago = |n: i64| Some(today - Days::days(n));
     let last_year = |m, d| NaiveDate::from_ymd_opt(today.year() - 1, m, d);
-    // (title, author, publisher, year, pages, about, started, finished, body)
     #[rustfmt::skip]
     let books = [
         ("The Left Hand of Darkness", "Ursula K. Le Guin", "Ace Books", "1969", 304,

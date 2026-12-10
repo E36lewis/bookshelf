@@ -1,13 +1,8 @@
-//! Look & feel: color scheme, accent color and fonts, applied live from a
-//! profile's settings. Static shape/type rules live in style.css and the
-//! palette files; this module layers the user's choices on top.
-
 use std::cell::{OnceCell, RefCell};
 use std::rc::Rc;
 
 use bookshelf_core::models::UserSettings;
 use bookshelf_core::theme::accent_colors;
-// The accent choices live in bookshelf-core, shared with the other apps.
 pub use bookshelf_core::theme::ACCENTS;
 
 const SERIF: &str = "\"Source Serif 4\", \"Noto Serif\", \"Charis SIL\", Georgia, serif";
@@ -19,7 +14,6 @@ struct Theme {
     accent: gtk::CssProvider,
     fonts: gtk::CssProvider,
     accent_hex: RefCell<String>,
-    /// What was last applied, so re-applying the same look costs nothing.
     applied: RefCell<String>,
 }
 
@@ -27,7 +21,6 @@ thread_local! {
     static THEME: OnceCell<Rc<Theme>> = const { OnceCell::new() };
 }
 
-/// Call once at startup (after libadwaita is initialised).
 pub fn install() {
     let display = gtk::gdk::Display::default().expect("no display");
     let app = gtk::STYLE_PROVIDER_PRIORITY_APPLICATION;
@@ -41,7 +34,7 @@ pub fn install() {
     add(include_str!("style.css"), app);
     add(&swatch_css(), app);
     let palette = add("", app);
-    let accent = add("", app + 1); // user choices sit above the defaults
+    let accent = add("", app + 1);
     let fonts = add("", app + 1);
 
     let theme = Rc::new(Theme {
@@ -58,14 +51,12 @@ pub fn install() {
         let _ = t.set(theme.clone());
     });
 
-    // Light/dark flipped (system change or the Theme setting): re-tint.
     adw::StyleManager::default().connect_dark_notify(move |_| {
         theme.render_palette();
         theme.render_accent();
     });
 }
 
-/// Apply a profile's look. Cheap; safe to call whenever settings change.
 pub fn apply(settings: &UserSettings) {
     THEME.with(|t| {
         if let Some(theme) = t.get() {
@@ -76,8 +67,6 @@ pub fn apply(settings: &UserSettings) {
 
 impl Theme {
     fn apply(&self, s: &UserSettings) {
-        // Reloading the style sheets restyles every widget; skip it when
-        // nothing that affects the look has changed.
         let look = format!(
             "{}|{}|{}|{}|{}",
             s.theme, s.accent, s.heading_font, s.writing_font, s.writing_size
@@ -145,7 +134,6 @@ fn swatch_css() -> String {
         .collect()
 }
 
-/// libadwaita's accent colors for one accent, from bookshelf-core's rule.
 fn accent_css(hex: &str, dark: bool) -> String {
     let c = accent_colors(hex, dark);
     format!(
@@ -160,8 +148,6 @@ fn accent_css(hex: &str, dark: bool) -> String {
 mod tests {
     use super::*;
 
-    /// The accent CSS as it was built before the color rule moved to
-    /// bookshelf-core, frozen. Don't edit it.
     fn old_accent_css(hex: &str, dark: bool) -> String {
         fn parse_hex(s: &str) -> Option<(u8, u8, u8)> {
             let s = s.strip_prefix('#')?;
