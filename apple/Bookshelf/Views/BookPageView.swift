@@ -1,7 +1,6 @@
 import SwiftUI
 import BookshelfKit
 
-/// A book's page over the shelf, or a moment's wait while it's read.
 struct BookScreen: View {
     @Environment(AppModel.self) private var model
 
@@ -20,7 +19,6 @@ struct BookScreen: View {
     }
 }
 
-/// Back to the shelf (Esc).
 struct BookBackButton: View {
     @Environment(AppModel.self) private var model
 
@@ -37,9 +35,6 @@ struct BookBackButton: View {
     }
 }
 
-/// A book's page, as on Linux: the book, what it's about, when it was
-/// read, and the summary, in one readable column. The header has back,
-/// the book's title, and a ⋯ menu.
 struct BookPageView: View {
     let entry: EntryDetail
 
@@ -202,8 +197,6 @@ struct BookPageView: View {
     }
 }
 
-/// When reading started and finished, each with a calendar, Today and
-/// Clear. Days that would contradict the other date can't be picked.
 struct ReadingDatesView: View {
     let entry: EntryDetail
     @Environment(AppModel.self) private var model
@@ -238,7 +231,6 @@ struct ReadingDatesView: View {
     }
 }
 
-/// One date: the day (a pill that opens a calendar), Today, and Clear.
 struct DateRow: View {
     let title: String
     let date: Date?
@@ -295,8 +287,6 @@ struct DateRow: View {
     }
 }
 
-/// The month calendar for one date, with the week starting on the
-/// profile's day.
 struct CalendarPopover: View {
     let date: Date?
     let range: ClosedRange<Date>

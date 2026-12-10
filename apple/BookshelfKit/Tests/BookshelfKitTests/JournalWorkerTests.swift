@@ -1,9 +1,6 @@
 import XCTest
 @testable import BookshelfKit
 
-/// The journal as the Mac app uses it, end to end, without the network:
-/// books come from a search result that already has its description and no
-/// cover URL, so saving one asks Open Library for nothing.
 final class JournalWorkerTests: XCTestCase {
     private var dir: URL!
 
@@ -30,12 +27,10 @@ final class JournalWorkerTests: XCTestCase {
     }
 
     func testTheWholeJourneyOffline() async throws {
-        // Open, and make a profile.
         let worker = try JournalWorker(directory: dir)
         let avery = try await worker.createProfile(named: "Avery", email: " avery@example.com ")
         XCTAssertEqual(avery.email, "avery@example.com")
 
-        // Add a book to the Reading shelf.
         let book = try await worker.saveSearchResult(offlineBook("/works/OL1W", "Dune"), for: avery.id)
         XCTAssertEqual(book.description, "Sand, and the people of it.")
         XCTAssertNil(book.coverPath)
@@ -45,7 +40,6 @@ final class JournalWorkerTests: XCTestCase {
         let existing = try await worker.existingEntry(for: avery.id, book: book.id)
         XCTAssertEqual(existing, id)
 
-        // Write.
         let saved = try await worker.saveBody(id, "# Dune\r\nSpice **must** flow.")
         XCTAssertEqual(saved.words, 5)
         let entry = try await worker.entry(id)
@@ -61,11 +55,10 @@ final class JournalWorkerTests: XCTestCase {
             return XCTFail("expected an entry, got \(reading.rows)")
         }
         XCTAssertEqual(item.title, "Dune")
-        XCTAssertEqual(item.excerpt, "Spice must flow.") // the heading line is skipped
+        XCTAssertEqual(item.excerpt, "Spice must flow.")
         XCTAssertTrue(item.meta.hasSuffix("day 1"), item.meta)
         XCTAssertTrue(matches(haystack: item.haystack, terms: queryTerms(query: "SPICE herbert")))
 
-        // Finish it, with dates.
         let done = try await worker.setDates(
             id, started: JournalDate.date(from: "2026-09-01"), finished: JournalDate.date(from: "2026-09-11"))
         XCTAssertEqual(done.shelf, .finished)
@@ -81,7 +74,6 @@ final class JournalWorkerTests: XCTestCase {
             XCTAssertEqual(error.userMessage, "Finished date is before started date.")
         }
 
-        // Remove it, then Undo.
         let removed = try await worker.removeEntry(id)
         XCTAssertEqual(removed.title(), "Dune")
         let empty = try await worker.shelf(.finished, for: avery.id)
@@ -92,13 +84,11 @@ final class JournalWorkerTests: XCTestCase {
         let restored = try await worker.entry(id)
         XCTAssertEqual(restored, done)
 
-        // Read it again.
         let again = try await worker.readAgain(id)
         XCTAssertNotEqual(again, id)
         let second = try await worker.entry(again)
         XCTAssertEqual(second.shelf, .reading)
 
-        // Back up into a folder of our own.
         let backups = try folder("backups")
         try await worker.setBackupFolder(backups)
         let made = try await worker.backUpNow()
@@ -112,7 +102,6 @@ final class JournalWorkerTests: XCTestCase {
         XCTAssertEqual(status.latest, JournalDate.string(from: Date()))
         XCTAssertTrue(status.folder.hasSuffix("backups"))
 
-        // Export.
         let out = try folder("export")
         let exported = try await worker.exportMarkdown(for: avery.id, into: out)
         XCTAssertEqual(exported.count, 2)
@@ -177,7 +166,6 @@ final class JournalWorkerTests: XCTestCase {
         XCTAssertNil(JournalDate.date(from: "+026-09-01"))
         XCTAssertEqual(Date(unixMilliseconds: 1_500), Date(timeIntervalSince1970: 1.5))
 
-        // "📚 word": the emoji is two UTF-16 units, as NSString counts.
         let edit = formatEdit(text: "📚 word", selection: NSRange(location: 3, length: 4), action: .bold)
         XCTAssertEqual(edit?.replacement, "**word**")
         XCTAssertEqual(edit?.range, NSRange(location: 3, length: 4))

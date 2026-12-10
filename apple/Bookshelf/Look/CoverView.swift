@@ -2,20 +2,15 @@ import AppKit
 import ImageIO
 import SwiftUI
 
-/// Book covers, decoded off the main thread at the size they're shown and
-/// kept in memory. Covers never change once saved, so the file path and
-/// size are the whole key.
 final class CoverCache: @unchecked Sendable {
     static let shared = CoverCache()
 
-    // NSCache is thread-safe; it lets go of covers under memory pressure.
     private let cache = NSCache<NSString, CGImage>()
 
     private init() {
         cache.countLimit = 400
     }
 
-    /// The cover at `path`, at most `pixels` on its longer side.
     func thumbnail(at path: String, pixels: Int) async -> CGImage? {
         let key = "\(pixels)|\(path)" as NSString
         if let hit = cache.object(forKey: key) { return hit }
@@ -26,9 +21,6 @@ final class CoverCache: @unchecked Sendable {
         return image
     }
 
-    /// A search result's cover from its image file's bytes, at most
-    /// `pixels` on its longer side, decoded off the main thread. Not kept:
-    /// the core keeps the bytes.
     func thumbnail(of data: Data, pixels: Int) async -> CGImage? {
         await Task.detached(priority: .utility) { () -> CGImage? in
             guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary)
@@ -37,8 +29,6 @@ final class CoverCache: @unchecked Sendable {
         }.value
     }
 
-    /// ImageIO makes a thumbnail straight from the file, without decoding
-    /// the full-size image first.
     private static func decode(_ path: String, pixels: Int) -> CGImage? {
         let url = URL(fileURLWithPath: path)
         guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary)
@@ -57,8 +47,6 @@ final class CoverCache: @unchecked Sendable {
     }
 }
 
-/// A book's cover, or a quiet made-up one when there's no image. Covers
-/// are decoration: VoiceOver skips them (the title is beside them).
 struct CoverView: View {
     let path: String?
     let title: String
@@ -82,9 +70,6 @@ struct CoverView: View {
     }
 }
 
-/// A search result's cover, fetched through the core as the row appears,
-/// a few at a time; the made-up cover until then, and for good when Open
-/// Library has none. Decoration, like `CoverView`.
 struct SearchCoverView: View {
     let coverId: Int64?
     let title: String
@@ -109,8 +94,6 @@ struct SearchCoverView: View {
     }
 }
 
-/// Keeps search-result covers to a few loading at a time. A row that's
-/// gone by its turn (a newer search replaced it) loads nothing.
 actor SearchCoverLoads {
     static let shared = SearchCoverLoads()
     private let limit = 3
@@ -121,7 +104,7 @@ actor SearchCoverLoads {
         if running < limit {
             running += 1
         } else {
-            await withCheckedContinuation { waiting.append($0) }  // handed a turn
+            await withCheckedContinuation { waiting.append($0) }
         }
         defer {
             if waiting.isEmpty { running -= 1 } else { waiting.removeFirst().resume() }
@@ -131,8 +114,6 @@ actor SearchCoverLoads {
     }
 }
 
-/// A cover's look: the image (or a made-up cover), a hint of a spine,
-/// rounded corners and a shadow. Hidden from VoiceOver.
 private struct CoverFrame: View {
     let image: CGImage?
     let title: String
@@ -151,11 +132,9 @@ private struct CoverFrame: View {
             } else {
                 CoverPlaceholder(title: title, author: author, width: width)
             }
-            // A hint of a spine on the left.
             Rectangle().fill(.white.opacity(0.18)).frame(width: max(1, width * 0.025))
         }
         .frame(width: width, height: height)
-        // Rounded a little more away from the spine, as on Linux (3 and 6 pt).
         .clipShape(UnevenRoundedRectangle(
             topLeadingRadius: min(3, width * 0.03), bottomLeadingRadius: min(3, width * 0.03),
             bottomTrailingRadius: min(6, width * 0.08), topTrailingRadius: min(6, width * 0.08)))
@@ -164,23 +143,20 @@ private struct CoverFrame: View {
     }
 }
 
-/// A plain cover for books without one: a muted color picked from the
-/// title, with the title set in serif.
 struct CoverPlaceholder: View {
     let title: String
     var author: String?
     let width: CGFloat
 
     private static let colors: [(Color, Color)] = [
-        (Color(red: 0.42, green: 0.51, blue: 0.45), Color(red: 0.31, green: 0.40, blue: 0.35)),  // sage
-        (Color(red: 0.62, green: 0.42, blue: 0.35), Color(red: 0.50, green: 0.32, blue: 0.27)),  // clay
-        (Color(red: 0.36, green: 0.43, blue: 0.56), Color(red: 0.26, green: 0.32, blue: 0.45)),  // slate
-        (Color(red: 0.53, green: 0.40, blue: 0.53), Color(red: 0.41, green: 0.30, blue: 0.42)),  // plum
-        (Color(red: 0.66, green: 0.55, blue: 0.33), Color(red: 0.53, green: 0.43, blue: 0.24)),  // ochre
-        (Color(red: 0.30, green: 0.50, blue: 0.53), Color(red: 0.21, green: 0.39, blue: 0.42)),  // teal
+        (Color(red: 0.42, green: 0.51, blue: 0.45), Color(red: 0.31, green: 0.40, blue: 0.35)),
+        (Color(red: 0.62, green: 0.42, blue: 0.35), Color(red: 0.50, green: 0.32, blue: 0.27)),
+        (Color(red: 0.36, green: 0.43, blue: 0.56), Color(red: 0.26, green: 0.32, blue: 0.45)),
+        (Color(red: 0.53, green: 0.40, blue: 0.53), Color(red: 0.41, green: 0.30, blue: 0.42)),
+        (Color(red: 0.66, green: 0.55, blue: 0.33), Color(red: 0.53, green: 0.43, blue: 0.24)),
+        (Color(red: 0.30, green: 0.50, blue: 0.53), Color(red: 0.21, green: 0.39, blue: 0.42)),
     ]
 
-    /// The same color for the same title, every launch (`hashValue` isn't).
     private var palette: (Color, Color) {
         let sum = title.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xFFFF }
         return Self.colors[sum % Self.colors.count]

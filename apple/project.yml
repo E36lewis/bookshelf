@@ -1,5 +1,3 @@
-# XcodeGen spec: `xcodegen generate` (in apple/) makes Bookshelf.xcodeproj.
-# The .xcodeproj itself isn't committed.
 name: Bookshelf
 options:
   bundleIdPrefix: io.github.e36lewis
@@ -14,14 +12,9 @@ settings:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "0.9.0"
     CURRENT_PROJECT_VERSION: "0.9.0"
-    # Which journal the app opens. Only a release build says Stable
-    # (scripts/build-dmg.sh Stable passes BOOKSHELF_CHANNEL=Stable): it's
-    # "Bookshelf", with the real bundle ID and journal. Every other build
-    # is "Bookshelf Preview", with its own (see BuildChannel.swift).
     BOOKSHELF_CHANNEL: Preview
     BOOKSHELF_BUNDLE_ID_Stable: io.github.e36lewis.Bookshelf
     BOOKSHELF_BUNDLE_ID_Preview: io.github.e36lewis.Bookshelf.Preview
-    # Ad-hoc signing (unsigned for Gatekeeper): no Developer ID for now.
     CODE_SIGN_IDENTITY: "-"
     CODE_SIGN_STYLE: Manual
     DEVELOPMENT_TEAM: ""
@@ -32,9 +25,6 @@ targets:
     platform: macOS
     sources:
       - path: Bookshelf
-      # The bundled typefaces (SIL Open Font License), copied flat into
-      # Resources/Fonts, where ATSApplicationFontsPath registers them for
-      # this app only. Each license goes beside them.
       - path: ../packaging/fonts
         includes: ["**/*.ttf"]
         buildPhase:
@@ -57,7 +47,6 @@ targets:
       path: Bookshelf/Info.plist
       properties:
         CFBundleDisplayName: Bookshelf
-        # From the build settings above, so About Bookshelf shows the real version.
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         BookshelfChannel: $(BOOKSHELF_CHANNEL)
@@ -70,15 +59,11 @@ targets:
         com.apple.security.app-sandbox: true
         com.apple.security.network.client: true
         com.apple.security.files.user-selected.read-write: true
-        # Remembers the backup folder someone picks, across launches.
         com.apple.security.files.bookmarks.app-scope: true
     settings:
       base:
-        # Previews get their own ID (and so their own sandbox container),
-        # so they never touch a real journal.
         PRODUCT_BUNDLE_IDENTIFIER: $(BOOKSHELF_BUNDLE_ID_$(BOOKSHELF_CHANNEL))
         PRODUCT_NAME: Bookshelf
-        # Bookshelf/Assets.xcassets, from icon/AppIcon.svg (scripts/make-icons.sh).
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
   BookshelfUITests:
     type: bundle.ui-testing

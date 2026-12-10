@@ -1,7 +1,6 @@
 import SwiftUI
 import BookshelfKit
 
-/// Export and daily backups.
 struct DataSettingsTab: View {
     let settings: ProfileSettings
     @Environment(AppModel.self) private var model
@@ -44,7 +43,6 @@ struct DataSettingsTab: View {
                             .foregroundStyle(Palette.ink)
                             .textSelection(.enabled)
                             .lineLimit(1)
-                            // The folder's own name stays in view.
                             .truncationMode(.middle)
                             .help(backup.shownFolder)
                             .accessibilityIdentifier("settings.backupFolder")

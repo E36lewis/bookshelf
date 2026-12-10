@@ -1,9 +1,6 @@
 import SwiftUI
 import BookshelfKit
 
-/// Add a Book (⌘N): search Open Library as you type, pick a result, then
-/// choose its shelf (or, for a book already logged, open it or read it
-/// again).
 struct AddBookSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -12,7 +9,6 @@ struct AddBookSheet: View {
     @State private var results: [SearchResult] = []
     @State private var searching = false
     @State private var failure: String?
-    /// The result being saved, by its Open Library key.
     @State private var saving: String?
     @State private var picked: AppModel.PickedBook?
     @State private var askingShelf = false
@@ -57,8 +53,6 @@ struct AddBookSheet: View {
         }
         .frame(width: 580, height: 480)
         .onAppear { fieldFocused = true }
-        // Typing restarts this: a pause before searching, and a newer
-        // search drops an older one's results.
         .task(id: trimmed) { await search(trimmed) }
         .confirmationDialog(
             "You've logged this book before", isPresented: $askingAgain, titleVisibility: .visible,
@@ -126,7 +120,7 @@ struct AddBookSheet: View {
         do {
             try await Task.sleep(for: .milliseconds(400))
         } catch {
-            return  // typing went on
+            return
         }
         searching = true
         do {
@@ -158,14 +152,12 @@ struct AddBookSheet: View {
     }
 }
 
-/// A search result: its cover, title, then author and year.
 struct ResultRow: View {
     let result: SearchResult
     let saving: Bool
 
     var body: some View {
         HStack(spacing: 12) {
-            // Hidden from VoiceOver: the row names the book.
             SearchCoverView(coverId: result.coverId, title: result.title, width: 32)
             VStack(alignment: .leading, spacing: 2) {
                 Text(result.title)

@@ -1,10 +1,6 @@
 import SwiftUI
 import BookshelfKit
 
-/// Settings (⌘,), for the profile that's open. Every change is saved and
-/// applied at once. A Mac Settings window with a tab for each part, drawn
-/// like Linux's settings page: groups of rows in panels, pill buttons,
-/// choices as pills and a switch.
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
@@ -39,7 +35,6 @@ struct SettingsView: View {
 }
 
 extension AppModel {
-    /// A binding to one of the current profile's settings, saved on change.
     func setting<Value>(_ key: WritableKeyPath<ProfileSettings, Value>, fallback: ProfileSettings) -> Binding<Value> {
         Binding(
             get: { (self.settings ?? fallback)[keyPath: key] },
@@ -47,7 +42,6 @@ extension AppModel {
     }
 }
 
-/// A tab's groups, one under another.
 struct SettingsPage<Content: View>: View {
     @ViewBuilder let content: Content
 
@@ -61,7 +55,6 @@ struct SettingsPage<Content: View>: View {
     }
 }
 
-/// A group: its heading in the title font, and its rows in a panel.
 struct SettingsGroup<Content: View>: View {
     var title: String?
     @ViewBuilder let content: Content
@@ -83,7 +76,6 @@ struct SettingsGroup<Content: View>: View {
     }
 }
 
-/// A row: the setting's name (with what it does under it), and its control.
 struct SettingRow<Control: View>: View {
     let title: String
     var detail: String?
@@ -99,14 +91,12 @@ struct SettingRow<Control: View>: View {
     }
 }
 
-/// The line between two rows of a panel.
 struct RowRule: View {
     var body: some View {
         Rectangle().fill(Palette.rule).frame(height: 1)
     }
 }
 
-/// A setting's name with a line under it explaining it.
 struct SettingLabel: View {
     let title: String
     let detail: String?
@@ -131,7 +121,6 @@ struct SettingLabel: View {
     }
 }
 
-/// A short note under a setting: done, or what went wrong.
 struct SettingNote: View {
     let text: String
     var isProblem = false
@@ -296,8 +285,6 @@ struct ProfileSettingsTab: View {
     }
 }
 
-/// The second step of deleting a profile: the name has to be typed, so a
-/// stray click can't delete someone's journal.
 struct DeleteProfileSheet: View {
     let name: String
     let delete: () -> Void
@@ -386,7 +373,6 @@ struct AppearanceSettingsTab: View {
     }
 }
 
-/// The eight accent colors from the core, and any other color.
 struct AccentPicker: View {
     let settings: ProfileSettings
     @Environment(AppModel.self) private var model

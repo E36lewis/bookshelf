@@ -2,12 +2,6 @@ import AppKit
 import SwiftUI
 import BookshelfKit
 
-// The journal's look, the same as Bookshelf's on Linux (bookshelf-app's
-// style.css and palette-*.css): paper behind, white cards, ink text, calm
-// pill buttons and round icon buttons. Colors are only the shared palette's
-// and the profile's accent, with the same mixes as style.css.
-
-/// One of the palette's colors, in a light window and in a dark one.
 struct Shade: Sendable {
     let light: RGB
     let dark: RGB
@@ -23,12 +17,10 @@ struct Shade: Sendable {
         self.dark = dark
     }
 
-    /// `t` of the way to `other` (style.css's `mix()`).
     func mixed(with other: Shade, _ t: Double) -> Shade {
         Shade(light: light.mixed(with: other.light, t), dark: dark.mixed(with: other.dark, t))
     }
 
-    /// Follows the window's look, light or dark.
     var color: Color {
         let light = light, dark = dark
         return Color(nsColor: NSColor(name: nil) { appearance in
@@ -39,7 +31,6 @@ struct Shade: Sendable {
 }
 
 extension RGB {
-    /// `t` of the way to `other`, per channel.
     func mixed(with other: RGB, _ t: Double) -> RGB {
         RGB(red: red + (other.red - red) * t,
             green: green + (other.green - green) * t,
@@ -53,8 +44,6 @@ extension Color {
     }
 }
 
-/// The shared palette (palette-light.css, palette-dark.css) and style.css's
-/// mixes of it.
 enum Palette {
     private static let paperShade = Shade("#f1f2f3", "#0d181d")
     private static let cardShade = Shade("#ffffff", "#1c222c")
@@ -64,46 +53,30 @@ enum Palette {
     private static let black = Shade("#000000", "#000000")
     private static let destructiveShade = Shade("#d54507", "#f38b61")
 
-    /// The desk: behind everything.
     static let paper = paperShade.color
-    /// The page: cards, panels, unselected tabs and buttons.
     static let card = cardShade.color
-    /// Text.
     static let ink = inkShade.color
-    /// Lines between rows in a panel.
     static let rule = ruleShade.color
-    /// Light ink: the edges of cards, panels, buttons and tabs.
     static let edge = ruleShade.mixed(with: mutedShade, 0.35).color
-    /// Medium ink: the edges of fields and choices, a switch that's off.
     static let field = mutedShade.mixed(with: cardShade, 0.15).color
 
-    /// A card under the pointer, and pressed.
     static let cardHover = cardShade.mixed(with: inkShade, 0.025).color
     static let cardPressed = cardShade.mixed(with: inkShade, 0.06).color
-    /// A button or tab under the pointer, and pressed.
     static let controlHover = cardShade.mixed(with: inkShade, 0.07).color
     static let controlPressed = cardShade.mixed(with: inkShade, 0.14).color
-    /// Something switched on (the selected tab, the open search) under the pointer.
     static let inkHover = inkShade.mixed(with: cardShade, 0.15).color
 
-    /// A destructive button: red, a shade deeper, with its words on it.
     static let destructive = destructiveShade.mixed(with: black, 0.1).color
     static let destructiveHover = destructiveShade.mixed(with: black, 0.16).color
     static let onDestructive = Shade("#ffffff", "#0d181d").color
 }
 
-/// The profile's accent as the controls use it.
 struct JournalAccent {
-    /// A primary button or a switch that's on: the accent a shade deeper,
-    /// so the words on it keep 4.5:1 with every accent.
     var fill: Color
     var fillHover: Color
-    /// Words and icons on `fill`.
     var onFill: Color
-    /// The accent as text on the page, and the focus ring.
     var text: Color
 
-    /// For an accent `base` (`#rrggbb`), with `onFill` and `text` from the core.
     init(base: String, onFill: String, text: String) {
         let black = RGB(red: 0, green: 0, blue: 0)
         let rgb = RGB(hex: base) ?? RGB(red: 0x2d / 255, green: 0x71 / 255, blue: 0xe5 / 255)
@@ -113,7 +86,6 @@ struct JournalAccent {
         self.text = Color(hex: text) ?? .accentColor
     }
 
-    /// The default blue, until a profile's accent is known.
     static let standard = JournalAccent(base: "#2d71e5", onFill: "#ffffff", text: "#2660c3")
 }
 
@@ -130,8 +102,6 @@ extension EnvironmentValues {
 
 // MARK: - Buttons
 
-/// A calm pill led by its words (and an icon, if it has one): the card
-/// with a light ink edge; `primary` is the accent, `destructive` red.
 struct PillButtonStyle: ButtonStyle {
     enum Kind {
         case plain, primary, destructive
@@ -193,7 +163,6 @@ struct PillButtonStyle: ButtonStyle {
     }
 }
 
-/// A label's icon, then its title, a little apart.
 struct IconThenTitle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 7) {
@@ -204,8 +173,6 @@ struct IconThenTitle: LabelStyle {
     }
 }
 
-/// The header's round icon buttons, outlined. `isOn` (the open search)
-/// fills them with ink.
 struct CircleButtonStyle: ButtonStyle {
     var isOn = false
 
@@ -243,8 +210,6 @@ struct CircleButtonStyle: ButtonStyle {
     }
 }
 
-/// The round outline of a header button, for a menu (which draws its own
-/// button inside it).
 struct CircleChrome: ViewModifier {
     static let size: CGFloat = 30
 
@@ -257,7 +222,6 @@ struct CircleChrome: ViewModifier {
     }
 }
 
-/// Back: plain and muted, darker under the pointer.
 struct BackButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         BackButton(configuration: configuration)
@@ -282,8 +246,6 @@ struct BackButtonStyle: ButtonStyle {
     }
 }
 
-/// A shelf tab: a pill with its icon and name; ink when it's the shelf
-/// showing.
 struct ShelfTabStyle: ButtonStyle {
     let isSelected: Bool
 
@@ -321,8 +283,6 @@ struct ShelfTabStyle: ButtonStyle {
     }
 }
 
-/// A book on the shelf: a card, a touch darker under the pointer, with
-/// the accent's ring 2 pt outside it while it has the keyboard focus.
 struct CardButtonStyle: ButtonStyle {
     static let radius: CGFloat = 16
 
@@ -363,8 +323,6 @@ struct CardButtonStyle: ButtonStyle {
 // MARK: - Pages, panels, fields, choices, switches
 
 extension View {
-    /// A page's background, with its header (the window's toolbar) the
-    /// same color and no line between them, as on Linux.
     func pageBackground(_ color: Color) -> some View {
         background(color)
             .toolbarBackground(color, for: .windowToolbar)
@@ -372,8 +330,6 @@ extension View {
     }
 }
 
-/// A panel: the card's color, a light ink edge and round corners, for
-/// Settings' groups and the book page's sections.
 struct Panel: ViewModifier {
     var padding: CGFloat = 16
 
@@ -393,7 +349,6 @@ extension View {
     }
 }
 
-/// A group's heading, in the title font, over its panel.
 struct GroupHeading: View {
     let title: String
     var font: HeadingFont = .serif
@@ -406,8 +361,6 @@ struct GroupHeading: View {
     }
 }
 
-/// A text field drawn on the page: a medium ink edge, 16 pt text, and the
-/// focus ring around it while it's being typed in.
 struct FieldChrome: ViewModifier {
     let isFocused: Bool
     var isInvalid = false
@@ -440,7 +393,6 @@ extension View {
     }
 }
 
-/// One choice in a `ChoicePicker`.
 struct Choice<Value: Hashable>: Identifiable {
     let value: Value
     let name: String
@@ -452,8 +404,6 @@ struct Choice<Value: Hashable>: Identifiable {
     }
 }
 
-/// A choice: its value in a pill with a small chevron, opening a menu of
-/// the others.
 struct ChoicePicker<Value: Hashable>: View {
     let title: String
     let choices: [Choice<Value>]
@@ -487,8 +437,6 @@ struct ChoicePicker<Value: Hashable>: View {
     }
 }
 
-/// A switch: a pill track, medium ink when off and the accent when on,
-/// with a round knob that slides across.
 struct JournalSwitchStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         JournalSwitch(configuration: configuration)

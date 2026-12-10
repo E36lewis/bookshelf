@@ -1,7 +1,6 @@
 import XCTest
 @testable import BookshelfKit
 
-/// The Mac app's words, groupings and lookups, without any UI.
 final class PresentationTests: XCTestCase {
     private func entry(_ id: String, _ haystack: String) -> ShelfEntry {
         ShelfEntry(
@@ -28,7 +27,6 @@ final class PresentationTests: XCTestCase {
         XCTAssertNil(reading[0].title)
         XCTAssertEqual(reading[0].entries.map(\.id), ["x", "y"])
         XCTAssertTrue(ShelfLayout.sections([]).isEmpty)
-        // A heading with nothing under it isn't shown.
         XCTAssertTrue(ShelfLayout.sections([.yearHeading(year: 2026, count: 0, label: "0 books")]).isEmpty)
     }
 
@@ -38,7 +36,6 @@ final class PresentationTests: XCTestCase {
         XCTAssertEqual(BookGrid.columns(forWidth: 599), 2)
         XCTAssertEqual(BookGrid.columns(forWidth: 400), 2)
         XCTAssertEqual(BookGrid.columns(forWidth: 399), 1)
-        // Full rows fill the column: three cards and two gaps.
         XCTAssertEqual(BookGrid.cardWidth(columns: 3, in: 688), 218)
         XCTAssertEqual(BookGrid.cardWidth(columns: 2, in: 588), 286)
         XCTAssertEqual(BookGrid.cardWidth(columns: 1, in: 350), 350)

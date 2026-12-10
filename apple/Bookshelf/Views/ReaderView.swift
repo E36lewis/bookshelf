@@ -2,9 +2,6 @@ import AppKit
 import SwiftUI
 import BookshelfKit
 
-/// The summary on its own, for distraction-free reading: one centered
-/// column in the profile's reading font and size. Full screen (⌃⌘F) hides
-/// everything else; Esc leaves full screen, then the page.
 struct ReaderView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
@@ -40,7 +37,6 @@ struct ReaderView: View {
                             .italic()
                             .foregroundStyle(Color.quietText)
                     } else {
-                        // Generous leading: the reading page is for reading.
                         BlocksView(blocks: model.summaryBlocks, font: model.headingFont, size: size, lineSpacing: size * 0.4)
                     }
                 }
@@ -65,13 +61,10 @@ struct ReaderView: View {
                     Label("Back to the Book's Page", systemImage: "chevron.backward")
                 }
                 .buttonStyle(BackButtonStyle())
-                // Esc: out of full screen first, then back to the book's page.
                 .keyboardShortcut(.cancelAction)
                 .help("Back to the book's page (Esc)")
                 .accessibilityIdentifier("page.back")
             }
-            // The book's title in the middle, as on Linux; it also keeps
-            // Edit at the right.
             ToolbarItem(placement: .principal) {
                 Text(entry.book.title)
                     .font(.system(size: 13, weight: .semibold))

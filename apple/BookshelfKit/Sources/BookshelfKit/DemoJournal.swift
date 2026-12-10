@@ -3,12 +3,7 @@ import Foundation
 import ImageIO
 import BookshelfFFI
 
-/// A made-up journal for screenshots and UI tests: a few profiles, books on
-/// every shelf across two years, and summaries with Markdown. It never goes
-/// online: every book comes from a search result that already has its
-/// description and no cover URL, so saving it asks Open Library for nothing.
 public enum DemoJournal {
-    /// One book on the demo shelves. Days count back from today.
     struct Book {
         var key: String
         var title: String
@@ -20,14 +15,10 @@ public enum DemoJournal {
         var about: String
         var started: Int? = nil
         var finished: Int? = nil
-        /// A date in last year, as (month, day), for books finished then.
         var lastYear: (started: (Int, Int), finished: (Int, Int))? = nil
         var body = ""
     }
 
-    /// Fills the journal behind `worker` (it should be empty) and returns
-    /// the profile to open. `theme` is set on every profile, so screenshots
-    /// can be light or dark.
     @discardableResult
     public static func seed(
         _ worker: JournalWorker, today: Date = Date(), calendar: Calendar = .current, theme: Theme = .system
@@ -51,10 +42,6 @@ public enum DemoJournal {
         return avery
     }
 
-    /// What Add a Book finds in a demo journal, whatever was typed, so it
-    /// can be shown with covers without going online. The covers are made
-    /// up (`searchCover`), and the last result has none. Saving one asks
-    /// for nothing: each has its description, and no cover URL.
     public static let searchResults: [SearchResult] = {
         let found: [(key: String, title: String, subtitle: String?, year: String, cover: Int64?)] = [
             ("/works/DEMO21W", "A Wizard of Earthsea", nil, "1968", 1),
@@ -70,8 +57,6 @@ public enum DemoJournal {
         }
     }()
 
-    /// A made-up cover for `searchResults`: a plain PNG in one of three
-    /// muted colours, the size of an Open Library thumbnail.
     public static func searchCover(_ coverId: Int64) -> Data? {
         let colours: [(CGFloat, CGFloat, CGFloat)] = [(0.42, 0.51, 0.45), (0.62, 0.42, 0.35), (0.36, 0.43, 0.56)]
         let (red, green, blue) = colours[Int(coverId.magnitude % 3)]

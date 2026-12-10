@@ -2,17 +2,13 @@ import AppKit
 import XCTest
 @testable import BookshelfKit
 
-/// Saving the writing page: autosave after a pause, the status line, and
-/// the rescue path (recovery file, then the clipboard) when saving fails.
 @MainActor
 final class WritingSessionTests: XCTestCase {
-    /// A journal stand-in that records what it was asked to keep.
     private actor FakeStore {
         var saved: [String] = []
         var rescued: [String] = []
         var failSaves = false
         var failRescue = false
-        /// How long a save takes.
         var slowness: Duration = .zero
 
         func save(_ text: String) async throws -> UInt32 {
@@ -57,7 +53,6 @@ final class WritingSessionTests: XCTestCase {
             store: .init(save: { try await fake.save($0) }, rescue: { try await fake.rescue($0) }))
     }
 
-    /// Waits for `condition`, up to a couple of seconds.
     private func eventually(_ condition: () -> Bool) async {
         for _ in 0..<200 where !condition() {
             try? await Task.sleep(for: .milliseconds(10))
@@ -115,9 +110,6 @@ final class WritingSessionTests: XCTestCase {
         XCTAssertEqual(Wording.notSaved("Dune"), "Your summary of “Dune” couldn't be saved")
     }
 
-    /// The status line's count follows the text even while saves fail,
-    /// rather than sticking at what was last saved. (The store's counter is
-    /// the default one, the core's, as in the app.)
     func testAFailedSaveStillCountsTheWords() async {
         await fake.failing(saves: true, rescue: false)
         let page = session(delay: .seconds(60))
@@ -127,7 +119,6 @@ final class WritingSessionTests: XCTestCase {
         XCTAssertFalse(ok)
         XCTAssertEqual(page.words, 3)
 
-        // Autosave attempts count too.
         let quick = session(delay: .milliseconds(20))
         quick.update("One two three four")
         await eventually { quick.failure != nil && quick.words == 4 }

@@ -2,13 +2,9 @@ import AppKit
 import BookshelfFFI
 
 extension NSAttributedString.Key {
-    /// The Markdown styles a run of the writing page has, as a
-    /// `MarkdownStyle` raw value. Never drawn; it's what the styler set,
-    /// for tests and the UI tests' probe.
     public static let markdownStyle = NSAttributedString.Key("BookshelfMarkdownStyle")
 }
 
-/// The Markdown styles one character can have at once.
 public struct MarkdownStyle: OptionSet, Hashable {
     public let rawValue: UInt16
     public init(rawValue: UInt16) { self.rawValue = rawValue }
@@ -18,14 +14,11 @@ public struct MarkdownStyle: OptionSet, Hashable {
     public static let quote = MarkdownStyle(rawValue: 1 << 2)
     public static let code = MarkdownStyle(rawValue: 1 << 3)
     public static let strike = MarkdownStyle(rawValue: 1 << 4)
-    /// The marks themselves (`**`, `#`, `- `).
     public static let marks = MarkdownStyle(rawValue: 1 << 5)
 
-    /// Bits 8 to 10: the heading level, 0 for none.
     private static let levelShift: UInt16 = 8
     private static let levelMask: UInt16 = 0b111 << levelShift
 
-    /// The heading level, 1 to 6, or 0 for text that isn't a heading.
     public var headingLevel: Int {
         get { Int((rawValue & Self.levelMask) >> Self.levelShift) }
         set {
@@ -34,7 +27,6 @@ public struct MarkdownStyle: OptionSet, Hashable {
         }
     }
 
-    /// The bit for one of the core's span kinds (headings are levels).
     init(_ kind: StyleKind) {
         switch kind {
         case .bold: self = .bold
@@ -48,22 +40,12 @@ public struct MarkdownStyle: OptionSet, Hashable {
     }
 }
 
-/// Styles Markdown on the writing page from the core's spans: headings
-/// bold and larger, real bold and italic faces, quotes in italic and a
-/// softer color, code on a faint background, struck text, and the marks
-/// themselves dimmed.
-///
-/// The core highlights each line on its own, so after an edit only the
-/// lines it touched need restyling (`restyle(_:around:)`). Attributes are
-/// set straight on the text storage, which never registers undo.
 @MainActor
 public final class MarkdownStyler {
     public let look: WritingLook
     public let palette: WritingPalette
     public let paragraphStyle: NSParagraphStyle
-    /// For blank lines and the lines just before them (`WritingLook`).
     public let blankLineStyle: NSParagraphStyle
-    /// Attributes by style, made once each.
     private var cache: [MarkdownStyle: [NSAttributedString.Key: Any]] = [:]
 
     public init(look: WritingLook, palette: WritingPalette = WritingPalette()) {
@@ -73,20 +55,14 @@ public final class MarkdownStyler {
         blankLineStyle = look.blankLineStyle
     }
 
-    /// Plain text's attributes: the text view's typing attributes too.
     public var plainAttributes: [NSAttributedString.Key: Any] { attributes(for: []) }
 
-    /// Restyles all of `storage`, as one batch of changes.
     public func restyleAll(_ storage: NSTextStorage) {
         storage.beginEditing()
         restyle(storage, around: NSRange(location: 0, length: storage.length))
         storage.endEditing()
     }
 
-    /// Restyles the whole lines `range` touches, and returns them. Call
-    /// inside a batch of edits (or from the storage's delegate while it
-    /// processes one), so the changes are laid out once. The line before
-    /// them gets its spacing redone too (`spaceLines`).
     @discardableResult
     public func restyle(_ storage: NSTextStorage, around range: NSRange) -> NSRange {
         let all = storage.string as NSString
@@ -108,10 +84,6 @@ public final class MarkdownStyler {
         return lines
     }
 
-    /// Sets each line's spacing: space below a line only when a line of
-    /// text follows it, none below a blank line or the line before one.
-    /// The line before `lines` is redone as well, since whether a blank
-    /// line follows it may just have changed.
     private func spaceLines(_ storage: NSTextStorage, _ lines: NSRange, in text: NSString) {
         var location = lines.location
         if location > 0 {
@@ -129,7 +101,6 @@ public final class MarkdownStyler {
         }
     }
 
-    /// Whether `line` has nothing but spaces before its line break.
     static func isBlank(_ line: NSRange, in text: NSString) -> Bool {
         for i in line.location..<NSMaxRange(line) {
             switch text.character(at: i) {
@@ -140,7 +111,6 @@ public final class MarkdownStyler {
         return true
     }
 
-    /// Each UTF-16 unit's styles in `text` (whole lines, `length` units).
     static func styles(of text: String, length: Int) -> [MarkdownStyle] {
         var styles = [MarkdownStyle](repeating: [], count: length)
         var units: [UInt16]?
@@ -149,7 +119,6 @@ public final class MarkdownStyler {
             let end = min(Int(span.end), length)
             guard start < end else { continue }
             if span.kind == .heading {
-                // The level is the number of `#`s the line starts with.
                 if units == nil { units = Array(text.utf16) }
                 let hash = UInt16(UInt8(ascii: "#"))
                 var level = 0
@@ -167,7 +136,6 @@ public final class MarkdownStyler {
         return styles
     }
 
-    /// The attributes for text with `style`.
     public func attributes(for style: MarkdownStyle) -> [NSAttributedString.Key: Any] {
         if let made = cache[style] { return made }
         let fonts = look.fonts
@@ -196,9 +164,6 @@ public final class MarkdownStyler {
         return made
     }
 
-    /// What the styler set on `storage`, for tests and the UI tests' probe:
-    /// one line per style, with the ranges that have it, like
-    /// `bold 8-13` or `marks 6-8 13-15`.
     public static func describe(_ storage: NSAttributedString) -> String {
         var ranges: [String: [NSRange]] = [:]
         storage.enumerateAttribute(.markdownStyle, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
@@ -212,7 +177,6 @@ public final class MarkdownStyler {
                 names.append(name)
             }
             for name in names {
-                // Runs next to each other with the same style join up.
                 var list = ranges[name, default: []]
                 if let last = list.last, NSMaxRange(last) == range.location {
                     list[list.count - 1].length += range.length

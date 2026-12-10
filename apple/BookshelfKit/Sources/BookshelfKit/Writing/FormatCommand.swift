@@ -1,15 +1,11 @@
 import BookshelfFFI
 
-/// The writing page's formatting commands, in the order the Format menu
-/// and the toolbar show them. Each is one of the core's `FormatAction`s.
 public enum FormatCommand: CaseIterable, Hashable, Sendable {
     case bold, italic, strikethrough, code
     case heading1, heading2, heading3
     case quote, bulletedList, numberedList
     case link
 
-    /// The menu item's title, also the toolbar button's label and the name
-    /// Edit › Undo gives it.
     public var title: String {
         switch self {
         case .bold: "Bold"
@@ -26,7 +22,6 @@ public enum FormatCommand: CaseIterable, Hashable, Sendable {
         }
     }
 
-    /// What the core does for it.
     public var action: FormatAction {
         switch self {
         case .bold: .bold
@@ -43,7 +38,6 @@ public enum FormatCommand: CaseIterable, Hashable, Sendable {
         }
     }
 
-    /// The SF Symbol on its toolbar button.
     public var systemImage: String {
         switch self {
         case .bold: "bold"
@@ -60,8 +54,6 @@ public enum FormatCommand: CaseIterable, Hashable, Sendable {
         }
     }
 
-    /// The title of its keys in the core's shortcut table (`MenuShortcuts`),
-    /// for the ones that have keys.
     public var shortcutTitle: String? {
         switch self {
         case .bold: MenuShortcuts.bold
@@ -71,7 +63,6 @@ public enum FormatCommand: CaseIterable, Hashable, Sendable {
         }
     }
 
-    /// The menu's groups, with a divider between each.
     public static let groups: [[FormatCommand]] = [
         [.bold, .italic, .strikethrough, .code],
         [.heading1, .heading2, .heading3],
@@ -79,6 +70,5 @@ public enum FormatCommand: CaseIterable, Hashable, Sendable {
         [.link],
     ]
 
-    /// The heading levels, in the toolbar's Heading menu.
     public static let headings: [FormatCommand] = [.heading1, .heading2, .heading3]
 }

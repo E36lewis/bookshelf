@@ -1,11 +1,5 @@
 import XCTest
 
-/// Drives the app like a person would, on a journal of its own inside the
-/// app's sandbox, and keeps screenshots of every main screen in light and
-/// dark, so the Mac UI can be reviewed from CI without a Mac.
-///
-/// Nothing here goes online: the demo journal's books need no network, and
-/// Add a Book is only shown empty.
 final class ScreenshotTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -26,7 +20,6 @@ final class ScreenshotTests: XCTestCase {
         name.click()
         name.typeText("Avery")
         app.buttons["profile.create"].click()
-        // A new profile opens on an empty Reading shelf.
         XCTAssertTrue(app.buttons["empty.addBook"].waitForExistence(timeout: 10))
         keep(app, "02-empty-shelf", look)
     }
@@ -42,7 +35,6 @@ final class ScreenshotTests: XCTestCase {
         let leftHand = entry(app, "The Left Hand of Darkness")
         XCTAssertTrue(leftHand.waitForExistence(timeout: 30))
 
-        // The shelves: the tabs in the header, and ⌘1, ⌘2, ⌘3.
         keep(app, "03-shelf-reading", look)
         app.buttons["shelf.Finished"].firstMatch.click()
         XCTAssertTrue(entry(app, "Piranesi").waitForExistence(timeout: 5))
@@ -53,7 +45,6 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(entry(app, "Moby-Dick").waitForExistence(timeout: 5))
         keep(app, "05-shelf-eventually", look)
 
-        // A book's page: click its card.
         app.typeKey("2", modifierFlags: .command)
         let piranesi = entry(app, "Piranesi")
         XCTAssertTrue(piranesi.waitForExistence(timeout: 5))
@@ -61,14 +52,12 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["book.title"].waitForExistence(timeout: 5))
         keep(app, "06-book-page", look)
 
-        // The reader (⌘R), and back (Esc).
         app.typeKey("r", modifierFlags: .command)
         XCTAssertTrue(app.staticTexts["reader.title"].waitForExistence(timeout: 5))
         keep(app, "07-reader", look)
         app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
         XCTAssertTrue(app.staticTexts["book.title"].waitForExistence(timeout: 5))
 
-        // The writing page (⌘↩), and back (WriterTests has the rest).
         app.typeKey(XCUIKeyboardKey.return.rawValue, modifierFlags: .command)
         XCTAssertTrue(app.textViews["writer.text"].waitForExistence(timeout: 5))
         sleep(1)
@@ -76,9 +65,6 @@ final class ScreenshotTests: XCTestCase {
         app.buttons["page.back"].firstMatch.click()
         XCTAssertTrue(app.staticTexts["book.title"].waitForExistence(timeout: 5))
 
-        // Search (⌘F): back to the shelf (Finished), with the field open
-        // under the header. It filters the shelf showing, and the next one
-        // too; then a search with no matches, and Esc closes it.
         app.typeKey("f", modifierFlags: .command)
         let field = app.textFields["shelf.search"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
@@ -98,8 +84,6 @@ final class ScreenshotTests: XCTestCase {
         app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
         XCTAssertTrue(field.waitForNonExistence(timeout: 5), "Esc didn't close the search")
 
-        // Add a Book (⌘N): empty, then the demo journal's made-up results
-        // and covers (it never goes online).
         app.typeKey("1", modifierFlags: .command)
         XCTAssertTrue(leftHand.waitForExistence(timeout: 5))
         app.typeKey("n", modifierFlags: .command)
@@ -108,14 +92,12 @@ final class ScreenshotTests: XCTestCase {
         app.typeText("le guin")
         let lastResult = app.descendants(matching: .any)["addBook.result.The Lathe of Heaven"].firstMatch
         XCTAssertTrue(lastResult.waitForExistence(timeout: 5))
-        sleep(1)  // the covers
+        sleep(1)
         keep(app, "11b-add-book-results", look)
         app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
         XCTAssertTrue(app.textFields["addBook.query"].waitForNonExistence(timeout: 5))
 
-        // Settings (⌘,), every tab.
         app.typeKey(",", modifierFlags: .command)
-        // Settings opens on the tab it was left on (Data, after the other look's run).
         let profileTab = app.toolbars.buttons["Profile"]
         XCTAssertTrue(profileTab.waitForExistence(timeout: 5))
         profileTab.click()
@@ -130,7 +112,6 @@ final class ScreenshotTests: XCTestCase {
         }
         settingsWindow(app).typeKey("w", modifierFlags: .command)
 
-        // Help › Bookshelf Help.
         let helpMenu = app.menuBars.menuBarItems["Help"]
         helpMenu.click()
         helpMenu.menuItems["Bookshelf Help"].click()
@@ -140,9 +121,6 @@ final class ScreenshotTests: XCTestCase {
         keep(help, "17-manual", look)
         help.typeKey("w", modifierFlags: .command)
 
-        // Remove a book (⌘⌫) from its page: back on the shelf (one book
-        // now), a note says so, with Undo. Edit › Undo shows what it would
-        // undo, and brings the book back.
         let left = entry(app, "The Left Hand of Darkness")
         XCTAssertTrue(left.waitForExistence(timeout: 5))
         left.click()
@@ -156,16 +134,12 @@ final class ScreenshotTests: XCTestCase {
         app.menuBars.menuBarItems["Edit"].click()
         sleep(1)
         keepScreen("19-undo-menu", look)
-        // AppKit retitles the item ("Undo Remove “…”") as the menu opens;
-        // the accessibility tree keeps its plain title, so find it by action.
-        // The screenshot above shows the name.
         let undo = app.menuBars.menuBarItems["Edit"].menuItems["undo:"]
         XCTAssertTrue(undo.waitForExistence(timeout: 5))
         XCTAssertTrue(undo.isEnabled)
         undo.click()
         XCTAssertTrue(entry(app, "The Left Hand of Darkness").waitForExistence(timeout: 5))
 
-        // Back from the shelves: the profiles. Sam's shelf has one book.
         app.buttons["shelf.back"].firstMatch.click()
         let sam = app.buttons["profile.Sam"]
         XCTAssertTrue(sam.waitForExistence(timeout: 5))
@@ -175,15 +149,11 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(entry(app, "Dune").waitForExistence(timeout: 10))
         sleep(1)
         keep(app, "34-shelf-one-book", look)
-        // Its card is as tall as it needs, not as Avery's tallest.
         note("Dune's card: \(entry(app, "Dune").frame)", named: "one-book-\(look.rawValue)")
         app.buttons["shelf.back"].firstMatch.click()
         app.buttons["profile.Avery"].firstMatch.click()
         XCTAssertTrue(entry(app, "The Left Hand of Darkness").waitForExistence(timeout: 10))
 
-        // Bookshelf › About Bookshelf Preview (tests run preview builds), for
-        // the app icon (the whole screen, so the Dock shows too). Last:
-        // closing the panel is the end.
         app.menuBars.menuBarItems["Bookshelf"].click()
         let aboutItem = app.menuBars.menuItems["About Bookshelf Preview"]
         XCTAssertTrue(aboutItem.waitForExistence(timeout: 5))
@@ -195,8 +165,6 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: The book grid
 
-    /// Finished in a wide window: 2026's three books fill a row, 2025's two
-    /// sit centered under them, every card the same width, 16 pt apart.
     @MainActor
     private func checkGrid(_ app: XCUIApplication, _ look: Look) {
         let full = cardFrames(app, ["A Wizard of Earthsea", "Piranesi", "The Remains of the Day"])
@@ -218,8 +186,6 @@ final class ScreenshotTests: XCTestCase {
     @MainActor func testNarrowWindowLight() throws { try narrowWindow(.light) }
     @MainActor func testNarrowWindowDark() throws { try narrowWindow(.dark) }
 
-    /// A narrow window (588 pt for the grid): two cards to a row, and the
-    /// last one centered.
     @MainActor
     private func narrowWindow(_ look: Look) throws {
         let app = launch(.demo, look, size: "620x720")
@@ -237,7 +203,6 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertEqual(row[2].midX, (row[0].minX + row[1].maxX) / 2, accuracy: 2, "the last card isn't centered")
     }
 
-    /// The frames of the cards for `titles`, in order; missing ones are left out.
     @MainActor
     private func cardFrames(_ app: XCUIApplication, _ titles: [String]) -> [CGRect] {
         titles.compactMap { title in
@@ -248,9 +213,6 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: Accessibility
 
-    /// Xcode's automated accessibility audit on each main screen. Issues
-    /// are kept as an attachment; known exceptions (see `allowed`) don't
-    /// fail the test.
     @MainActor
     func testAccessibilityAudit() throws {
         let app = launch(.demo, .light)
@@ -258,7 +220,6 @@ final class ScreenshotTests: XCTestCase {
         let found = Found()
 
         func audit(_ screen: String) throws {
-            // Let pages finish fading in: the contrast check samples pixels.
             sleep(2)
             try app.performAccessibilityAudit { issue in
                 let element = issue.element.map {
@@ -266,24 +227,16 @@ final class ScreenshotTests: XCTestCase {
                         + "value “\(String(describing: $0.value ?? ""))” id “\($0.identifier)” at \($0.frame)"
                 }
                 let line = "\(screen): [\(issue.auditType.rawValue)] \(issue.compactDescription) — \(element ?? "no element")"
-                // Only while typing in the search field: a parent/child
-                // mismatch with no element at all to name, which the shelf
-                // without the field doesn't have (so not the cards or the
-                // header). Taken to be AppKit's field editor inside the
-                // text field; the writing page's own text view has none.
                 let typing = screen == "shelf, searching" && issue.auditType == .parentChild && issue.element == nil
                 if Self.allowed(issue) || typing {
                     found.allowed.append(line)
                 } else {
                     found.lines.append(line)
                 }
-                // Collected, and failed below, so one run reports them all.
                 return true
             }
         }
 
-        /// The audit's contrast check misreads small text (see `allowed`):
-        /// these are measured from the pixels instead, and must be 4.5:1.
         func checkContrast(_ name: String, _ element: XCUIElement) {
             guard element.waitForExistence(timeout: 5), let ratio = measuredContrast(element) else {
                 found.lines.append("\(name): couldn't measure its contrast")
@@ -294,7 +247,6 @@ final class ScreenshotTests: XCTestCase {
             if ratio < 4.5 { found.lines.append("\(line), under 4.5:1") }
         }
 
-        /// Every control on the toolbar has a name VoiceOver can read.
         func checkToolbar(_ screen: String) {
             let toolbar = app.toolbars.firstMatch
             let fields = toolbar.searchFields.allElementsBoundByIndex.map(\.frame)
@@ -304,7 +256,6 @@ final class ScreenshotTests: XCTestCase {
             controls.append(contentsOf: toolbar.checkBoxes.allElementsBoundByIndex)
             var names: [String] = []
             for control in controls {
-                // The search field's own buttons are the system's.
                 if fields.contains(where: { $0.contains(control.frame) }) { continue }
                 let name = control.label.isEmpty ? control.title : control.label
                 if name.isEmpty {
@@ -318,21 +269,17 @@ final class ScreenshotTests: XCTestCase {
 
         try audit("shelf")
         checkToolbar("shelf")
-        // Each header button by its own name (sharing a toolbar item, they
-        // all once took the first one's).
         let shelfNames = found.toolbars.last ?? ""
         for name in ["Back to Profiles", "Add a Book", "Search", "Settings", "Reading", "Finished", "Eventually"]
         where !shelfNames.contains(name) {
             found.lines.append("shelf: no toolbar control named “\(name)”")
         }
-        // The tabs tell VoiceOver which shelf is showing.
         let selected = ["Reading", "Finished", "Eventually"].map { "\($0): \(app.buttons["shelf.\($0)"].firstMatch.isSelected)" }
         found.toolbars.append("shelf tabs selected: \(selected.joined(separator: ", "))")
         if !app.buttons["shelf.Reading"].firstMatch.isSelected || app.buttons["shelf.Finished"].firstMatch.isSelected {
             found.lines.append("shelf: the tabs don't say which is selected (\(selected.joined(separator: ", ")))")
         }
 
-        // The search field, filtering.
         app.typeKey("f", modifierFlags: .command)
         XCTAssertTrue(app.textFields["shelf.search"].waitForExistence(timeout: 5))
         app.typeText("dark")
@@ -341,7 +288,6 @@ final class ScreenshotTests: XCTestCase {
         app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
         XCTAssertTrue(entry(app, "Middlemarch").waitForExistence(timeout: 5))
 
-        // The profiles, back from the shelf.
         app.buttons["shelf.back"].firstMatch.click()
         let avery = app.buttons["profile.Avery"]
         XCTAssertTrue(avery.waitForExistence(timeout: 5))
@@ -363,7 +309,6 @@ final class ScreenshotTests: XCTestCase {
         try audit("reader")
         checkToolbar("reader")
 
-        // The writing page, plain and in focus mode.
         app.typeKey(XCUIKeyboardKey.return.rawValue, modifierFlags: .command)
         let writing = app.textViews["writer.text"]
         XCTAssertTrue(writing.waitForExistence(timeout: 5))
@@ -376,7 +321,6 @@ final class ScreenshotTests: XCTestCase {
         app.buttons["page.back"].firstMatch.click()
         XCTAssertTrue(app.staticTexts["book.title"].waitForExistence(timeout: 5))
 
-        // An empty writing page, with its prompts.
         app.typeKey("1", modifierFlags: .command)
         let middlemarch = entry(app, "Middlemarch")
         XCTAssertTrue(middlemarch.waitForExistence(timeout: 5))
@@ -402,8 +346,6 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(found.lines.isEmpty, found.lines.joined(separator: "\n"))
     }
 
-    /// macOS has no Dynamic Type; people pick the reading size in Settings ›
-    /// Writing › Text size, and the reader follows it at once.
     @MainActor
     func testTheReaderFollowsTheTextSize() throws {
         let app = launch(.demo, .light)
@@ -428,7 +370,6 @@ final class ScreenshotTests: XCTestCase {
         for _ in 0..<6 { size.incrementArrows.firstMatch.click() }
         settingsWindow(app).typeKey("w", modifierFlags: .command)
 
-        // Bigger type: the title and a wrapped paragraph take more room.
         let grew = waitFor(title) { _ in title.frame.height > before.title * 1.2 }
         note("title \(before.title) → \(title.frame.height), paragraph \(before.paragraph) → \(paragraph.frame.height)",
              named: "reader-text-size")
@@ -437,53 +378,23 @@ final class ScreenshotTests: XCTestCase {
         keep(app, "31-reader-larger-text", .light)
     }
 
-    /// Issues that aren't ours to fix. Each needs a reason.
     private static func allowed(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
         guard let element = issue.element else { return false }
-        // The Touch Bar's emoji button, which the system shows whenever text
-        // has focus (the writing page). Not ours.
         if element.label == "emoji & symbols" { return true }
         let text = String(describing: element.value ?? "")
         if issue.auditType == .contrast {
-            // Small text the audit misreads: the reading dates' labels are
-            // the palette's ink on a panel, the book's facts and the writing
-            // page's status line a gray chosen for 4.5:1 (the system's
-            // secondary label gray falls short of it). The audit judges
-            // small text by its anti-aliased edges; the test measures each
-            // from the pixels instead (`checkContrast`) and fails if it's
-            // under 4.5:1.
             if text == "Started" || text == "Finished" || text.hasSuffix(" pages") { return true }
             if element.identifier == "writer.status" { return true }
-            // The profiles page's line under "Who's reading?" is that same
-            // gray, on the paper; measured too.
             if element.identifier == "profiles.lede" { return true }
-            // A book's card is one element over its cover (a colored block
-            // with light lettering) and four lines of text, so the audit's
-            // verdict swings with the cover and the date: near miss one day,
-            // failed the next. Its text colors are each checked instead: the
-            // title is the palette's ink on the card, author and excerpt are
-            // `quietText` (the status line's gray, measured above), and the
-            // date line is the accent text, 4.5:1 for every accent on every
-            // app's background (bookshelf-core theme.rs tests).
             if element.identifier.hasPrefix("entry.") { return true }
-            // Near misses, not failures: a card's secondary text over the
-            // card. Kept in the report.
             if issue.compactDescription.localizedCaseInsensitiveContains("nearly passed") { return true }
         }
         switch element.elementType {
         case .popUpButton where !element.label.isEmpty:
-            // SwiftUI's Menu (the book's ⋯ menu) is a
-            // pop-up button that opens with AXShowMenu rather than AXPress,
-            // and its label isn't exposed as the AX description. VoiceOver
-            // reads and opens both; nothing in our code can change this.
             return issue.auditType == .action || issue.auditType == .sufficientElementDescription
         case .group where element.label.isEmpty && element.identifier.isEmpty:
-            // SwiftUI's own layout containers (scroll and stack
-            // containers): they hold labelled content, none of
-            // their own, and our code can't name them.
             return issue.auditType == .sufficientElementDescription || issue.auditType == .parentChild
         case .touchBar:
-            // The system's Touch Bar placeholder for the window; empty.
             return true
         default:
             return false
@@ -492,7 +403,6 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: Helpers
 
-    /// The audit's findings, collected from its issue handler.
     private final class Found {
         var lines: [String] = []
         var allowed: [String] = []
@@ -500,7 +410,6 @@ final class ScreenshotTests: XCTestCase {
         var toolbars: [String] = []
     }
 
-    /// The Settings window: its title is the tab that's showing.
     @MainActor
     private func settingsWindow(_ app: XCUIApplication) -> XCUIElement {
         let tabs = ["Profile", "Appearance", "Writing", "Reading Log", "Data"]

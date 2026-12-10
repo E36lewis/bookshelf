@@ -1,13 +1,9 @@
 import Foundation
 import BookshelfKit
 
-/// Export and backups, for Settings › Data. The slow parts (a USB stick, a
-/// big export) run beside the journal's queue, off the main thread.
 extension AppModel {
-    /// The backup folder as Settings shows it.
     struct BackupInfo {
         var status: BackupStatus
-        /// The folder, with the home folder as `~`.
         var shownFolder: String
     }
 
@@ -18,9 +14,6 @@ extension AppModel {
         return BackupInfo(status: status, shownFolder: shown)
     }
 
-    /// Keeps backups in `folder` from now on (just picked, so the sandbox
-    /// lets us in), or in the default folder for `nil`, and makes a copy
-    /// there right away.
     func setBackupFolder(_ folder: URL?) async throws {
         guard let worker else { return }
         guard let folder else {
@@ -35,8 +28,6 @@ extension AppModel {
         do {
             try backupFolder.remember(folder)
         } catch {
-            // Without the bookmark the folder is out of reach after a
-            // restart: back to the default rather than silently failing.
             try? await worker.setBackupFolder(nil)
             backupFolder.forget()
             throw error
@@ -44,8 +35,6 @@ extension AppModel {
         _ = try await worker.backUpNow()
     }
 
-    /// Writes the profile's summaries into a "Bookshelf summaries" folder
-    /// inside `folder`.
     func export(to folder: URL) async throws -> ExportResult {
         guard let worker, let profile else { throw CoreError.NotFound(message: "No profile is open.") }
         let accessing = folder.startAccessingSecurityScopedResource()
@@ -53,7 +42,6 @@ extension AppModel {
         return try await worker.exportMarkdown(for: profile.id, into: folder)
     }
 
-    /// Text and icons on the accent (the avatar's initial).
     func accentForeground(for dark: Bool) -> String {
         guard let palettes else { return "#ffffff" }
         return dark ? palettes.dark.fg : palettes.light.fg

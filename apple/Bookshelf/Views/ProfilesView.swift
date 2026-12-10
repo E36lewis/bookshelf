@@ -1,8 +1,6 @@
 import SwiftUI
 import BookshelfKit
 
-/// Who's reading: every profile, and a form for a new one, as on Linux.
-/// Back from the shelves comes here; the first time, it's the welcome.
 struct ProfilesView: View {
     @Environment(AppModel.self) private var model
 
@@ -63,7 +61,6 @@ struct ProfilesView: View {
     }
 }
 
-/// A profile in the list: its initial, its name, and a chevron.
 private struct ProfileRow: View {
     let profile: Profile
     @Environment(AppModel.self) private var model
@@ -98,7 +95,6 @@ private struct ProfileRow: View {
     }
 }
 
-/// A profile's initial in a circle of the accent color.
 struct Avatar: View {
     let name: String
     var size: CGFloat = 28
@@ -113,16 +109,13 @@ struct Avatar: View {
             .overlay {
                 Text(String(name.prefix(1)).uppercased())
                     .font(.system(size: size * 0.48, weight: .semibold, design: .rounded))
-                    // Near-black on light accents, white on the rest.
                     .foregroundStyle(Color(hex: model.accentForeground(for: colorScheme == .dark)) ?? .white)
             }
             .accessibilityHidden(true)
     }
 }
 
-/// A new profile: a name, and an optional email with why it's asked for.
 struct ProfileForm: View {
-    /// Whether the name takes the keyboard at once (the welcome).
     var autoFocus = false
 
     @Environment(AppModel.self) private var model

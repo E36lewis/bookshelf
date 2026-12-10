@@ -1,8 +1,6 @@
 import SwiftUI
 import BookshelfKit
 
-/// Help › Bookshelf Help (⌘?): the user manual, from the same source as
-/// every other Bookshelf, with its contents down the side.
 struct HelpView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
@@ -10,14 +8,12 @@ struct HelpView: View {
     @State private var manual: LaidOutManual?
     @State private var selection: String?
 
-    /// The manual's sections, laid out once.
     struct LaidOutManual {
         var contents: [ManualEntry]
         var intro: [Block]
         var sections: [Part]
 
         struct Part: Identifiable {
-            /// The anchor the contents link to.
             var id: String
             var blocks: [Block]
         }
@@ -33,7 +29,6 @@ struct HelpView: View {
                     .tag(entry.anchor)
             }
             .listStyle(.sidebar)
-            // Wide enough for the longest titles ("Writing and reading your summary").
             .navigationSplitViewColumnWidth(min: 220, ideal: 280, max: 340)
             .accessibilityLabel("Contents")
             .accessibilityIdentifier("help.contents")
@@ -77,7 +72,6 @@ struct HelpView: View {
         let manual = await JournalWorker.userManual()
         let intro = await JournalWorker.blocks(for: manual.intro)
         var sections: [LaidOutManual.Part] = []
-        // The sidebar is the contents, so the manual's own list isn't repeated.
         for section in manual.sections where section.anchor != "contents" {
             let blocks = await JournalWorker.blocks(for: section.markdown)
             sections.append(LaidOutManual.Part(id: section.anchor, blocks: blocks))

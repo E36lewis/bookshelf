@@ -2,13 +2,10 @@ import AppKit
 import SwiftUI
 import BookshelfKit
 
-/// The menu bar. Keys come from the core's shortcut table, the one every
-/// Bookshelf and the manual share.
 struct BookshelfCommands: Commands {
     let model: AppModel
 
     var body: some Commands {
-        // About names the build: "Bookshelf Preview" in anything but a release.
         CommandGroup(replacing: .appInfo) {
             let name = BuildChannel.appName(BuildChannel.current)
             Button("About \(name)") {
@@ -18,8 +15,6 @@ struct BookshelfCommands: Commands {
         CommandGroup(replacing: .newItem) {
             FileMenuItems(model: model)
         }
-        // ⌘F searches the shelves; on the writing page it finds in the
-        // text instead (Find ▸ Find…). See `TextMenuItems`.
         CommandGroup(replacing: .textEditing) {
             TextMenuItems(model: model)
         }
@@ -30,8 +25,6 @@ struct BookshelfCommands: Commands {
             ShelfMenuItems(model: model)
             Divider()
         }
-        // The toolbar is how you get around (back, the shelf tabs), so it
-        // can't be hidden or rearranged.
         CommandGroup(replacing: .toolbar) {}
         CommandGroup(after: .sidebar) {
             FocusModeMenuItem(model: model)
@@ -45,8 +38,6 @@ struct BookshelfCommands: Commands {
     }
 }
 
-// Menu items are small views so they follow the model as it changes.
-
 private struct FileMenuItems: View {
     let model: AppModel
 
@@ -55,11 +46,9 @@ private struct FileMenuItems: View {
             .keyboardShortcut(model.shortcut(MenuShortcuts.addBook))
             .disabled(model.phase != .ready || model.page == .writer || model.page == .profiles || model.isAddingBook)
         Divider()
-        // The profiles page, with its form ready.
         Button("New Profile…") { model.newProfile() }
             .disabled((model.phase != .ready && model.phase != .welcome) || model.page == .writer || model.isAddingBook)
         Divider()
-        // It saves as you type; this is for the reflex.
         Button("Save") { model.saveWriting() }
             .keyboardShortcut(model.shortcut(MenuShortcuts.save))
             .disabled(!model.isWriting)
@@ -98,8 +87,6 @@ private struct BookMenuItems: View {
             .disabled(!onBookPage)
     }
 
-    /// ⌘⌫ also deletes to the start of the line while typing: then it's
-    /// the text's, not the book's.
     private func remove() {
         if let text = TextEditing.activeTextView {
             text.deleteToBeginningOfLine(nil)

@@ -1,12 +1,7 @@
 import SwiftUI
 import BookshelfKit
 
-/// A profile's shelves, as on Linux: the header has back (to the
-/// profiles) and Add a Book on the left, the three shelf tabs in the
-/// middle, and search and Settings on the right. Below it, the shelf's
-/// books as a grid of cards, and the search field when it's open.
 struct ShelfPage: View {
-    /// Space either side of the shelf's column, in points.
     static let margin: CGFloat = 16
 
     @Environment(AppModel.self) private var model
@@ -35,8 +30,6 @@ struct ShelfPage: View {
                 }
                 .buttonStyle(BackButtonStyle())
                 .help("Back to the profiles")
-                // Each its own toolbar item, and named: buttons sharing one
-                // item all took the first one's name.
                 .accessibilityLabel("Back to Profiles")
                 .accessibilityIdentifier("shelf.back")
                 Button {
@@ -79,8 +72,6 @@ struct ShelfPage: View {
     }
 }
 
-/// The three shelves as pills, each with its icon and name; the shelf
-/// showing is filled with ink. VoiceOver reads the one showing as selected.
 struct ShelfTabs: View {
     @Environment(AppModel.self) private var model
 
@@ -107,8 +98,6 @@ struct ShelfTabs: View {
     }
 }
 
-/// The search field under the header: it filters the shelf as you type,
-/// and Esc closes it.
 struct ShelfSearchField: View {
     @Environment(AppModel.self) private var model
     @FocusState private var focused: Bool
@@ -143,8 +132,6 @@ struct ShelfSearchField: View {
         .padding(.top, 4)
         .padding(.bottom, 12)
         .frame(maxWidth: .infinity)
-        // Opening the search (⌘F, or the header's button) puts the
-        // keyboard in it, once it's in the window.
         .task(id: model.searchFocusRequest) {
             try? await Task.sleep(for: .milliseconds(50))
             focused = true
@@ -152,9 +139,6 @@ struct ShelfSearchField: View {
     }
 }
 
-/// The shelf's heading, then its books as cards, a year at a time on the
-/// Finished shelf: up to three a row in a readable column, every row
-/// centered, every card as tall as the tallest.
 struct ShelfGrid: View {
     let sections: [ShelfSection]
 
@@ -165,13 +149,10 @@ struct ShelfGrid: View {
             let width = max(0, min(geometry.size.width - 2 * ShelfPage.margin, CGFloat(BookGrid.maxWidth)))
             let columns = BookGrid.columns(forWidth: Double(width))
             ShelfColumn(sections: sections, width: width, columns: columns)
-                // Other cards, or another layout, are measured afresh.
                 .id([cardsKey, columns])
         }
     }
 
-    /// Everything the cards' heights depend on: who, which shelf, the
-    /// search, the font and each card's words.
     private var cardsKey: Int {
         var hasher = Hasher()
         hasher.combine(model.profile?.id)
@@ -193,13 +174,11 @@ struct ShelfGrid: View {
     }
 }
 
-/// A row of cards, named after the books in it.
 private struct CardRow: Identifiable {
     let id: String
     let entries: [ShelfEntry]
 }
 
-/// The tallest card measured so far.
 private struct CardHeightKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
 
@@ -208,15 +187,12 @@ private struct CardHeightKey: PreferenceKey {
     }
 }
 
-/// The grid at one width.
 private struct ShelfColumn: View {
     let sections: [ShelfSection]
     let width: CGFloat
     let columns: Int
 
     @Environment(AppModel.self) private var model
-    /// Every card takes the tallest one's height, so the rows line up. It
-    /// only grows: cards are measured as they scroll into view.
     @State private var cardHeight: CGFloat = 0
 
     var body: some View {
@@ -260,8 +236,6 @@ private struct ShelfColumn: View {
                 if tallest > cardHeight { cardHeight = tallest }
             }
             .onAppear {
-                // Back from a book's page: its card comes into view, and
-                // takes the focus (`EntryCard`).
                 guard let id = model.returningTo else { return }
                 let row = sections.flatMap { rows($0) }.first { $0.entries.contains { $0.summaryId == id } }
                 if let row {
@@ -279,7 +253,6 @@ private struct ShelfColumn: View {
         }
     }
 
-    /// "Reading now", with "2 books" under it.
     private var heading: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(model.shelf.heading)
@@ -303,7 +276,6 @@ private struct ShelfColumn: View {
     }
 }
 
-/// "2026" with "12 books" beside it, over a year's books.
 struct SectionHeader: View {
     let title: String
     let detail: String?
@@ -326,7 +298,6 @@ struct SectionHeader: View {
     }
 }
 
-/// What an empty shelf, or a search with nothing on this shelf, says.
 struct EmptyShelf: View {
     @Environment(AppModel.self) private var model
 
@@ -364,12 +335,8 @@ struct EmptyShelf: View {
     }
 }
 
-/// One book on the shelf: a card with the cover, then the title, author,
-/// dates and a taste of the summary, centered. It's one button to
-/// VoiceOver; click, Space or Return opens the book's page.
 struct EntryCard: View {
     let entry: ShelfEntry
-    /// The tallest card's height on the shelf, which this one takes too.
     let height: CGFloat
 
     @Environment(AppModel.self) private var model
@@ -402,9 +369,6 @@ struct EntryCard: View {
                         .tracking(0.32)
                         .foregroundStyle(model.accentText(for: colorScheme))
                         .lineLimit(1)
-                        // The Mac's bold is a little wider than Linux's: a
-                        // long date line shrinks a touch, to fit a third of
-                        // the column, rather than lose its end.
                         .allowsTightening(true)
                         .minimumScaleFactor(0.85)
                         .padding(.top, 4)
@@ -449,7 +413,6 @@ struct EntryCard: View {
         .accessibilityHint("Opens the book's page")
         .accessibilityIdentifier("entry.\(entry.title)")
         .task {
-            // Back from this book's page: the focus comes back here.
             guard model.returningTo == entry.summaryId else { return }
             try? await Task.sleep(for: .milliseconds(150))
             focused = true
@@ -458,7 +421,6 @@ struct EntryCard: View {
         }
     }
 
-    /// "Dune. By Frank Herbert. Finished Sep 5, 2026 · 10 days. Spice…"
     private var accessibilityText: String {
         var parts = [entry.title]
         if let author = entry.author, !author.isEmpty { parts.append("By \(author)") }
@@ -472,8 +434,6 @@ struct EntryCard: View {
     }
 }
 
-/// "Removed “Dune”", with Undo, at the bottom of the shelf until another
-/// book is opened.
 struct RemovedNote: View {
     let title: String
     @Environment(AppModel.self) private var model
