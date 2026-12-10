@@ -58,7 +58,7 @@ Rules that cut across files:
 | `Cargo.lock`, `target/` | lock/build output |
 | `bookshelf-core/tests/fixtures/*.json` | recorded API answers for tests |
 | `site/screenshots/`, `packaging/fonts/`, `*.png`, `Assets.xcassets` | assets |
-| `windows/ci/ui-tour.ps1` (1.3k lines) | Windows CI UI tour; read only when it fails |
+| `windows/ci/ui-tour.ps1` (1.2k lines) | Windows CI UI tour; read only when it fails |
 
 ## Common tasks → files
 

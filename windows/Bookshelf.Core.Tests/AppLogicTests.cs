@@ -2,10 +2,6 @@ using Bookshelf.Ffi;
 
 namespace Bookshelf.Core.Tests;
 
-/// <summary>
-/// The Windows app's own logic that doesn't need a window: what it
-/// remembers, the demo journal, the words it shows and its shortcut keys.
-/// </summary>
 public sealed class AppLogicTests : IDisposable
 {
     private readonly string _dir =
@@ -34,7 +30,6 @@ public sealed class AppLogicTests : IDisposable
         Assert.Equal("7f1c8f0e-8a4b", AppState.Load(_dir).LastProfileId);
         Assert.False(File.Exists(Path.Combine(_dir, AppState.FileName + ".tmp")));
 
-        // Damaged, or not ours: a fresh start.
         var file = Path.Combine(_dir, AppState.FileName);
         File.WriteAllText(file, "{ not json");
         Assert.Null(AppState.Load(_dir).LastProfileId);
@@ -43,7 +38,6 @@ public sealed class AppLogicTests : IDisposable
         File.WriteAllText(file, new string(' ', 70 * 1024));
         Assert.Null(AppState.Load(_dir).LastProfileId);
 
-        // A folder that isn't there can't be written to.
         Assert.False(new AppState { LastProfileId = "x" }.Save(Path.Combine(_dir, "missing")));
     }
 
@@ -64,15 +58,13 @@ public sealed class AppLogicTests : IDisposable
         Assert.Equal(2u, finished.ThisYear);
         Assert.Equal(2u, someday.Total);
 
-        // Finished books are grouped under this year and last year.
         var years = finished.Rows.OfType<ShelfRow.YearHeading>().Select(y => y.Year).ToArray();
         Assert.Equal(new[] { 2026, 2025 }, years);
         var dune = finished.Rows.OfType<ShelfRow.Entry>().First().Item;
         Assert.Equal("Dune", dune.Title);
         Assert.Contains("water", dune.Excerpt);
-        Assert.Null(dune.CoverPath); // offline: no covers
+        Assert.Null(dune.CoverPath);
 
-        // Sam has a look of their own, and Jo nothing yet.
         var sam = await journal.SettingsAsync(demo.Sam.Id);
         Assert.Equal(Theme.Dark, sam.Theme);
         Assert.Equal(WeekStart.Monday, sam.WeekStart);
@@ -83,7 +75,7 @@ public sealed class AppLogicTests : IDisposable
     public async Task DemoSearchResultsHaveMadeUpCoversAndSaveOffline()
     {
         var withCovers = DemoJournal.SearchResults.Where(r => r.CoverId is not null).ToList();
-        Assert.Equal(DemoJournal.SearchResults.Count - 1, withCovers.Count); // one shows the stand-in
+        Assert.Equal(DemoJournal.SearchResults.Count - 1, withCovers.Count);
         foreach (var result in withCovers)
         {
             var png = DemoJournal.SearchCover(result.CoverId!.Value);
@@ -187,13 +179,11 @@ public sealed class AppLogicTests : IDisposable
             ShortcutKeys.Labels(ShortcutKeys.Titles.LeaveFullScreen, ShortcutKeys.Titles.FullScreen));
         Assert.Null(ShortcutKeys.Labels("No such thing"));
 
-        // From the core's table, not the app: the shortcut's own second key.
         var row = BookshelfFfiMethods.Shortcuts(Platform.Windows)
             .SelectMany(g => g.Items)
             .Single(s => s.Title == ShortcutKeys.Titles.FullScreen);
         Assert.Equal(keys[1], Assert.IsType<Accel.Keys>(Assert.Single(row.Also)).Combo);
 
-        // No other shortcut has it.
         var others = BookshelfFfiMethods.Shortcuts(Platform.Windows)
             .SelectMany(g => g.Items)
             .Where(s => s.Title != ShortcutKeys.Titles.FullScreen)
@@ -204,8 +194,6 @@ public sealed class AppLogicTests : IDisposable
     [Fact]
     public void OnlyAReleaseBuildIsCalledBookshelf()
     {
-        // A preview (any dev or CI build) must never share the real
-        // journal's folder, its single-window key or its installer mutex.
         Assert.Equal("Bookshelf", ChannelNames.AppName(Channel.Stable));
         Assert.Equal("Bookshelf Preview", ChannelNames.AppName(Channel.Preview));
         Assert.Equal("io.github.e36lewis.Bookshelf", ChannelNames.AppId(Channel.Stable));

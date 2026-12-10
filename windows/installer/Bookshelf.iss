@@ -1,17 +1,4 @@
-﻿; Bookshelf's Windows installer, for Inno Setup 7. build-installer.ps1
-; publishes the app and compiles this with:
-;
-;   ISCC /DChannel=Stable|Preview /DAppVersion=0.9.0 /DPublishDir=<published app> Bookshelf.iss
-;
-; Per user, no admin: Bookshelf goes in %LOCALAPPDATA%\Programs\Bookshelf,
-; with a Start menu entry and an entry in Settings > Apps. Uninstalling
-; removes the program only: the journal (%LOCALAPPDATA%\Bookshelf) is
-; never touched, as it isn't one of the files installed here.
-;
-; Stable is the release. Preview installs "Bookshelf Preview", which has
-; its own folder, journal and Settings entry (see ChannelNames.cs).
-
-#ifndef AppVersion
+﻿#ifndef AppVersion
   #error Pass the version: /DAppVersion=x.y.z
 #endif
 #ifndef PublishDir
@@ -43,15 +30,10 @@ AppSupportURL=https://github.com/E36lewis/bookshelf/issues
 AppCopyright=Copyright © 2026 e36lewis. Free software under the GPL 3.0 or later.
 VersionInfoVersion={#AppVersion}
 VersionInfoProductName={#AppName}
-; 64-bit Setup, for 64-bit Windows on x64 processors only (x64 is the only
-; build for now). Being 64-bit also lets CetSupportMissing ask Windows
-; exactly what .NET will.
 SetupArchitecture=x64
 ArchitecturesAllowed=x64os
 ArchitecturesInstallIn64BitMode=x64os
-; Windows 10 version 1809, the Windows App SDK's minimum.
 MinVersion=10.0.17763
-; Just for this user: no admin, no UAC prompt.
 PrivilegesRequired=lowest
 DefaultDirName={autopf}\{#AppName}
 DisableDirPage=yes
@@ -60,9 +42,6 @@ WizardStyle=modern
 SetupIconFile=..\Bookshelf\Assets\Bookshelf.ico
 UninstallDisplayIcon={app}\Bookshelf.exe
 UninstallDisplayName={#AppName}
-; The app holds this mutex while it's open (Program.cs), so Setup and the
-; uninstaller ask for it to be closed first. Restart Manager also offers to
-; close it when an update replaces its files.
 AppMutex={#AppId}
 CloseApplications=yes
 RestartApplications=no
@@ -90,32 +69,12 @@ ConfirmUninstall=Remove %1 from this PC?%n%nYour journal stays: your books and s
 CetSupportMissing={#AppName} needs a newer Windows update.%n%nOpen Settings › Windows Update, install the updates (restart if it asks), then run this setup again.
 
 [Code]
-// .NET, which Bookshelf runs on, stops at startup with "Your Windows
-// doesn't fully support CET" (0x80131506) on a PC whose processor has CET
-// (Intel 11th generation and AMD Ryzen 5000 on, roughly) when Windows is
-// missing the update that lets it interrupt a thread with a "special
-// user-mode APC" (QueueUserAPC2). Older processors never need it.
-//
-// This asks Windows the same two questions .NET asks
-// (Thread::StaticInitialize in dotnet/runtime src/coreclr/vm/threads.cpp,
-// release/10.0): are shadow stacks on for apps, and does QueueUserAPC2
-// take a special APC with its CONTEXT? Only then does .NET stop.
-//
-// Which updates have it isn't documented. From dotnet/runtime issues
-// 108589, 110000, 110920 and 121922 (2024-2025): Windows 10 22H2 and 21H2
-// stopped with updates up to July 2024 (19045.4651) and ran from the
-// October 2024 update on (KB5044273, ntdll 10.0.19041.5007); Windows 11
-// 21H2 stopped at 22000.1696 (March 2023); Windows 11 22H2 and later have
-// it. Breaking change: https://learn.microsoft.com/dotnet/core/compatibility/interop/9.0/cet-support
-// A fully updated Windows 10 22H2 or Windows 11 always has it.
 
 const
   USER_CET_ENVIRONMENT_WIN32_PROCESS = 0;
   QUEUE_USER_APC_FLAGS_SPECIAL_USER_APC = $1;
   QUEUE_USER_APC_CALLBACK_DATA_CONTEXT = $10000;
 
-// Both are missing from older Windows: delayload makes a call to a missing
-// one an exception rather than stopping the whole script.
 function IsUserCetAvailableInEnvironment(UserCetEnvironment: DWORD): BOOL;
   external 'IsUserCetAvailableInEnvironment@kernel32.dll stdcall delayload';
 function QueueUserAPC2(ApcRoutine: NativeUInt; Thread: NativeUInt; Data: NativeUInt; Flags: DWORD): BOOL;
@@ -127,7 +86,6 @@ function GetModuleHandle(ModuleName: String): NativeUInt;
 function GetProcAddress(Module: NativeUInt; ProcName: AnsiString): NativeUInt;
   external 'GetProcAddress@kernel32.dll stdcall';
 
-// True if .NET would stop at startup on this PC.
 function CetSupportMissing(): Boolean;
 var
   ShadowStacks, SpecialApcs: Boolean;
@@ -147,9 +105,6 @@ begin
     exit;
   end;
 
-  // .NET queues an empty APC to its own thread. GetTickCount takes no
-  // arguments and changes nothing, so it does as an empty callback (an x64
-  // callee ignores arguments it doesn't take).
   SpecialApcs := False;
   NoOp := GetProcAddress(GetModuleHandle('kernel32.dll'), 'GetTickCount');
   if NoOp <> 0 then

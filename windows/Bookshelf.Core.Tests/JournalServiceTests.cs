@@ -2,12 +2,6 @@ using Bookshelf.Ffi;
 
 namespace Bookshelf.Core.Tests;
 
-/// <summary>
-/// The journal as the Windows app uses it, end to end, without the network:
-/// books come from a search result that already has its description and no
-/// cover URL, so saving one asks Open Library for nothing. These need the
-/// Rust core (bookshelf_ffi) next to the test binary; see the .csproj.
-/// </summary>
 public sealed class JournalServiceTests : IDisposable
 {
     private readonly string _dir =
@@ -39,12 +33,10 @@ public sealed class JournalServiceTests : IDisposable
     [Fact]
     public async Task TheWholeJourneyOffline()
     {
-        // Open, and make a profile.
         using var journal = await JournalService.OpenAsync(Path.Combine(_dir, "journal"));
         var avery = await journal.CreateProfileAsync("Avery", " avery@example.com ");
         Assert.Equal("avery@example.com", avery.Email);
 
-        // Add a book to the Reading shelf.
         var book = await journal.SaveSearchResultAsync(avery.Id, OfflineBook("/works/OL1W", "Dune"));
         Assert.Equal("Sand, and the people of it.", book.Description);
         Assert.Null(book.CoverPath);
@@ -52,7 +44,6 @@ public sealed class JournalServiceTests : IDisposable
         var id = await journal.AddToShelfAsync(avery.Id, book.Id, Shelf.Reading);
         Assert.Equal(id, await journal.ExistingEntryAsync(avery.Id, book.Id));
 
-        // Write, with line ends as RichEditBox gives them.
         var saved = await journal.SaveBodyAsync(id, "# Dune\rSpice **must** flow.");
         Assert.Equal(5u, saved.Words);
         var entry = await journal.EntryAsync(id);
@@ -65,11 +56,10 @@ public sealed class JournalServiceTests : IDisposable
         Assert.Equal("1 book", reading.CountLine);
         var item = Assert.IsType<ShelfRow.Entry>(reading.Rows[0]).Item;
         Assert.Equal("Dune", item.Title);
-        Assert.Equal("Spice must flow.", item.Excerpt); // the heading line is skipped
+        Assert.Equal("Spice must flow.", item.Excerpt);
         Assert.EndsWith("day 1", item.Meta);
         Assert.True(BookshelfFfiMethods.Matches(item.Haystack, BookshelfFfiMethods.QueryTerms("SPICE herbert")));
 
-        // Finish it, with dates.
         var done = await journal.SetDatesAsync(id, new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 11));
         Assert.Equal(Shelf.Finished, done.Shelf);
         Assert.Equal<long?>(10, done.Days);
@@ -78,7 +68,6 @@ public sealed class JournalServiceTests : IDisposable
             () => journal.SetDatesAsync(id, new DateOnly(2026, 9, 11), new DateOnly(2026, 9, 1)));
         Assert.Equal("Finished date is before started date.", refused.UserMessage());
 
-        // Remove it, then Undo.
         var removed = await journal.RemoveEntryAsync(id);
         Assert.Equal("Dune", removed.Title());
         Assert.Equal(0u, (await journal.ShelfAsync(avery.Id, Shelf.Finished)).Total);
@@ -86,25 +75,22 @@ public sealed class JournalServiceTests : IDisposable
         Assert.Equal(1u, (await journal.ShelfAsync(avery.Id, Shelf.Finished)).Total);
         Assert.Equal(done, await journal.EntryAsync(id));
 
-        // Read it again.
         var again = await journal.ReadAgainAsync(id);
         Assert.NotEqual(id, again);
         Assert.Equal(Shelf.Reading, (await journal.EntryAsync(again)).Shelf);
 
-        // Back up into a folder of our own.
         var backups = Folder("chosen");
         await journal.SetBackupFolderAsync(backups);
         var made = await journal.BackUpNowAsync();
         Assert.NotNull(made);
         Assert.True(File.Exists(made));
-        Assert.Null(await journal.BackUpNowAsync()); // one a day
+        Assert.Null(await journal.BackUpNowAsync());
         var status = await journal.BackupStatusAsync();
         Assert.True(status.IsCustom);
         Assert.True(status.Available);
         Assert.Equal(backups, status.Folder);
         Assert.Equal(JournalDate.ToText(Today), status.Latest);
 
-        // Export.
         var exported = await journal.ExportMarkdownAsync(avery.Id, Folder("export"));
         Assert.Equal(2u, exported.Count);
         var dune = await File.ReadAllTextAsync(Path.Combine(exported.Folder, "dune.md"));
@@ -152,7 +138,6 @@ public sealed class JournalServiceTests : IDisposable
         using var journal = await JournalService.OpenAsync(Path.Combine(_dir, "journal"));
         var log = CoreLog.Start(Folder("logs"));
         var avery = await journal.CreateProfileAsync("Avery");
-        // Not https, so the cover is refused (and logged) before any request.
         var book = await journal.SaveSearchResultAsync(
             avery.Id, OfflineBook("/works/OL2W", "Emma", coverUrl: "http://example.invalid/cover.jpg"));
         Assert.Null(book.CoverPath);
@@ -169,7 +154,6 @@ public sealed class JournalServiceTests : IDisposable
         Assert.Null(JournalDate.Parse("09/05/2026"));
         Assert.Null(JournalDate.Parse(null));
 
-        // "📚 word": the emoji is two UTF-16 units, as C# strings count.
         var edit = CoreValues.FormatEdit("📚 word", 3, 7, new FormatAction.Bold());
         Assert.NotNull(edit);
         Assert.Equal("**word**", edit.Replacement);

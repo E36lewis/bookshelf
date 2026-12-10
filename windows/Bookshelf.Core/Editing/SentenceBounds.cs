@@ -1,21 +1,7 @@
 namespace Bookshelf.Core.Editing;
 
-/// <summary>
-/// The sentence the caret is in, for focus mode, which dims everything
-/// else. A sentence ends at <c>. ! ? …</c> (and any closing quotes or
-/// brackets after it) followed by a space, or at the end of the line; a
-/// line never holds part of another line's sentence, so a heading or a
-/// list item is a sentence of its own. Offsets are UTF-16 code units.
-/// </summary>
 public static class SentenceBounds
 {
-    /// <summary>
-    /// The sentence around <paramref name="caret"/>, without the spaces after
-    /// it. The caret in those spaces belongs to the sentence before them,
-    /// at the end of a line too: having typed "It ended. ", the sentence
-    /// just written stays at full strength until the next one starts, as in
-    /// the GTK and Mac apps. Only an empty line has an empty sentence.
-    /// </summary>
     public static (int Start, int End) Around(string text, int caret)
     {
         caret = Math.Clamp(caret, 0, text.Length);
@@ -33,7 +19,7 @@ public static class SentenceBounds
             while (end < lineEnd && IsClosing(text[end])) end++;
             if (end < lineEnd && !char.IsWhiteSpace(text[end]))
             {
-                i = end; // "3.5", "e.g.x": not the end of a sentence
+                i = end;
                 continue;
             }
             var next = end;

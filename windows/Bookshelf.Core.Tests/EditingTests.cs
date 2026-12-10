@@ -5,10 +5,10 @@ namespace Bookshelf.Core.Tests;
 public class TextDiffTests
 {
     [Theory]
-    [InlineData("abc", "abXc", 2, 2, 3)]    // insert
-    [InlineData("abXc", "abc", 2, 3, 2)]    // delete
-    [InlineData("abc", "aYc", 1, 2, 2)]     // replace
-    [InlineData("aaa", "aaaa", 3, 3, 4)]    // repeats: the change is found at the end
+    [InlineData("abc", "abXc", 2, 2, 3)]
+    [InlineData("abXc", "abc", 2, 3, 2)]
+    [InlineData("abc", "aYc", 1, 2, 2)]
+    [InlineData("aaa", "aaaa", 3, 3, 4)]
     [InlineData("", "hi", 0, 0, 2)]
     [InlineData("same", "same", 4, 4, 4)]
     public void FindsTheSmallestChange(string before, string after, int start, int oldEnd, int newEnd)
@@ -20,10 +20,10 @@ public class TextDiffTests
     public void GrowsToWholeLines()
     {
         const string text = "one\ntwo **b**\nthree";
-        Assert.Equal((4, 13), TextDiff.WholeLines(text, 6, 7));   // inside "two **b**"
-        Assert.Equal((0, 3), TextDiff.WholeLines(text, 0, 0));    // start of text
-        Assert.Equal((14, 19), TextDiff.WholeLines(text, 19, 19)); // end of text
-        Assert.Equal((0, 13), TextDiff.WholeLines(text, 2, 6));   // across a line break
+        Assert.Equal((4, 13), TextDiff.WholeLines(text, 6, 7));
+        Assert.Equal((0, 3), TextDiff.WholeLines(text, 0, 0));
+        Assert.Equal((14, 19), TextDiff.WholeLines(text, 19, 19));
+        Assert.Equal((0, 13), TextDiff.WholeLines(text, 2, 6));
         Assert.Equal((0, 0), TextDiff.WholeLines("", 0, 0));
     }
 }
@@ -39,7 +39,7 @@ public class UndoHistoryTests
         h.Record(new("", 0, 0), "a", T0);
         h.Record(new("a", 1, 1), "b", T0.AddMilliseconds(200));
         h.Record(new("ab", 2, 2), "c", T0.AddMilliseconds(400));
-        h.Record(new("abc", 3, 3), "d", T0.AddSeconds(3)); // after a pause
+        h.Record(new("abc", 3, 3), "d", T0.AddSeconds(3));
 
         Assert.Equal("abc", h.Undo(new("abcd", 4, 4))!.Text);
         Assert.Equal("", h.Undo(new("abc", 3, 3))!.Text);

@@ -1,14 +1,3 @@
-// Keys and clicks for the UI tour, sent the way a keyboard and a mouse
-// send them: through SendInput, keys by their scan codes (Windows turns
-// those into virtual keys with the keyboard layout, as for a real
-// keyboard), modifiers held down a moment before the key and let go after
-// it, as people press them. Loaded by ui-tour.ps1 with Add-Type, so it's
-// C# 5 (Windows PowerShell's compiler).
-//
-// Send() takes the SendKeys notation the tour was written in: ^ Ctrl,
-// + Shift, % Alt for the next key; {ENTER}, {F11}, {DOWN 12} (12 times);
-// any other character is typed with the keys that make it on this layout.
-
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -57,7 +46,6 @@ public static class RealInput
         { "F7", 0x76 }, { "F8", 0x77 }, { "F9", 0x78 }, { "F10", 0x79 }, { "F11", 0x7A }, { "F12", 0x7B },
     };
 
-    /// <summary>Sends keys written as for SendKeys ("^b", "{F11}", "^{END}{ENTER}Text").</summary>
     public static void Send(string keys)
     {
         var modifiers = new List<ushort>();
@@ -86,10 +74,6 @@ public static class RealInput
         }
     }
 
-    /// <summary>
-    /// Holds the modifiers, presses the key <paramref name="times"/> times,
-    /// and lets the modifiers go, with a person's pauses in between.
-    /// </summary>
     public static void Press(ushort[] modifiers, ushort vk, int times)
     {
         var held = new List<ushort>();
@@ -120,11 +104,6 @@ public static class RealInput
         }
     }
 
-    /// <summary>
-    /// Holds the modifiers down for <paramref name="holdMs"/> before the key,
-    /// repeating the last one as a held key does (after half a second, 30
-    /// times a second), as someone does who finds Ctrl first and then B.
-    /// </summary>
     public static void PressHeld(ushort[] modifiers, ushort vk, int holdMs)
     {
         var held = new List<ushort>();
@@ -139,7 +118,7 @@ public static class RealInput
             for (var waited = 0; waited < holdMs; waited += 33)
             {
                 Thread.Sleep(33);
-                if (waited >= 500) Key(modifiers[modifiers.Length - 1], false); // the key repeating
+                if (waited >= 500) Key(modifiers[modifiers.Length - 1], false);
             }
             Key(vk, false);
             Thread.Sleep(60);
@@ -156,7 +135,6 @@ public static class RealInput
         }
     }
 
-    /// <summary>A left click at a point on the screen.</summary>
     public static void Click(int x, int y)
     {
         if (!SetCursorPos(x, y)) throw new Win32Exception(Marshal.GetLastWin32Error());
@@ -167,7 +145,6 @@ public static class RealInput
         Thread.Sleep(80);
     }
 
-    /// <summary>Moves the pointer out of the way (so no tooltip shows in a screenshot).</summary>
     public static void MoveTo(int x, int y)
     {
         SetCursorPos(x, y);
@@ -179,7 +156,6 @@ public static class RealInput
         var scan = VkKeyScan(c);
         if (scan == -1)
         {
-            // Not on this keyboard: as a character, the way an input method sends one.
             Unicode(c, false);
             Unicode(c, true);
             Thread.Sleep(10);
@@ -196,9 +172,6 @@ public static class RealInput
     {
         var input = new INPUT { type = INPUT_KEYBOARD };
         var scan = MapVirtualKey(vk, MAPVK_VK_TO_VSC_EX);
-        // The keys between the letters and the number pad (arrows, Home,
-        // Delete...) share scan codes with the number pad's and are told
-        // apart by the extended flag (MapVirtualKey doesn't always say so).
         if (vk >= 0x21 && vk <= 0x2E && scan != 0) scan |= 0xE000;
         if (scan == 0)
         {

@@ -3,10 +3,6 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:Bookshelf.Controls">
 
-    <!-- A settings row, as in the GTK app's lists: a title and a line of
-         explanation on the left, the control on the right, a rule below.
-         Rows sit in a panel (PanelStyle); the last one has no rule.
-         Theme brushes only. -->
     <Style TargetType="controls:SettingsCard">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{ThemeResource JournalInkBrush}" />

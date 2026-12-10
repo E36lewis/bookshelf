@@ -2,20 +2,8 @@ using Bookshelf.Ffi;
 
 namespace Bookshelf.Core;
 
-/// <summary>
-/// A made-up journal for screenshots, UI tests and trying things out
-/// (<c>Bookshelf.exe --demo-journal</c>): a few profiles with books on every
-/// shelf, finished across two years, and Markdown summaries.
-/// </summary>
-/// <remarks>
-/// Entirely offline. Each book is saved from a search result that already
-/// has its description and no cover link, and the core asks Open Library
-/// for neither then (see <c>Journal::save_search_result</c>). So the demo
-/// books have no covers.
-/// </remarks>
 public static class DemoJournal
 {
-    /// <summary>The profiles the demo makes.</summary>
     public sealed record Profiles(Profile Avery, Profile Sam, Profile Jo);
 
     private sealed record Book(string Key, string Title, string Author, string Year, int Pages, string About);
@@ -39,12 +27,6 @@ public static class DemoJournal
     private static readonly Book Lighthouse = new("/works/DEMO9W", "To the Lighthouse", "Virginia Woolf", "1927", 209,
         "A family's summers by the sea, and the trip to the lighthouse that takes ten years.");
 
-    /// <summary>
-    /// What Add a book finds in a demo journal, whatever was typed, so it can
-    /// be shown with covers without going online. The covers are made up
-    /// (<see cref="SearchCover"/>), and the last result has none. Saving one
-    /// asks for nothing: each has its description, and no cover link.
-    /// </summary>
     public static readonly IReadOnlyList<SearchResult> SearchResults =
     [
         DemoResult("/works/DEMO21W", "A Wizard of Earthsea", null, "1968", 1),
@@ -53,7 +35,6 @@ public static class DemoJournal
         DemoResult("/works/DEMO24W", "The Lathe of Heaven", null, "1971", null),
     ];
 
-    /// <summary>Plain PNGs in three muted colours, for <see cref="SearchCover"/>.</summary>
     private static readonly string[] DemoCovers =
     [
         "iVBORw0KGgoAAAANSUhEUgAAABIAAAAbCAIAAAD+o0jIAAAAHElEQVR42mPIbiomAzGMahvVNqptVNuotkGkDQCXy5xfKrJS6wAAAABJRU5ErkJggg==",
@@ -61,7 +42,6 @@ public static class DemoJournal
         "iVBORw0KGgoAAAANSUhEUgAAABIAAAAbCAIAAAD+o0jIAAAAHElEQVR42mOIyesnAzGMahvVNqptVNuotkGkDQC4v48VzaLGyQAAAABJRU5ErkJggg==",
     ];
 
-    /// <summary>A made-up cover for one of <see cref="SearchResults"/>: a small plain PNG.</summary>
     public static byte[] SearchCover(long coverId) =>
         Convert.FromBase64String(DemoCovers[(int)(((coverId % DemoCovers.Length) + DemoCovers.Length) % DemoCovers.Length)]);
 
@@ -70,43 +50,28 @@ public static class DemoJournal
             Publisher: null, Description: "A demo book.", PublishedDate: year, PageCount: null, CoverUrl: null,
             CoverId: cover, EditionKey: null);
 
-    /// <summary>
-    /// The file that marks a folder as holding a demo journal, so the app
-    /// can reopen one (<c>--demo-journal-in</c>) but never mistakes a real
-    /// journal for one.
-    /// </summary>
     public const string MarkerFile = "bookshelf-demo-journal.txt";
 
-    /// <summary>What a folder offered for a demo journal holds.</summary>
     public enum FolderState
     {
-        /// <summary>Nothing (or it isn't there yet): make a new demo journal.</summary>
         New,
 
-        /// <summary>A demo journal made earlier: open it as it is.</summary>
         Demo,
 
-        /// <summary>Something else, maybe a real journal: leave it alone.</summary>
         NotDemo,
     }
 
-    /// <summary>Whether <paramref name="folder"/> can hold a demo journal.</summary>
     public static FolderState Check(string folder)
     {
         if (!Directory.Exists(folder) || !Directory.EnumerateFileSystemEntries(folder).Any()) return FolderState.New;
         return File.Exists(Path.Combine(folder, MarkerFile)) ? FolderState.Demo : FolderState.NotDemo;
     }
 
-    /// <summary>Marks <paramref name="folder"/> (which must exist) as a demo journal's.</summary>
     public static void Mark(string folder) =>
         File.WriteAllText(
             Path.Combine(folder, MarkerFile),
             "A demo journal made by Bookshelf for tests and screenshots. Nothing here is real.\n");
 
-    /// <summary>
-    /// Fills an empty journal. <paramref name="today"/> anchors every date, so
-    /// "day 12" and "this year" always look the same.
-    /// </summary>
     public static async Task<Profiles> SeedAsync(JournalService journal, DateOnly today)
     {
         var avery = await journal.CreateProfileAsync("Avery", "avery@example.com");
@@ -114,7 +79,6 @@ public static class DemoJournal
         var jo = await journal.CreateProfileAsync("Jo");
         var lastYear = today.Year - 1;
 
-        // Avery: a bit of everything, in the default look.
         await AddAsync(journal, avery, LeftHand, today.AddDays(-11), null, LeftHandNotes);
         await AddAsync(journal, avery, Piranesi, today.AddDays(-2), null, "");
         await AddAsync(journal, avery, Dune, today.AddDays(-40), today.AddDays(-9), DuneNotes);
@@ -124,7 +88,6 @@ public static class DemoJournal
         await AddAsync(journal, avery, MobyDick, null, null, "Everyone says to skip the chapters about whales. I won't.");
         await AddAsync(journal, avery, Overstory, null, null, "");
 
-        // Sam: the dark theme, another accent and sans-serif headings.
         await AddAsync(journal, sam, Lighthouse, today.AddDays(-5), null, LighthouseNotes);
         await AddAsync(journal, sam, Dune, new DateOnly(lastYear, 11, 1), new DateOnly(lastYear, 11, 30), "Read it for the second time. Slower, *better*.");
         await AddAsync(journal, sam, Piranesi, null, null, "");
@@ -139,7 +102,6 @@ public static class DemoJournal
             DateFormat = DateFormat.YearMonthDay,
         });
 
-        // Jo has nothing yet: the empty shelves.
         return new Profiles(avery, sam, jo);
     }
 

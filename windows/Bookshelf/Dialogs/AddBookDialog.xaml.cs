@@ -9,10 +9,8 @@ using Microsoft.UI.Xaml.Media;
 
 namespace Bookshelf.Dialogs;
 
-/// <summary>A search result, as the Add a book dialog lists it.</summary>
 public sealed class ResultItem(SearchResult result) : INotifyPropertyChanged
 {
-    /// <summary>Result covers are 40 by 60.</summary>
     public const int CoverWidth = 40;
 
     private ImageSource? _cover;
@@ -29,13 +27,11 @@ public sealed class ResultItem(SearchResult result) : INotifyPropertyChanged
     public string AutomationName =>
         string.Join(", ", new[] { Subtitle.Length > 0 ? $"{Title}: {Subtitle}" : Title, Byline }.Where(s => s.Length > 0));
 
-    /// <summary>The title's first letter, on the stand-in cover.</summary>
     public string Initial { get; } =
         result.Title.TrimStart().Length > 0 ? char.ToUpperInvariant(result.Title.TrimStart()[0]).ToString() : "";
 
     public FontFamily HeadingFont => Look.Heading;
 
-    /// <summary>The cover, once it's loaded; null shows the stand-in.</summary>
     public ImageSource? Cover
     {
         get => _cover;
@@ -49,23 +45,16 @@ public sealed class ResultItem(SearchResult result) : INotifyPropertyChanged
 
     public Visibility PlaceholderVisibility => _cover is null ? Visibility.Visible : Visibility.Collapsed;
 
-    /// <summary>What Narrator reads for the list item.</summary>
     public override string ToString() => AutomationName;
 }
 
-/// <summary>
-/// The first step of adding a book: search Open Library as you type
-/// (after a short pause, and only the latest search's results are shown),
-/// then save the one picked. The flow goes on in <see cref="AddBookFlow"/>.
-/// </summary>
 public sealed partial class AddBookDialog : ContentDialog
 {
-    /// <summary>How many result covers load at once (the core keeps to a few as well).</summary>
     private static readonly SemaphoreSlim CoverLoads = new(3, 3);
 
     private readonly DispatcherQueueTimer _debounce;
-    private int _generation; // bumped by every keystroke and search; stale results are dropped
-    private int _shown; // bumped whenever the list changes; covers for a list that's gone aren't loaded
+    private int _generation;
+    private int _shown;
 
     public AddBookDialog()
     {
@@ -83,13 +72,10 @@ public sealed partial class AddBookDialog : ContentDialog
         };
     }
 
-    /// <summary>Whose shelves the book is for (their email goes with the search).</summary>
     internal string UserId { get; init; } = "";
 
-    /// <summary>The book that was picked and saved, if any.</summary>
     internal BookInfo? Saved { get; private set; }
 
-    /// <summary>The profile's entry for that book, if it already has one.</summary>
     internal string? ExistingEntry { get; private set; }
 
     private static Services.Session Session => MainWindow.Instance.Session;
@@ -107,7 +93,6 @@ public sealed partial class AddBookDialog : ContentDialog
         _debounce.Start();
     }
 
-    /// <summary>Esc cancels the dialog (the search box would otherwise keep it).</summary>
     private void OnQueryKeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
     {
         if (e.Key != Windows.System.VirtualKey.Escape) return;
@@ -130,11 +115,10 @@ public sealed partial class AddBookDialog : ContentDialog
         Problem.IsOpen = false;
         try
         {
-            // A demo journal never goes online.
             var found = App.Options.DemoJournal
                 ? DemoJournal.SearchResults.ToArray()
                 : await Session.Journal.SearchBooksAsync(UserId, query);
-            if (generation != _generation) return; // a newer search is on its way
+            if (generation != _generation) return;
             if (found.Length == 0)
             {
                 ShowHint("\uE721", "No books found", "Try another title, an author's name or an ISBN.");
@@ -162,7 +146,7 @@ public sealed partial class AddBookDialog : ContentDialog
     private async void OnResultClick(object sender, ItemClickEventArgs e)
     {
         if (e.ClickedItem is not ResultItem item) return;
-        _generation++; // nothing else lands while this saves
+        _generation++;
         _debounce.Stop();
         Results.IsEnabled = false;
         Query.IsEnabled = false;
@@ -170,7 +154,6 @@ public sealed partial class AddBookDialog : ContentDialog
         Problem.IsOpen = false;
         try
         {
-            // Fetches the description and the cover, then checks for an entry.
             var book = await Session.Journal.SaveSearchResultAsync(UserId, item.Result);
             ExistingEntry = await Session.Journal.ExistingEntryAsync(UserId, book.Id);
             Saved = book;
@@ -188,18 +171,13 @@ public sealed partial class AddBookDialog : ContentDialog
         }
     }
 
-    /// <summary>
-    /// Loads a result's cover through the core, a few at a time, without
-    /// holding up the list. Any trouble leaves the stand-in: covers are
-    /// decoration.
-    /// </summary>
     private async Task LoadCoverAsync(ResultItem item, int shown)
     {
         if (item.Result.CoverId is not { } id) return;
         await CoverLoads.WaitAsync();
         try
         {
-            if (shown != _shown) return; // the list has moved on
+            if (shown != _shown) return;
             var bytes = App.Options.DemoJournal
                 ? DemoJournal.SearchCover(id)
                 : await Session.Journal.SearchCoverThumbnailAsync(UserId, id);

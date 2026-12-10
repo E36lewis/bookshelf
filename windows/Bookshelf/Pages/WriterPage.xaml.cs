@@ -16,26 +16,15 @@ using DispatcherQueueTimer = Microsoft.UI.Dispatching.DispatcherQueueTimer;
 
 namespace Bookshelf.Pages;
 
-/// <summary>A page that may need to save before the window closes.</summary>
 internal interface IGuardsClose
 {
-    /// <summary>Saves; false means the person chose to keep the window open.</summary>
     Task<bool> CanCloseAsync();
 }
 
-/// <summary>
-/// The writing page: the summary in the writing font, highlighted as
-/// Markdown by <see cref="WritingBox"/>, with a formatting bar, focus mode
-/// and full screen. It saves after a short pause in typing, on Ctrl+S, on
-/// leaving and when the window closes; if a save fails, the text is rescued
-/// to a file and the person is told where.
-/// </summary>
 public sealed partial class WriterPage : BookshelfPage, IGuardsClose
 {
-    /// <summary>The space above the first line, as in the GTK app.</summary>
     private const double TopMargin = 40;
 
-    /// <summary>The least space either side of the column.</summary>
     private const double SideMargin = 32;
 
     private readonly DispatcherQueueTimer _autosave;
@@ -44,9 +33,9 @@ public sealed partial class WriterPage : BookshelfPage, IGuardsClose
     private WritingBox? _writing;
     private PageLayout? _layout;
     private bool _dirty;
-    private int _version; // counts edits, so a save knows whether newer typing is still unsaved
+    private int _version;
     private uint _words;
-    private string? _problem; // why the last save failed, while it's unsaved
+    private string? _problem;
 
     public WriterPage()
     {
@@ -56,9 +45,6 @@ public sealed partial class WriterPage : BookshelfPage, IGuardsClose
         _autosave.IsRepeating = false;
         _autosave.Tick += (_, _) => _ = SaveAsync();
 
-        // While typing, the editor's own key handler (OnEditorKeyDown) has
-        // these keys; the accelerators are for the rest of the page (the
-        // formatting bar, say).
         Keys.Add(SaveButton, ShortcutKeys.Titles.Save, () => _ = SaveAsync(), exceptWhileTyping: true);
         Keys.Add(this, ShortcutKeys.Titles.FullScreen, ToggleFullScreen, exceptWhileTyping: true);
         Keys.Add(this, ShortcutKeys.Titles.LeaveFullScreen, () => Shell.SetFullScreen(false), exceptWhileTyping: true);
@@ -67,9 +53,6 @@ public sealed partial class WriterPage : BookshelfPage, IGuardsClose
         {
             Keys.Add(this, command.ShortcutTitle!, () => Format(command), exceptWhileTyping: true);
         }
-        // And on the editor itself, should a key reach its accelerators
-        // without passing OnEditorKeyDown (which, handling it, stops these).
-        // Accelerators on a text box come before its own keys.
         foreach (var command in FormatCommands.All.Where(c => c.ShortcutTitle is not null))
         {
             Keys.Add(Editor, command.ShortcutTitle!, () => ByAccelerator(command.ShortcutTitle!, () => Format(command)));
@@ -115,7 +98,6 @@ public sealed partial class WriterPage : BookshelfPage, IGuardsClose
             writing.Edited += OnEdited;
             if (App.Options.DemoJournal)
             {
-                // Demo journals only: the timings, for the UI tour's speed check.
                 Timing.Visibility = Visibility.Visible;
                 writing.Timed += () => Timing.Text = writing.Timings.Summary;
                 Timing.Text = writing.Timings.Summary;
@@ -129,7 +111,6 @@ public sealed partial class WriterPage : BookshelfPage, IGuardsClose
             ShowStatus(announce: false);
             Editor.Document.Selection.SetRange(writing.Text.Length, writing.Text.Length);
             if (settings.FocusDefault) SetFocusMode(true, announce: false);
-            // Ready to type. After layout: focus asked for during navigation can be lost.
             FocusEditorOnceLoaded();
         }
         catch (CoreException ex)
@@ -144,8 +125,6 @@ public sealed partial class WriterPage : BookshelfPage, IGuardsClose
     {
         base.OnNavigatingFrom(e);
         _autosave.Stop();
-        // Started now, before the next page reads the entry: the journal
-        // runs calls in order, so it sees what was just written.
         if (_dirty) _ = SaveOnLeavingAsync();
     }
 
@@ -155,13 +134,6 @@ public sealed partial class WriterPage : BookshelfPage, IGuardsClose
         Shell.SetFullScreen(false);
     }
 
-    /// <summary>
-    /// Puts the focus in the editor once it's in the window. A low-priority
-    /// callback alone can run before the page's first layout, when the editor
-    /// can't take the focus yet; it then stayed on the header's Back button,
-    /// where the last page's focus had fallen (seen in CI, now and then). So
-    /// it waits for the editor to load, and asks again a few times if refused.
-    /// </summary>
     private void FocusEditorOnceLoaded(int tries = 5)
     {
         if (!Editor.IsLoaded)
@@ -180,9 +152,6 @@ public sealed partial class WriterPage : BookshelfPage, IGuardsClose
         });
     }
 
-    // ---- layout -----------------------------------------------------------------
-
-    /// <summary>How tall a row of text in <paramref name="font"/> is on its own, in pixels.</summary>
     private static double RowHeight(FontFamily font, double size)
     {
         var probe = new TextBlock { FontFamily = font, FontSize = size, Text = "Ag" };
@@ -192,11 +161,6 @@ public sealed partial class WriterPage : BookshelfPage, IGuardsClose
 
     private void OnPageSizeChanged(object sender, SizeChangedEventArgs e) => LayOut();
 
-    /// <summary>
-    /// Centers the column (at most the layout's width) with the editor's
-    /// padding, and leaves room below the last line to bring it up to the
-    /// middle of the page. The prompts sit exactly where typing starts.
-    /// </summary>
     private void LayOut()
     {
         if (_layout is not { } layout || PageArea.ActualWidth <= 0) return;
@@ -206,8 +170,6 @@ public sealed partial class WriterPage : BookshelfPage, IGuardsClose
         _writing?.SetRoom(TopMargin, below);
         Prompt.Margin = new Thickness(side, TopMargin, side, 0);
     }
-
-    // ---- editing ----------------------------------------------------------------
 
     private void OnEdited()
     {
@@ -219,7 +181,6 @@ public sealed partial class WriterPage : BookshelfPage, IGuardsClose
         _autosave.Start();
     }
 
-    /// <summary>The prompts show only on an empty page; screen readers get them as the editor's help text.</summary>
     private void UpdatePrompt()
     {
         var empty = _writing?.Text.Length == 0;
@@ -239,7 +200,6 @@ public sealed partial class WriterPage : BookshelfPage, IGuardsClose
         if (sender is FrameworkElement { Tag: string tag } && FormatCommands.Find(tag) is { } command) Format(command);
     }
 
-    /// <summary>Tooltips with keys, from the core's shortcuts table, and the same for Narrator.</summary>
     private void DescribeButtons()
     {
         foreach (var button in FormatBar.PrimaryCommands.OfType<AppBarButton>())
@@ -252,8 +212,6 @@ public sealed partial class WriterPage : BookshelfPage, IGuardsClose
         ToolTipService.SetToolTip(FocusButton, WriterText.FocusTooltip(focusKey));
         if (focusKey is not null) AutomationProperties.SetAcceleratorKey(FocusButton, focusKey);
     }
-
-    // ---- focus mode and full screen ------------------------------------------------
 
     private void ToggleFocusMode() => SetFocusMode(!(_writing?.IsFocusMode ?? false), announce: true);
 
@@ -279,7 +237,6 @@ public sealed partial class WriterPage : BookshelfPage, IGuardsClose
     {
         var on = Shell.IsFullScreen;
         FullScreenIcon.Glyph = on ? "" : "";
-        // Every key: F11 is a hardware key on many laptops, so Ctrl+Shift+Enter too.
         var key = on
             ? ShortcutKeys.Labels(ShortcutKeys.Titles.LeaveFullScreen, ShortcutKeys.Titles.FullScreen)
             : ShortcutKeys.Labels(ShortcutKeys.Titles.FullScreen);
@@ -289,9 +246,6 @@ public sealed partial class WriterPage : BookshelfPage, IGuardsClose
         AutomationProperties.SetAcceleratorKey(FullScreenButton, key ?? "");
     }
 
-    // ---- saving -----------------------------------------------------------------
-
-    /// <summary>Saves what's unsaved. False (and the reason in the status line) if it couldn't be.</summary>
     private async Task<bool> SaveAsync()
     {
         _writing?.CatchUp();
@@ -319,12 +273,10 @@ public sealed partial class WriterPage : BookshelfPage, IGuardsClose
     {
         if (await SaveAsync()) return;
         var text = _writing?.Text ?? "";
-        // Already leaving, so keep the text somewhere and say where.
         var rescued = await RescueAsync(text);
         Shell.ShowNotice($"“{_title}” couldn't be saved: {_problem} {rescued}", InfoBarSeverity.Error, autoHide: false);
     }
 
-    /// <summary>When the window closes: save, or say where the text went and ask.</summary>
     public async Task<bool> CanCloseAsync()
     {
         if (await SaveAsync()) return true;
@@ -347,10 +299,6 @@ public sealed partial class WriterPage : BookshelfPage, IGuardsClose
         return await DialogHost.ShowAsync(dialog) == ContentDialogResult.Primary;
     }
 
-    /// <summary>
-    /// The last resort: a recovery file, or failing that the clipboard.
-    /// Returns a sentence saying where the text is.
-    /// </summary>
     private async Task<string> RescueAsync(string text)
     {
         try
@@ -368,7 +316,6 @@ public sealed partial class WriterPage : BookshelfPage, IGuardsClose
         }
     }
 
-    /// <summary>"89 words · Saved". Read out (politely) only when <paramref name="announce"/>: after a save, not per key.</summary>
     private void ShowStatus(bool announce)
     {
         Problem.Visibility = Visibility.Collapsed;
@@ -387,21 +334,6 @@ public sealed partial class WriterPage : BookshelfPage, IGuardsClose
 
     private void OnSave(object sender, RoutedEventArgs e) => _ = SaveAsync();
 
-    // ---- keys ---------------------------------------------------------------------
-
-    /// <summary>
-    /// The RichEditBox keeps keys from keyboard accelerators, so the writing
-    /// page's own keys are handled here, from the core's shortcuts table:
-    /// Ctrl+S saves, Ctrl+B, I and K format, Ctrl+Shift+F is focus mode, F11
-    /// or Ctrl+Shift+Enter and Esc go in and out of full screen. In a list,
-    /// Enter starts the next item and Tab and Shift+Tab nest and un-nest
-    /// (<see cref="WritingBox.PressListKey"/>); elsewhere Shift+Tab goes to
-    /// the formatting bar and Tab types a tab. The
-    /// box also has Ctrl shortcuts for alignment and line spacing (Ctrl+E,
-    /// R, L, J, 1, 2, 5) that would format the text behind the Markdown's
-    /// back; those do nothing. (Ctrl+1/2/3 switch shelves, as everywhere:
-    /// see MainWindow.)
-    /// </summary>
     private void OnEditorKeyDown(object sender, KeyRoutedEventArgs e)
     {
         var modifiers = Keys.Modifiers();
@@ -455,7 +387,6 @@ public sealed partial class WriterPage : BookshelfPage, IGuardsClose
         }
     }
 
-    /// <summary>Enter, Tab and Shift+Tab, the keys a list answers to (not Shift+Enter: a plain line break).</summary>
     private static ListKey? ListKeyFor(VirtualKey key, VirtualKeyModifiers modifiers) => (key, modifiers) switch
     {
         (VirtualKey.Enter, VirtualKeyModifiers.None) => ListKey.Enter,
@@ -464,7 +395,6 @@ public sealed partial class WriterPage : BookshelfPage, IGuardsClose
         _ => null,
     };
 
-    /// <summary>A writing key that came by the editor's own keyboard accelerators instead.</summary>
     private static void ByAccelerator(string title, Action action)
     {
         NoteKey(title, "the editor's keyboard accelerator");
@@ -473,11 +403,6 @@ public sealed partial class WriterPage : BookshelfPage, IGuardsClose
 
     private static int _keysNoted;
 
-    /// <summary>
-    /// Notes the first few writing keys of a run in startup.log, with the
-    /// way each came, so a key that does nothing on someone's PC can be
-    /// told from one that never arrived. Only the shortcut's name.
-    /// </summary>
     private static void NoteKey(string title, string how)
     {
         if (_keysNoted >= 20) return;
@@ -485,7 +410,6 @@ public sealed partial class WriterPage : BookshelfPage, IGuardsClose
         StartupLog.Step($"Writer: “{title}” key, by {how}");
     }
 
-    /// <summary>Esc on the formatting bar goes back to the text.</summary>
     private void OnFormatBarKeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (e.Key != VirtualKey.Escape || FormatBar.IsOpen || Shell.IsFullScreen) return;

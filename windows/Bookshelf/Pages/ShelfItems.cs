@@ -8,10 +8,8 @@ using Microsoft.UI.Xaml.Media;
 
 namespace Bookshelf.Pages;
 
-/// <summary>One book on a shelf, as the shelf page's card shows it.</summary>
 public sealed class EntryItem : INotifyPropertyChanged
 {
-    /// <summary>Card covers are 104 by 156 (2:3).</summary>
     public const int CoverWidth = 104;
 
     private readonly string? _coverPath;
@@ -29,7 +27,6 @@ public sealed class EntryItem : INotifyPropertyChanged
         EmptyNote = entry.Excerpt.Length == 0 ? entry.EmptyNote ?? "" : "";
         _coverPath = entry.CoverPath;
         Initial = Title.TrimStart().Length > 0 ? char.ToUpperInvariant(Title.TrimStart()[0]).ToString() : "";
-        // "Dune. By Frank Herbert. Finished Sep 24, 2026 · 14 days. The spice…", as in the GTK app.
         var by = Author.Length > 0 ? $"By {Author}" : "";
         AutomationName = string.Join(". ", new[] { Title, by, Meta, Excerpt.Length > 0 ? Excerpt : EmptyNote }
             .Select(s => s.TrimEnd('.', ' ')).Where(s => s.Length > 0));
@@ -42,22 +39,17 @@ public sealed class EntryItem : INotifyPropertyChanged
     public string Author { get; }
     public string Meta { get; }
 
-    /// <summary>The dates in small capitals (Narrator reads <see cref="Meta"/>, in the card's name).</summary>
     public string MetaCaps { get; }
 
     public string Excerpt { get; }
     public string EmptyNote { get; }
 
-    /// <summary>The title's first letter, on the stand-in cover.</summary>
     public string Initial { get; }
 
-    /// <summary>What Narrator reads for the card.</summary>
     public string AutomationName { get; }
 
-    /// <summary>Where the card is among the shelf's books ("3 of 12"), from 1.</summary>
     public int Position { get; set; }
 
-    /// <summary>How many books the shelf shows.</summary>
     public int SetSize { get; set; }
 
     public FontFamily HeadingFont => Look.Heading;
@@ -66,11 +58,6 @@ public sealed class EntryItem : INotifyPropertyChanged
     public Visibility ExcerptVisibility => Visible(Excerpt);
     public Visibility EmptyNoteVisibility => Visible(EmptyNote);
 
-    /// <summary>
-    /// The cover, once it's loaded; null shows the stand-in. Asking for it
-    /// starts loading it, so only the cards on screen (and the grid's few
-    /// ahead) read theirs.
-    /// </summary>
     public ImageSource? Cover
     {
         get
@@ -86,7 +73,6 @@ public sealed class EntryItem : INotifyPropertyChanged
 
     public Visibility PlaceholderVisibility => _cover is null ? Visibility.Visible : Visibility.Collapsed;
 
-    /// <summary>Loads the cover in the background (from the cache when it can).</summary>
     private async void LoadCover()
     {
         if (_coverPath is null) return;
@@ -97,13 +83,11 @@ public sealed class EntryItem : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PlaceholderVisibility)));
     }
 
-    /// <summary>What Narrator reads for the card.</summary>
     public override string ToString() => AutomationName;
 
     private static Visibility Visible(string text) => text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 }
 
-/// <summary>The Finished shelf's books of one year, under "2026 · 12 books".</summary>
 public sealed class YearRow(int year, string label)
 {
     public string YearText { get; } = year.ToString(CultureInfo.InvariantCulture);
@@ -113,13 +97,11 @@ public sealed class YearRow(int year, string label)
     public override string ToString() => $"{YearText}, {Label}";
 }
 
-/// <summary>One row of the shelf's grid: up to three cards.</summary>
 public sealed class CardRow(List<EntryItem> cards)
 {
     public List<EntryItem> Cards { get; } = cards;
 }
 
-/// <summary>A year's heading, or a row of cards.</summary>
 public sealed partial class ShelfRowTemplates : DataTemplateSelector
 {
     public DataTemplate? Year { get; set; }
