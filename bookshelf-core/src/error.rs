@@ -57,23 +57,48 @@ fn network_sentence(e: &reqwest::Error) -> String {
     }
     let detail = cause.unwrap_or_else(|| e.without_url_text());
     let lower = detail.to_lowercase();
+    let (service, site) = service_of(e);
 
     if e.is_timeout() {
-        "Open Library took too long to answer. Please try again in a moment".into()
+        format!("{service} took too long to answer. Please try again in a moment")
+    } else if let Some(status) = e.status() {
+        if status == reqwest::StatusCode::TOO_MANY_REQUESTS {
+            format!(
+                "{service} is turning requests away for now (it limits how many \
+                 it answers). Please try again later"
+            )
+        } else {
+            format!("{service} answered with an error ({status}). Please try again later")
+        }
     } else if lower.contains("certificate") || lower.contains("issuer") {
         format!(
-            "couldn't verify Open Library's secure connection ({detail}). Antivirus \
+            "couldn't verify {service}'s secure connection ({detail}). Antivirus \
              software or a network that inspects secure connections can cause this"
         )
     } else if lower.contains("dns") || lower.contains("lookup") || lower.contains("no such host") {
-        format!("couldn't find openlibrary.org ({detail}). Please check the internet connection")
+        format!("couldn't find {site} ({detail}). Please check the internet connection")
     } else if e.is_connect() {
         format!(
-            "couldn't connect to Open Library ({detail}). Please check the internet \
+            "couldn't connect to {service} ({detail}). Please check the internet \
              connection, or whether a firewall is blocking Bookshelf"
         )
     } else {
-        format!("couldn't reach Open Library ({detail})")
+        format!("couldn't reach {service} ({detail})")
+    }
+}
+
+/// Which service a failed request was for, and its site, by the URL's
+/// host (never the rest of the URL, which can hold a search). Open Library
+/// unless it's plainly Google's.
+fn service_of(e: &reqwest::Error) -> (&'static str, &'static str) {
+    let host = e.url().and_then(|u| u.host_str()).unwrap_or_default();
+    let google = ["google.com", "googleapis.com", "googleusercontent.com"]
+        .iter()
+        .any(|d| host == *d || host.ends_with(&format!(".{d}")));
+    if google {
+        ("Google Books", "www.googleapis.com")
+    } else {
+        ("Open Library", "openlibrary.org")
     }
 }
 

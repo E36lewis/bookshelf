@@ -99,7 +99,7 @@ pub(crate) fn run(ctx: &Rc<Ctx>, window: &adw::ApplicationWindow) {
                 _ => {
                     let source = demo_search();
                     let (page, field) =
-                        crate::search::search_page_from(&ctx, &user, ctx.ol.clone(), source);
+                        crate::search::search_page_from(&ctx, &user, ctx.sources.clone(), source);
                     ctx.nav.push(&page);
                     field.set_text("le guin");
                 }

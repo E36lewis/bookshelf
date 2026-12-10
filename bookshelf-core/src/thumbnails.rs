@@ -1,5 +1,6 @@
-//! The search list's cover thumbnails, kept in memory for the session, and
-//! the turns that keep their downloads to a few at a time. Used by
+//! The search list's cover thumbnails, by their image's URL, kept in
+//! memory for the session, and the turns that keep their downloads to a
+//! few at a time. One for both sources: used by `Sources::thumbnail` and
 //! `OpenLibrary::search_thumbnail`.
 
 use std::collections::VecDeque;
@@ -23,7 +24,7 @@ pub(crate) struct Thumbnails {
 /// Oldest first. A short list searched in order: a few hundred at most.
 #[derive(Default)]
 struct Kept {
-    entries: VecDeque<(i64, Option<Vec<u8>>)>,
+    entries: VecDeque<(String, Option<Vec<u8>>)>,
     bytes: usize,
 }
 
@@ -33,19 +34,19 @@ pub(crate) struct Turn<'a>(&'a Thumbnails);
 impl Thumbnails {
     /// `Some(answer)` if this cover was fetched before: its bytes, or None
     /// for no cover.
-    pub(crate) fn get(&self, cover_id: i64) -> Option<Option<Vec<u8>>> {
+    pub(crate) fn get(&self, url: &str) -> Option<Option<Vec<u8>>> {
         let kept = lock(&self.kept);
         kept.entries
             .iter()
-            .find(|(id, _)| *id == cover_id)
+            .find(|(kept, _)| kept == url)
             .map(|(_, bytes)| bytes.clone())
     }
 
     /// Keeps an answer, letting go of the oldest ones past the limits.
-    pub(crate) fn keep(&self, cover_id: i64, bytes: Option<Vec<u8>>) {
+    pub(crate) fn keep(&self, url: &str, bytes: Option<Vec<u8>>) {
         let mut kept = lock(&self.kept);
         let size = bytes.as_ref().map_or(0, Vec::len);
-        if size > MAX_KEPT_BYTES || kept.entries.iter().any(|(id, _)| *id == cover_id) {
+        if size > MAX_KEPT_BYTES || kept.entries.iter().any(|(k, _)| k == url) {
             return;
         }
         while kept.entries.len() >= MAX_KEPT || kept.bytes + size > MAX_KEPT_BYTES {
@@ -55,7 +56,7 @@ impl Thumbnails {
             kept.bytes -= old.as_ref().map_or(0, Vec::len);
         }
         kept.bytes += size;
-        kept.entries.push_back((cover_id, bytes));
+        kept.entries.push_back((url.to_owned(), bytes));
     }
 
     /// Waits until fewer than `MAX_FETCHES` downloads are running.
@@ -69,6 +70,26 @@ impl Thumbnails {
         }
         *fetching += 1;
         Turn(self)
+    }
+
+    /// The kept answer for `url`, or `fetch`'s, kept for next time. The
+    /// fetch waits its turn. An error is not kept: the next ask tries again.
+    pub(crate) fn get_or_fetch(
+        &self,
+        url: &str,
+        fetch: impl FnOnce() -> crate::Result<Option<Vec<u8>>>,
+    ) -> crate::Result<Option<Vec<u8>>> {
+        if let Some(kept) = self.get(url) {
+            return Ok(kept);
+        }
+        let _turn = self.take_turn();
+        // Another thread may have fetched it while this one waited.
+        if let Some(kept) = self.get(url) {
+            return Ok(kept);
+        }
+        let found = fetch()?;
+        self.keep(url, found.clone());
+        Ok(found)
     }
 }
 
@@ -93,31 +114,31 @@ mod tests {
     #[test]
     fn answers_are_kept_within_the_limits() {
         let thumbs = Thumbnails::default();
-        assert_eq!(thumbs.get(1), None);
-        thumbs.keep(1, Some(vec![1; 10]));
-        thumbs.keep(2, None);
-        assert_eq!(thumbs.get(1), Some(Some(vec![1; 10])));
-        assert_eq!(thumbs.get(2), Some(None), "no cover is an answer too");
+        assert_eq!(thumbs.get("1"), None);
+        thumbs.keep("1", Some(vec![1; 10]));
+        thumbs.keep("2", None);
+        assert_eq!(thumbs.get("1"), Some(Some(vec![1; 10])));
+        assert_eq!(thumbs.get("2"), Some(None), "no cover is an answer too");
 
         // Past the byte limit, the oldest go first.
         let big = MAX_KEPT_BYTES / 2;
-        thumbs.keep(3, Some(vec![3; big]));
-        thumbs.keep(4, Some(vec![4; big]));
-        assert_eq!(thumbs.get(1), None);
-        assert_eq!(thumbs.get(2), Some(None), "it took no room");
-        assert!(thumbs.get(3).is_some() && thumbs.get(4).is_some());
+        thumbs.keep("3", Some(vec![3; big]));
+        thumbs.keep("4", Some(vec![4; big]));
+        assert_eq!(thumbs.get("1"), None);
+        assert_eq!(thumbs.get("2"), Some(None), "it took no room");
+        assert!(thumbs.get("3").is_some() && thumbs.get("4").is_some());
         assert!(lock(&thumbs.kept).bytes <= MAX_KEPT_BYTES);
         // Something bigger than the whole budget isn't kept at all.
-        thumbs.keep(5, Some(vec![5; MAX_KEPT_BYTES + 1]));
-        assert_eq!(thumbs.get(5), None);
-        assert!(thumbs.get(4).is_some());
+        thumbs.keep("5", Some(vec![5; MAX_KEPT_BYTES + 1]));
+        assert_eq!(thumbs.get("5"), None);
+        assert!(thumbs.get("4").is_some());
 
         // And past the count limit.
         for id in 100..100 + MAX_KEPT as i64 {
-            thumbs.keep(id, None);
+            thumbs.keep(&id.to_string(), None);
         }
         assert_eq!(lock(&thumbs.kept).entries.len(), MAX_KEPT);
-        assert_eq!(thumbs.get(4), None);
+        assert_eq!(thumbs.get("4"), None);
         assert_eq!(lock(&thumbs.kept).bytes, 0);
     }
 

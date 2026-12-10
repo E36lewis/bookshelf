@@ -91,6 +91,13 @@ const MIGRATIONS: &[&str] = &[
         value TEXT NOT NULL
     );
     "#,
+    // 6: a book's details as the user edited them by hand (#43):
+    // `edited_fields` lists them, comma-separated (`title,cover`; see
+    // edits::BookField), and `edited_at` is when the last one changed.
+    r#"
+    ALTER TABLE books ADD COLUMN edited_fields TEXT NOT NULL DEFAULT '';
+    ALTER TABLE books ADD COLUMN edited_at TEXT;
+    "#,
 ];
 
 pub fn open(path: &Path) -> Result<Connection> {

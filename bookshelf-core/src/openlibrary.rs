@@ -7,13 +7,16 @@ use reqwest::header::{HeaderValue, USER_AGENT};
 use reqwest::redirect;
 use serde_json::Value;
 
-use crate::models::{Book, BookUpdate, NewBook};
+use crate::edits::plain_isbn;
+use crate::models::{Book, BookUpdate, NewBook, Provider};
 use crate::thumbnails::Thumbnails;
 use crate::{covers, Error, Result};
 
+/// Its name, for errors.
+const SOURCE: &str = "Open Library";
 const SEARCH_ENDPOINT: &str = "https://openlibrary.org/search.json";
 const BASE_URL: &str = "https://openlibrary.org";
-const APP_AGENT: &str = concat!("Bookshelf/", env!("CARGO_PKG_VERSION"));
+pub(crate) const APP_AGENT: &str = concat!("Bookshelf/", env!("CARGO_PKG_VERSION"));
 
 /// What a search asks for. `editions` adds the edition that best matches
 /// the query, with the `editions.*` fields: Open Library files editions
@@ -28,11 +31,11 @@ editions.subtitle,editions.cover_i,editions.isbn,editions.publisher";
 const MAX_EDITIONS: &str = "50";
 
 /// Largest response we'll read. Covers are ~20 KB, JSON a few hundred KB.
-const MAX_BODY_BYTES: u64 = 5 * 1024 * 1024;
-const MAX_REDIRECTS: usize = 10;
+pub(crate) const MAX_BODY_BYTES: u64 = 5 * 1024 * 1024;
+pub(crate) const MAX_REDIRECTS: usize = 10;
 
 /// A search-list thumbnail is a medium cover, about 180 px wide and 20 KB.
-const MAX_THUMBNAIL_BYTES: u64 = 512 * 1024;
+pub(crate) const MAX_THUMBNAIL_BYTES: u64 = 512 * 1024;
 const MAX_THUMBNAIL_PIXELS: u64 = 2_000_000;
 
 /// Blocking client: call from a worker thread, never the GTK main thread.
@@ -43,7 +46,7 @@ const MAX_THUMBNAIL_PIXELS: u64 = 2_000_000;
 pub struct OpenLibrary {
     client: Client,
     user_agent: HeaderValue,
-    thumbnails: Arc<Thumbnails>,
+    pub(crate) thumbnails: Arc<Thumbnails>,
 }
 
 impl OpenLibrary {
@@ -84,31 +87,75 @@ impl OpenLibrary {
         }
     }
 
+    /// The contact goes to Open Library alone: a request to any other
+    /// host (an old cover URL from elsewhere) carries the plain agent.
     fn get(&self, url: &str) -> RequestBuilder {
-        self.client
-            .get(url)
-            .header(USER_AGENT, self.user_agent.clone())
+        let agent = if is_open_library_url(url) {
+            self.user_agent.clone()
+        } else {
+            HeaderValue::from_static(APP_AGENT)
+        };
+        self.client.get(url).header(USER_AGENT, agent)
     }
 
     /// Lightweight list search: no descriptions, no cover downloads.
+    /// Open Library answering with an error is an error, not "no books".
     pub fn search(&self, query: &str) -> Result<Vec<NewBook>> {
         if query.trim().is_empty() {
             return Ok(vec![]);
         }
+        self.search_with(&[("q", query)], 12)
+    }
+
+    /// The best match for a saved Open Library book, by its work key: the
+    /// edition with its ISBN if it has one, else the work's best.
+    pub fn find_by_key(&self, work_key: &str, isbn: Option<&str>) -> Result<Option<NewBook>> {
+        if !is_work_key(work_key) {
+            return Ok(None);
+        }
+        let key = format!("key:\"{work_key}\"");
+        let same = |found: Vec<NewBook>| found.into_iter().find(|b| b.external_id == work_key);
+        if let Some(isbn) = isbn.and_then(plain_isbn) {
+            let q = format!("{key} isbn:{isbn}");
+            if let Some(found) = same(self.search_with(&[("q", &q)], 1)?) {
+                return Ok(Some(found));
+            }
+        }
+        Ok(same(self.search_with(&[("q", &key)], 1)?))
+    }
+
+    /// The best match for an ISBN (10 or 13 digits, any spacing).
+    pub fn find_by_isbn(&self, isbn: &str) -> Result<Option<NewBook>> {
+        let Some(isbn) = plain_isbn(isbn) else {
+            return Ok(None);
+        };
+        Ok(self
+            .search_with(&[("q", &format!("isbn:{isbn}"))], 1)?
+            .into_iter()
+            .next())
+    }
+
+    /// The best match for a title and, if known, an author.
+    pub fn find_by_title(&self, title: &str, author: Option<&str>) -> Result<Option<NewBook>> {
+        if title.trim().is_empty() {
+            return Ok(None);
+        }
+        let mut params = vec![("title", title)];
+        if let Some(author) = author.filter(|a| !a.trim().is_empty()) {
+            params.push(("author", author));
+        }
+        Ok(self.search_with(&params, 1)?.into_iter().next())
+    }
+
+    fn search_with(&self, params: &[(&str, &str)], limit: usize) -> Result<Vec<NewBook>> {
+        let limit = limit.to_string();
         let resp = self
             .get(SEARCH_ENDPOINT)
-            .query(&[("q", query), ("limit", "12"), ("fields", SEARCH_FIELDS)])
-            .send()?;
-        if !resp.status().is_success() {
-            return Ok(vec![]);
-        }
-        let json = read_json(resp)?;
-        let docs = json["docs"].as_array().cloned().unwrap_or_default();
-        Ok(docs
-            .iter()
-            .filter(|d| d["key"].as_str().is_some_and(is_work_key)) // unusable without one
-            .map(parse_doc)
-            .collect())
+            .query(params)
+            .query(&[("limit", limit.as_str()), ("fields", SEARCH_FIELDS)])
+            .send()?
+            .error_for_status()?;
+        Ok(parse_search(&read_json(resp, SOURCE)?))
     }
 
     /// Long description for one work. Call once, when a result is picked.
@@ -151,27 +198,17 @@ impl OpenLibrary {
     /// bytes, or None if Open Library has no cover. Kept for the session,
     /// so searching again asks for nothing. At most a few are fetched at
     /// once; more wait their turn. Call from a worker thread.
+    ///
+    /// The same as `Sources::thumbnail` with the cover's URL, which also
+    /// takes Google Books covers; they share what's kept.
     pub fn search_thumbnail(&self, cover_id: i64) -> Result<Option<Vec<u8>>> {
         if cover_id <= 0 {
             return Err(Error::Invalid(format!("not a cover id: {cover_id}")));
         }
-        if let Some(kept) = self.thumbnails.get(cover_id) {
-            return Ok(kept);
-        }
-        let _turn = self.thumbnails.take_turn();
-        // Another thread may have fetched it while this one waited.
-        if let Some(kept) = self.thumbnails.get(cover_id) {
-            return Ok(kept);
-        }
-        let found = match self.fetch_image_capped(&cover_url(cover_id), MAX_THUMBNAIL_BYTES)? {
-            Some((bytes, _)) => {
-                covers::check_size(&bytes, MAX_THUMBNAIL_PIXELS)?;
-                Some(bytes)
-            }
-            None => None,
-        };
-        self.thumbnails.keep(cover_id, found.clone());
-        Ok(found)
+        let url = cover_url(cover_id);
+        self.thumbnails.get_or_fetch(&url, || {
+            thumbnail_of(self.fetch_image_capped(&url, MAX_THUMBNAIL_BYTES)?)
+        })
     }
 
     /// Raw image bytes plus content type, or None on any non-2xx (including
@@ -181,31 +218,15 @@ impl OpenLibrary {
         self.fetch_image_capped(url, MAX_BODY_BYTES)
     }
 
-    fn fetch_image_capped(&self, url: &str, max: u64) -> Result<Option<(Vec<u8>, String)>> {
+    pub(crate) fn fetch_image_capped(
+        &self,
+        url: &str,
+        max: u64,
+    ) -> Result<Option<(Vec<u8>, String)>> {
         if !url.starts_with("https://") {
             return Err(Error::Invalid(format!("not an https url: {url}")));
         }
-        let resp = self.get(url).send()?;
-        if !resp.status().is_success() {
-            return Ok(None);
-        }
-        let content_type = resp
-            .headers()
-            .get(reqwest::header::CONTENT_TYPE)
-            .and_then(|v| v.to_str().ok())
-            .unwrap_or("")
-            .to_owned();
-        // Only plain raster formats: no SVG (an XML document) or anything exotic.
-        let mime = content_type.split(';').next().unwrap_or("").trim();
-        if !matches!(
-            mime,
-            "image/jpeg" | "image/png" | "image/gif" | "image/webp"
-        ) {
-            return Err(Error::Invalid(format!(
-                "not an image ({content_type:?}): {url}"
-            )));
-        }
-        Ok(Some((read_capped(resp, max)?, content_type)))
+        image_body(self.get(url).send()?, url, max)
     }
 
     fn work_json(&self, key: &str) -> Result<Option<Value>> {
@@ -229,8 +250,53 @@ impl OpenLibrary {
         if !resp.status().is_success() {
             return Ok(None);
         }
-        Ok(Some(read_json(resp)?))
+        Ok(Some(read_json(resp, SOURCE)?))
     }
+}
+
+/// An image response's bytes and content type, or None for any non-2xx.
+/// Only plain raster formats, and at most `max` bytes.
+pub(crate) fn image_body(resp: Response, url: &str, max: u64) -> Result<Option<(Vec<u8>, String)>> {
+    if !resp.status().is_success() {
+        return Ok(None);
+    }
+    let content_type = resp
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .to_owned();
+    // Only plain raster formats: no SVG (an XML document) or anything exotic.
+    let mime = content_type.split(';').next().unwrap_or("").trim();
+    if !matches!(
+        mime,
+        "image/jpeg" | "image/png" | "image/gif" | "image/webp"
+    ) {
+        return Err(Error::Invalid(format!(
+            "not an image ({content_type:?}): {url}"
+        )));
+    }
+    Ok(Some((read_capped(resp, max)?, content_type)))
+}
+
+/// A fetched search-list thumbnail, checked to be a small enough image.
+pub(crate) fn thumbnail_of(found: Option<(Vec<u8>, String)>) -> Result<Option<Vec<u8>>> {
+    match found {
+        Some((bytes, _)) => {
+            covers::check_size(&bytes, MAX_THUMBNAIL_PIXELS)?;
+            Ok(Some(bytes))
+        }
+        None => Ok(None),
+    }
+}
+
+/// Whether a URL is Open Library's own (`openlibrary.org` or one of its
+/// subdomains, like `covers.openlibrary.org`).
+fn is_open_library_url(url: &str) -> bool {
+    reqwest::Url::parse(url).is_ok_and(|u| {
+        u.host_str()
+            .is_some_and(|h| h == "openlibrary.org" || h.ends_with(".openlibrary.org"))
+    })
 }
 
 /// Open Library keys look like `/works/OL45804W` or `/books/OL7353617M`.
@@ -249,7 +315,7 @@ fn is_edition_key(key: &str) -> bool {
 }
 
 /// Reads the body, refusing anything over `max` bytes.
-fn read_capped(resp: Response, max: u64) -> Result<Vec<u8>> {
+pub(crate) fn read_capped(resp: Response, max: u64) -> Result<Vec<u8>> {
     if resp.content_length().is_some_and(|n| n > max) {
         return Err(Error::Invalid("response too large".into()));
     }
@@ -261,12 +327,12 @@ fn read_capped(resp: Response, max: u64) -> Result<Vec<u8>> {
     Ok(body)
 }
 
-fn read_json(resp: Response) -> Result<Value> {
+pub(crate) fn read_json(resp: Response, source: &str) -> Result<Value> {
     serde_json::from_slice(&read_capped(resp, MAX_BODY_BYTES)?)
-        .map_err(|e| Error::Invalid(format!("bad response from Open Library: {e}")))
+        .map_err(|e| Error::Invalid(format!("bad response from {source}: {e}")))
 }
 
-fn str_field(j: &Value, key: &str) -> Option<String> {
+pub(crate) fn str_field(j: &Value, key: &str) -> Option<String> {
     j[key]
         .as_str()
         .filter(|s| !s.is_empty())
@@ -274,15 +340,27 @@ fn str_field(j: &Value, key: &str) -> Option<String> {
 }
 
 /// Titles and such: anything longer is surely junk.
-const MAX_FIELD_CHARS: usize = 500;
+pub(crate) const MAX_FIELD_CHARS: usize = crate::edits::MAX_FIELD_CHARS;
 /// Book descriptions: generous, but a multi-megabyte one would bog down the page.
-const MAX_DESCRIPTION_CHARS: usize = 20_000;
+pub(crate) const MAX_DESCRIPTION_CHARS: usize = crate::edits::MAX_DESCRIPTION_CHARS;
 
-fn clip(s: &str, max: usize) -> String {
+pub(crate) fn clip(s: &str, max: usize) -> String {
     match s.char_indices().nth(max) {
         Some((cut, _)) => format!("{}…", &s[..cut]),
         None => s.to_owned(),
     }
+}
+
+/// The books in a `search.json` answer.
+pub(crate) fn parse_search(json: &Value) -> Vec<NewBook> {
+    let docs = json["docs"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or_default();
+    docs.iter()
+        .filter(|d| d["key"].as_str().is_some_and(is_work_key)) // unusable without one
+        .map(parse_doc)
+        .collect()
 }
 
 /// `description` is either a plain string or `{ "type": ..., "value": ... }`.
@@ -312,6 +390,7 @@ fn parse_doc(doc: &Value) -> NewBook {
     let cover_id = cover_of(doc, edition);
 
     NewBook {
+        provider: Provider::OpenLibrary,
         external_id: doc["key"].as_str().unwrap_or_default().to_owned(),
         title: either(str_field, "title").unwrap_or_else(|| "Untitled".into()),
         subtitle: either(str_field, "subtitle"),
@@ -322,6 +401,7 @@ fn parse_doc(doc: &Value) -> NewBook {
         published_date: doc["first_publish_year"].as_i64().map(|y| y.to_string()),
         page_count: doc["number_of_pages_median"].as_i64(),
         cover_url: cover_id.map(cover_url),
+        thumbnail_url: cover_id.map(cover_url),
         cover_id,
         edition_key: edition
             .and_then(|e| e["key"].as_str())
@@ -421,7 +501,7 @@ fn has_isbn(edition: &Value, isbn: &str) -> bool {
 }
 
 /// The strings in an array, joined with commas and clipped.
-fn join_strs(j: &Value, key: &str) -> Option<String> {
+pub(crate) fn join_strs(j: &Value, key: &str) -> Option<String> {
     let parts: Vec<&str> = j[key]
         .as_array()?
         .iter()
@@ -634,6 +714,8 @@ mod tests {
             external_id: "/works/OL21163022W".into(),
             created_at: chrono::Utc::now(),
             updated_at: chrono::Utc::now(),
+            edited: Default::default(),
+            edited_at: None,
         }
     }
 
@@ -691,8 +773,8 @@ mod tests {
         assert!(ol.search_thumbnail(0).is_err());
         assert!(ol.search_thumbnail(-1).is_err());
         // Answers kept earlier are given without a request.
-        ol.thumbnails.keep(7, Some(vec![1, 2, 3]));
-        ol.thumbnails.keep(8, None);
+        ol.thumbnails.keep(&cover_url(7), Some(vec![1, 2, 3]));
+        ol.thumbnails.keep(&cover_url(8), None);
         let other = ol.with_contact(Some("me@example.com"));
         assert_eq!(other.search_thumbnail(7).unwrap(), Some(vec![1, 2, 3]));
         assert_eq!(other.search_thumbnail(8).unwrap(), None);
@@ -709,5 +791,27 @@ mod tests {
         );
         // a header-breaking value is dropped, not sent
         assert_eq!(ol.with_contact(Some("a@b.c\r\nX: y")).user_agent, APP_AGENT);
+    }
+
+    #[test]
+    fn the_contact_goes_to_open_library_alone() {
+        let ol = OpenLibrary::new()
+            .unwrap()
+            .with_contact(Some("me@example.com"));
+        let agent = |url: &str| {
+            let request = ol.get(url).build().unwrap();
+            request.headers()[USER_AGENT].to_str().unwrap().to_owned()
+        };
+        let with = format!("{APP_AGENT} (contact: me@example.com)");
+        assert_eq!(agent("https://openlibrary.org/search.json"), with);
+        assert_eq!(agent("https://covers.openlibrary.org/b/id/1-M.jpg"), with);
+        for elsewhere in [
+            "https://books.google.com/books/content?id=X",
+            "https://www.googleapis.com/books/v1/volumes",
+            "https://openlibrary.org.evil.example/x",
+            "https://archive.org/x.jpg",
+        ] {
+            assert_eq!(agent(elsewhere), APP_AGENT, "{elsewhere}");
+        }
     }
 }

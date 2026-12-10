@@ -409,6 +409,7 @@ impl From<models::NewBook> for SearchResult {
 impl From<SearchResult> for models::NewBook {
     fn from(b: SearchResult) -> Self {
         Self {
+            provider: models::Provider::OpenLibrary,
             external_id: b.external_id,
             title: b.title,
             subtitle: b.subtitle,
@@ -421,6 +422,7 @@ impl From<SearchResult> for models::NewBook {
             cover_url: b.cover_url,
             cover_id: b.cover_id,
             edition_key: b.edition_key,
+            thumbnail_url: None,
         }
     }
 }

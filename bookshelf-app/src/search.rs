@@ -8,6 +8,7 @@ use bookshelf_core::db;
 use bookshelf_core::models::*;
 use bookshelf_core::openlibrary::OpenLibrary;
 use bookshelf_core::service;
+use bookshelf_core::sources::Sources;
 use gtk::{gdk, gio, glib};
 
 use crate::{editor, friendly, plain_toast, Ctx};
@@ -52,7 +53,7 @@ struct Thumbnails {
 struct Ui {
     ctx: Rc<Ctx>,
     user: User,
-    ol: OpenLibrary,
+    sources: Sources,
     source: Source,
     thumbnails: Rc<Thumbnails>,
     list: gtk::ListBox,
@@ -63,16 +64,16 @@ struct Ui {
 pub fn search_page(ctx: &Rc<Ctx>, user: &User) -> adw::NavigationPage {
     // Read fresh: the email may have been changed in settings since `user` was loaded.
     let contact = get_user(&ctx.conn, &user.id).ok().and_then(|u| u.email);
-    let ol = ctx.ol.with_contact(contact.as_deref());
-    let source = Source::open_library(&ol);
-    search_page_from(ctx, user, ol, source).0
+    let sources = ctx.sources.with_contact(contact.as_deref());
+    let source = Source::open_library(sources.open_library());
+    search_page_from(ctx, user, sources, source).0
 }
 
 /// The page, searching `source`, and its search field.
 pub(crate) fn search_page_from(
     ctx: &Rc<Ctx>,
     user: &User,
-    ol: OpenLibrary,
+    sources: Sources,
     source: Source,
 ) -> (adw::NavigationPage, gtk::SearchEntry) {
     let entry = gtk::SearchEntry::builder()
@@ -124,7 +125,7 @@ pub(crate) fn search_page_from(
     let ui = Ui {
         ctx: ctx.clone(),
         user: user.clone(),
-        ol,
+        sources,
         source,
         thumbnails: Rc::default(),
         list,
@@ -279,12 +280,13 @@ fn pick(ui: &Ui, picked: NewBook) {
     ui.spinner.set_spinning(true);
 
     let paths = ui.ctx.paths.clone();
-    let ol = ui.ol.clone();
+    let sources = ui.sources.clone();
     let ui = ui.clone();
     glib::spawn_future_local(async move {
         let saved = gio::spawn_blocking(move || -> Result<Book, String> {
             let conn = db::open(&paths.db_path).map_err(|e| e.to_string())?;
-            service::save_book_from_search(&conn, &ol, &paths, picked).map_err(|e| e.to_string())
+            service::save_book_from_search(&conn, &sources, &paths, picked)
+                .map_err(|e| e.to_string())
         })
         .await;
 

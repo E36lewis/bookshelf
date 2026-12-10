@@ -1,7 +1,8 @@
-use std::io::Write;
+use std::io::{Read, Write};
+use std::path::Path;
 
-use crate::openlibrary::OpenLibrary;
 use crate::paths::AppPaths;
+use crate::sources::Sources;
 use crate::{Error, Result};
 
 /// The most pixels a cover may have. A small file can still decode to
@@ -9,20 +10,93 @@ use crate::{Error, Result};
 /// that checks when it draws (GTK's `load_cover` has the same cap).
 pub const MAX_COVER_PIXELS: u64 = 40_000_000;
 
+/// The largest image file the user can pick as a cover: room for a photo
+/// from a phone.
+pub const MAX_USER_COVER_BYTES: u64 = 20 * 1024 * 1024;
+
 /// Downloads a cover into covers_dir as `<book_id>.<ext>`.
 /// Returns the bare filename to store in `books.cover_path`, or None if the
 /// image host had nothing.
 pub fn download(
-    ol: &OpenLibrary,
+    sources: &Sources,
     paths: &AppPaths,
     book_id: &str,
     cover_url: &str,
 ) -> Result<Option<String>> {
     check_book_id(book_id)?;
-    let Some((bytes, content_type)) = ol.fetch_image(cover_url)? else {
+    let Some((bytes, content_type)) = sources.fetch_image(cover_url)? else {
         return Ok(None);
     };
     store(paths, book_id, &bytes, &content_type).map(Some)
+}
+
+/// Downloads a cover to replace the one a book has, under a name of its
+/// own (`<book_id>-<random>.<ext>`), so the old file stays until the
+/// database has the new one, and no app shows the old one from a cache.
+pub fn download_new(
+    sources: &Sources,
+    paths: &AppPaths,
+    book_id: &str,
+    cover_url: &str,
+) -> Result<Option<String>> {
+    check_book_id(book_id)?;
+    let Some((bytes, _)) = sources.fetch_image(cover_url)? else {
+        return Ok(None);
+    };
+    store_new(paths, book_id, &bytes).map(Some)
+}
+
+/// Saves an image the user picked (or one downloaded by `download_new`)
+/// as a book's new cover, under a new name. The bytes must be a JPEG,
+/// PNG, GIF or WebP of a sane size; the type comes from the bytes, never
+/// a file name. Returns the file name.
+pub fn store_new(paths: &AppPaths, book_id: &str, bytes: &[u8]) -> Result<String> {
+    check_book_id(book_id)?;
+    if bytes.len() as u64 > MAX_USER_COVER_BYTES {
+        return Err(Error::Invalid("that image file is too large".into()));
+    }
+    let ext = match imagesize::image_type(bytes) {
+        Ok(imagesize::ImageType::Jpeg) => "jpg",
+        Ok(imagesize::ImageType::Png) => "png",
+        Ok(imagesize::ImageType::Gif) => "gif",
+        Ok(imagesize::ImageType::Webp) => "webp",
+        _ => {
+            return Err(Error::Invalid(
+                "the cover must be a JPEG, PNG, GIF or WebP image".into(),
+            ))
+        }
+    };
+    check_size(bytes, MAX_COVER_PIXELS)?;
+    let tag = &uuid::Uuid::new_v4().simple().to_string()[..8];
+    let filename = format!("{book_id}-{tag}.{ext}");
+    write_whole(paths, &filename, bytes)?;
+    Ok(filename)
+}
+
+/// Reads an image file the user picked, refusing one over
+/// `MAX_USER_COVER_BYTES`. What it holds is checked by `store_new`.
+pub fn read_image_file(path: &Path) -> Result<Vec<u8>> {
+    let file = std::fs::File::open(path)?;
+    if !file.metadata()?.is_file() {
+        return Err(Error::Invalid("that isn't a file".into()));
+    }
+    let mut bytes = Vec::new();
+    file.take(MAX_USER_COVER_BYTES + 1)
+        .read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > MAX_USER_COVER_BYTES {
+        return Err(Error::Invalid("that image file is too large".into()));
+    }
+    Ok(bytes)
+}
+
+/// Deletes a cover file the book no longer uses. A failure is only
+/// logged: a stray file is harmless.
+pub fn remove(paths: &AppPaths, cover_path: &str) {
+    if let Err(e) = std::fs::remove_file(paths.cover_file(cover_path)) {
+        if e.kind() != std::io::ErrorKind::NotFound {
+            log::warn!("couldn't delete an old cover: {e}");
+        }
+    }
 }
 
 /// The id becomes a filename, so it must not be able to name a path.
@@ -64,7 +138,13 @@ fn store(paths: &AppPaths, book_id: &str, bytes: &[u8], content_type: &str) -> R
         _ => "jpg",
     };
     let filename = format!("{book_id}.{ext}");
-    let target = paths.cover_file(&filename);
+    write_whole(paths, &filename, bytes)?;
+    Ok(filename)
+}
+
+/// Writes `<filename>.part` and renames it into place.
+fn write_whole(paths: &AppPaths, filename: &str, bytes: &[u8]) -> Result<()> {
+    let target = paths.cover_file(filename);
     let part = paths.cover_file(&format!("{filename}.part"));
     let written = std::fs::File::create(&part)
         .and_then(|mut file| {
@@ -76,7 +156,7 @@ fn store(paths: &AppPaths, book_id: &str, bytes: &[u8], content_type: &str) -> R
         let _ = std::fs::remove_file(&part);
         return Err(e.into());
     }
-    Ok(filename)
+    Ok(())
 }
 
 #[cfg(test)]

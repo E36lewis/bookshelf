@@ -19,10 +19,10 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 use bookshelf_core::models::*;
-use bookshelf_core::openlibrary::OpenLibrary;
 use bookshelf_core::paths::AppPaths;
 use bookshelf_core::present::{self, ShelfEntry, ShelfRow, YearHeading};
 use bookshelf_core::rusqlite::Connection;
+use bookshelf_core::sources::Sources;
 use bookshelf_core::{backup, db};
 use gtk::{gdk, gio, glib};
 
@@ -41,7 +41,7 @@ pub(crate) struct Ctx {
     pub(crate) conn: Connection,
     pub(crate) paths: AppPaths,
     pub(crate) nav: adw::NavigationView,
-    pub(crate) ol: OpenLibrary,
+    pub(crate) sources: Sources,
     /// App-wide toasts: they outlive the page that raised them ("Removed · Undo").
     pub(crate) toasts: adw::ToastOverlay,
     /// Reloads the home lists. Set by the home page; used after an Undo.
@@ -91,7 +91,7 @@ fn build_ui(app: &adw::Application) {
         .build();
 
     match open_journal() {
-        Ok((paths, conn, ol)) => {
+        Ok((paths, conn, sources)) => {
             let nav = adw::NavigationView::new();
             let toasts = adw::ToastOverlay::new();
             toasts.set_child(Some(&nav));
@@ -99,7 +99,7 @@ fn build_ui(app: &adw::Application) {
                 conn,
                 paths,
                 nav: nav.clone(),
-                ol,
+                sources,
                 toasts: toasts.clone(),
                 home_refresher: RefCell::default(),
                 covers: RefCell::default(),
@@ -170,7 +170,7 @@ fn build_ui(app: &adw::Application) {
     window.present();
 }
 
-fn open_journal() -> Result<(AppPaths, Connection, OpenLibrary), String> {
+fn open_journal() -> Result<(AppPaths, Connection, Sources), String> {
     let paths = AppPaths::from_env()
         .map_err(|e| format!("Couldn't create the data folder: {}", friendly(&e)))?;
     let conn = db::open(&paths.db_path).map_err(|e| {
@@ -180,9 +180,9 @@ fn open_journal() -> Result<(AppPaths, Connection, OpenLibrary), String> {
             friendly(&e)
         )
     })?;
-    let ol = OpenLibrary::new()
+    let sources = Sources::new()
         .map_err(|e| format!("Couldn't set up the network connection: {}", friendly(&e)))?;
-    Ok((paths, conn, ol))
+    Ok((paths, conn, sources))
 }
 
 /// Shown instead of the app when the journal can't be opened, so the

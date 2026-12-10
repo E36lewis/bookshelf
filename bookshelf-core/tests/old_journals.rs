@@ -4,8 +4,8 @@
 //! wrote, not values written by the code under test.
 
 use bookshelf_core::db;
-use bookshelf_core::models;
 use bookshelf_core::rusqlite::{params, Connection};
+use bookshelf_core::{edits, models};
 use chrono::{DateTime, Duration, NaiveDate, TimeZone, Utc};
 
 fn utc(s: &str) -> DateTime<Utc> {
@@ -97,7 +97,7 @@ fn a_journal_in_the_first_format_is_migrated_and_reads_the_same() {
     let version: i64 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 5);
+    assert_eq!(version, 6);
 
     let user = models::get_user(&conn, "u1").unwrap();
     assert_eq!(user.name, "Ann");
@@ -114,6 +114,11 @@ fn a_journal_in_the_first_format_is_migrated_and_reads_the_same() {
     let book = models::get_book(&conn, "b1").unwrap();
     assert_eq!(book.created_at, utc("2024-07-01T08:00:00.5+00:00"));
     assert_eq!(book.updated_at, utc("2024-07-02T09:30:15.25+00:00"));
+    // Migration 6: an older book is from Open Library, and nothing in it
+    // is the user's edit.
+    assert_eq!(book.source(), models::Provider::OpenLibrary);
+    assert!(book.edited.is_empty());
+    assert_eq!(book.edited_at, None);
 
     let s = models::get_summary(&conn, "m1").unwrap();
     assert_eq!(s.started_on, Some(day(2024, 7, 1)));
@@ -136,6 +141,56 @@ fn a_journal_in_the_first_format_is_migrated_and_reads_the_same() {
     drop(conn);
     let conn = db::open(&path).unwrap();
     assert_eq!(models::get_user(&conn, "u1").unwrap().name, "Ann");
+}
+
+/// A migrated journal's books can be edited by hand, and a Google Books
+/// book saved beside an Open Library one with the same id; both last.
+#[test]
+fn a_migrated_journal_keeps_edits_and_sources() {
+    let dir = tempfile::tempdir().unwrap();
+    let paths = bookshelf_core::paths::AppPaths::in_dir(dir.path()).unwrap();
+    Connection::open(&paths.db_path)
+        .unwrap()
+        .execute_batch(FORMAT_1)
+        .unwrap();
+    let conn = db::open(&paths.db_path).unwrap();
+
+    let edit = edits::BookEdit {
+        title: "Dune".into(),
+        author: Some("F. Herbert".into()),
+        ..Default::default()
+    };
+    edits::edit_book(&conn, &paths, "b1", &edit).unwrap();
+    let google = models::find_or_create_book(
+        &conn,
+        &models::NewBook {
+            provider: models::Provider::GoogleBooks,
+            external_id: "OL1W".into(), // the same id, from another source
+            title: "Dune".into(),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_ne!(google.id, "b1");
+    drop(conn);
+
+    let conn = db::open(&paths.db_path).unwrap();
+    let book = models::get_book(&conn, "b1").unwrap();
+    assert_eq!(book.author.as_deref(), Some("F. Herbert"));
+    assert_eq!(book.edited.fields(), [edits::BookField::Author]);
+    assert!(book.edited_at.is_some());
+    let (stored, provider): (String, i64) = conn
+        .query_row(
+            "SELECT edited_fields, provider FROM books WHERE id = ?1",
+            [&google.id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!((stored.as_str(), provider), ("", 1));
+    assert_eq!(
+        models::get_book(&conn, &google.id).unwrap().source(),
+        models::Provider::GoogleBooks
+    );
 }
 
 #[test]

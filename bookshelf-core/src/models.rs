@@ -5,11 +5,50 @@ use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::edits::EditedFields;
 use crate::{Error, Result};
 
 /// Value of the Rails `provider` enum for Open Library.
 /// TODO: confirm against the Rails Book model when we migrate data.
 pub const PROVIDER_OPEN_LIBRARY: i32 = 0;
+/// Google Books. The Rails import defines no other value (it reads the
+/// column as a number and defaults a missing one to 0), so 1 is free.
+pub const PROVIDER_GOOGLE_BOOKS: i32 = 1;
+
+/// Where a book's details came from: the `provider` column.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Provider {
+    #[default]
+    OpenLibrary,
+    GoogleBooks,
+}
+
+impl Provider {
+    /// The value kept in `books.provider`.
+    pub fn as_stored(self) -> i32 {
+        match self {
+            Provider::OpenLibrary => PROVIDER_OPEN_LIBRARY,
+            Provider::GoogleBooks => PROVIDER_GOOGLE_BOOKS,
+        }
+    }
+
+    /// A stored value read back. Anything unknown (none is written) reads
+    /// as Open Library, where every older book came from.
+    pub fn from_stored(n: i32) -> Self {
+        match n {
+            PROVIDER_GOOGLE_BOOKS => Provider::GoogleBooks,
+            _ => Provider::OpenLibrary,
+        }
+    }
+
+    /// Its name for people: "Open Library", "Google Books".
+    pub fn name(self) -> &'static str {
+        match self {
+            Provider::OpenLibrary => "Open Library",
+            Provider::GoogleBooks => "Google Books",
+        }
+    }
+}
 
 /// Default accent color: the link blue from the shared palette.
 pub const DEFAULT_ACCENT: &str = "#2d71e5";
@@ -305,9 +344,13 @@ pub fn update_settings(conn: &Connection, s: &UserSettings) -> Result<()> {
 
 // ---------------------------------------------------------------- books
 
-/// A book as returned by Open Library search (nothing saved yet).
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+/// A book as returned by a search (nothing saved yet).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct NewBook {
+    /// Where it was found. `external_id` is that source's id: an Open
+    /// Library work key, or a Google Books volume id.
+    #[serde(default)]
+    pub provider: Provider,
     pub external_id: String,
     pub title: String,
     pub subtitle: Option<String>,
@@ -326,6 +369,29 @@ pub struct NewBook {
     /// Not stored: the work (`external_id`) is what identifies a book.
     #[serde(default)]
     pub edition_key: Option<String>,
+    /// A small cover for the search list (https, on the source's image
+    /// host), for `Sources::thumbnail`. Not stored.
+    #[serde(default)]
+    pub thumbnail_url: Option<String>,
+}
+
+impl NewBook {
+    /// How many details it has, for keeping the fuller of two copies.
+    pub fn filled(&self) -> usize {
+        [
+            self.subtitle.is_some(),
+            self.author.is_some(),
+            self.isbn.is_some(),
+            self.publisher.is_some(),
+            self.description.is_some(),
+            self.published_date.is_some(),
+            self.page_count.is_some(),
+            self.cover_url.is_some(),
+        ]
+        .into_iter()
+        .filter(|&has| has)
+        .count()
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -345,10 +411,20 @@ pub struct Book {
     pub external_id: String,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    /// The details the user changed by hand. Nothing fetched later
+    /// replaces them unless the user picks it (`edits::apply_match`).
+    pub edited: EditedFields,
+    /// When the user last changed one, while any is still theirs.
+    pub edited_at: Option<DateTime<Utc>>,
 }
 
 impl Book {
-    fn from_row(r: &Row) -> rusqlite::Result<Self> {
+    /// Where its details came from.
+    pub fn source(&self) -> Provider {
+        Provider::from_stored(self.provider)
+    }
+
+    pub(crate) fn from_row(r: &Row) -> rusqlite::Result<Self> {
         Ok(Self {
             id: r.get("id")?,
             title: r.get("title")?,
@@ -365,6 +441,8 @@ impl Book {
             external_id: r.get("external_id")?,
             created_at: r.get("created_at")?,
             updated_at: r.get("updated_at")?,
+            edited: EditedFields::from_stored(&r.get::<_, String>("edited_fields")?),
+            edited_at: r.get("edited_at")?,
         })
     }
 }
@@ -380,7 +458,7 @@ pub fn find_or_create_book(conn: &Connection, nb: &NewBook) -> Result<Book> {
     let existing = conn
         .query_row(
             "SELECT * FROM books WHERE provider = ?1 AND external_id = ?2",
-            params![PROVIDER_OPEN_LIBRARY, nb.external_id],
+            params![nb.provider.as_stored(), nb.external_id],
             Book::from_row,
         )
         .optional()?;
@@ -406,7 +484,7 @@ pub fn find_or_create_book(conn: &Connection, nb: &NewBook) -> Result<Book> {
             nb.published_date,
             nb.page_count,
             nb.cover_url,
-            PROVIDER_OPEN_LIBRARY,
+            nb.provider.as_stored(),
             nb.external_id,
             now
         ],
@@ -415,7 +493,8 @@ pub fn find_or_create_book(conn: &Connection, nb: &NewBook) -> Result<Book> {
 }
 
 /// Fields from a refresh. `None` means "leave what we have", so a partial
-/// response from Open Library never blanks out existing data.
+/// response from Open Library never blanks out existing data. Fields the
+/// user edited are always left as they are.
 #[derive(Debug, Clone, Default)]
 pub struct BookUpdate {
     pub title: Option<String>,
@@ -429,17 +508,33 @@ pub struct BookUpdate {
 }
 
 pub fn update_book_details(conn: &Connection, id: &str, u: &BookUpdate) -> Result<()> {
-    conn.execute(
+    // One statement, so an edit made while the refresh was out fetching
+    // is still seen here.
+    let sql = format!(
         "UPDATE books SET
-            title = COALESCE(?2, title),
-            subtitle = COALESCE(?3, subtitle),
-            description = COALESCE(?4, description),
-            published_date = COALESCE(?5, published_date),
-            page_count = COALESCE(?6, page_count),
-            publisher = COALESCE(?7, publisher),
-            cover_url = COALESCE(cover_url, ?8),
+            title = {},
+            subtitle = {},
+            description = {},
+            published_date = {},
+            page_count = {},
+            publisher = {},
+            cover_url = {},
             updated_at = ?9
          WHERE id = ?1",
+        unless_edited("title", "title", "COALESCE(?2, title)"),
+        unless_edited("subtitle", "subtitle", "COALESCE(?3, subtitle)"),
+        unless_edited("description", "description", "COALESCE(?4, description)"),
+        unless_edited(
+            "published_date",
+            "published_date",
+            "COALESCE(?5, published_date)"
+        ),
+        unless_edited("page_count", "page_count", "COALESCE(?6, page_count)"),
+        unless_edited("publisher", "publisher", "COALESCE(?7, publisher)"),
+        unless_edited("cover", "cover_url", "COALESCE(cover_url, ?8)"),
+    );
+    conn.execute(
+        &sql,
         params![
             id,
             u.title,
@@ -455,20 +550,37 @@ pub fn update_book_details(conn: &Connection, id: &str, u: &BookUpdate) -> Resul
     Ok(())
 }
 
-/// Books with a cover to download: a cover_url but no local file yet.
+/// SQL for a column's new value: `value`, unless the user edited `field`
+/// (its name in `edited_fields`), when `column` keeps what it has. The
+/// names are this file's own constants, never input.
+fn unless_edited(field: &str, column: &str, value: &str) -> String {
+    format!(
+        "CASE WHEN instr(',' || edited_fields || ',', ',{field},') > 0 \
+         THEN {column} ELSE {value} END"
+    )
+}
+
+/// Books with a cover to download: a cover_url but no local file yet, and
+/// no cover the user set (or removed) by hand.
 pub fn books_missing_covers(conn: &Connection) -> Result<Vec<Book>> {
-    let mut stmt =
-        conn.prepare("SELECT * FROM books WHERE cover_path IS NULL AND cover_url IS NOT NULL")?;
+    let mut stmt = conn.prepare(
+        "SELECT * FROM books WHERE cover_path IS NULL AND cover_url IS NOT NULL
+         AND instr(',' || edited_fields || ',', ',cover,') = 0",
+    )?;
     let rows = stmt.query_map([], Book::from_row)?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
-pub fn set_cover_path(conn: &Connection, id: &str, cover_path: &str) -> Result<()> {
-    conn.execute(
-        "UPDATE books SET cover_path = ?2, updated_at = ?3 WHERE id = ?1",
+/// Records a downloaded cover. A cover the user set or removed by hand
+/// meanwhile is kept: returns whether this one was recorded (if not, the
+/// caller deletes the file: `service::record_cover` does both).
+pub fn set_cover_path(conn: &Connection, id: &str, cover_path: &str) -> Result<bool> {
+    let changed = conn.execute(
+        "UPDATE books SET cover_path = ?2, updated_at = ?3
+         WHERE id = ?1 AND instr(',' || edited_fields || ',', ',cover,') = 0",
         params![id, cover_path, Utc::now()],
     )?;
-    Ok(())
+    Ok(changed > 0)
 }
 
 // ------------------------------------------------------------ summaries

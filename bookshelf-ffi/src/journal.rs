@@ -11,9 +11,9 @@
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use bookshelf_core::models::{self, SummaryInput};
-use bookshelf_core::openlibrary::OpenLibrary;
 use bookshelf_core::paths::{self, AppPaths};
 use bookshelf_core::rusqlite::Connection;
+use bookshelf_core::sources::Sources;
 use bookshelf_core::{backup, db, export, present, service, writer};
 use chrono::NaiveDate;
 
@@ -38,7 +38,7 @@ const MAX_QUERY_CHARS: usize = 300;
 pub struct Journal {
     conn: Mutex<Connection>,
     paths: AppPaths,
-    ol: OpenLibrary,
+    sources: Sources,
 }
 
 /// An entry that was just removed, kept whole (same id, dates and text) so
@@ -356,8 +356,9 @@ impl Journal {
         if query.chars().nth(MAX_QUERY_CHARS).is_some() {
             return Err(invalid("that search is too long"));
         }
-        let ol = self.client_for(&user_id)?;
-        Ok(ol
+        let sources = self.client_for(&user_id)?;
+        Ok(sources
+            .open_library()
             .search(query)?
             .into_iter()
             .map(SearchResult::from)
@@ -376,8 +377,8 @@ impl Journal {
         cover_id: i64,
     ) -> Result<Option<Vec<u8>>> {
         validate::id(&user_id)?;
-        let ol = self.client_for(&user_id)?;
-        Ok(ol.search_thumbnail(cover_id)?)
+        let sources = self.client_for(&user_id)?;
+        Ok(sources.open_library().search_thumbnail(cover_id)?)
     }
 
     /// Saves a picked search result as a book (the same book again if it
@@ -387,17 +388,18 @@ impl Journal {
     pub fn save_search_result(&self, user_id: String, result: SearchResult) -> Result<BookInfo> {
         validate::id(&user_id)?;
         result.validate()?;
-        let ol = self.client_for(&user_id)?;
+        let sources = self.client_for(&user_id)?;
         // Network, without the lock. A result that already has its
         // description (a fixture, or a re-save) asks for nothing.
-        let picked = service::fetch_book_details(&ol, result.into());
+        let picked = service::fetch_book_details(&sources, result.into());
         let mut book = models::find_or_create_book(&self.conn(), &picked)?;
         // Network again, without the lock. No cover URL, no request.
         let cover = service::missing_cover_url(&book)
-            .and_then(|url| service::download_cover(&ol, &self.paths, &book.id, url));
+            .and_then(|url| service::download_cover(&sources, &self.paths, &book.id, url));
         if let Some(file) = cover {
-            models::set_cover_path(&self.conn(), &book.id, &file)?;
-            book.cover_path = Some(file);
+            if service::record_cover(&self.conn(), &self.paths, &book.id, &file)? {
+                book.cover_path = Some(file);
+            }
         }
         Ok(BookInfo::new(book, &self.paths))
     }
@@ -465,11 +467,11 @@ impl Journal {
 impl Journal {
     fn open(paths: AppPaths) -> Result<Arc<Self>> {
         let conn = db::open(&paths.db_path)?;
-        let ol = OpenLibrary::new()?;
+        let sources = Sources::new()?;
         Ok(Arc::new(Self {
             conn: Mutex::new(conn),
             paths,
-            ol,
+            sources,
         }))
     }
 
@@ -488,9 +490,9 @@ impl Journal {
 
     /// The Open Library client, sending the profile's contact email. The
     /// lock is held just long enough to read it.
-    fn client_for(&self, user_id: &str) -> Result<OpenLibrary> {
+    fn client_for(&self, user_id: &str) -> Result<Sources> {
         let email = models::get_user(&self.conn(), user_id)?.email;
-        Ok(self.ol.with_contact(email.as_deref()))
+        Ok(self.sources.with_contact(email.as_deref()))
     }
 }
 

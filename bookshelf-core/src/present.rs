@@ -329,6 +329,8 @@ mod tests {
                 external_id: "/works/OL1W".into(),
                 created_at: t,
                 updated_at: t,
+                edited: Default::default(),
+                edited_at: None,
             },
         }
     }
