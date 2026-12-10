@@ -1,0 +1,364 @@
+{
+ "entities": {
+  "wd:Q190192": {
+   "uri": "wd:Q190192",
+   "wdId": "Q190192",
+   "type": "work",
+   "originalLang": "en-us",
+   "labels": {
+    "en": "Dune"
+   },
+   "descriptions": {
+    "en": "1965 science fiction novel by Frank Herbert"
+   },
+   "claims": {
+    "wdt:P31": [
+     "wd:Q7725634"
+    ],
+    "wdt:P577": [
+     "1965"
+    ],
+    "wdt:P648": [
+     "OL893527W",
+     "OL893415W",
+     "OL893461W"
+    ],
+    "wdt:P50": [
+     "wd:Q7934"
+    ],
+    "wdt:P1476": [
+     "Dune"
+    ]
+   },
+   "image": {
+    "url": "/img/entities/a936e0978d400fb13e0c0a2527d345a56b799e54"
+   },
+   "sitelinks": {
+    "enwiki": {
+     "title": "Dune (novel)",
+     "badges": []
+    }
+   }
+  },
+  "wd:Q437383": {
+   "uri": "wd:Q437383",
+   "wdId": "Q437383",
+   "type": "work",
+   "originalLang": "en",
+   "labels": {
+    "en": "Dune Messiah"
+   },
+   "descriptions": {
+    "en": "1969 novel by Frank Herbert"
+   },
+   "claims": {
+    "wdt:P31": [
+     "wd:Q7725634"
+    ],
+    "wdt:P577": [
+     "1969"
+    ],
+    "wdt:P648": [
+     "OL893526W",
+     "OL26416476W"
+    ],
+    "wdt:P50": [
+     "wd:Q7934"
+    ],
+    "wdt:P1476": [
+     "Dune Messiah",
+     "デューン砂漠の救世主"
+    ]
+   },
+   "image": {
+    "url": "/img/entities/7a7bd155f1d3fdabac10564adaefface13635039"
+   },
+   "sitelinks": {
+    "enwiki": {
+     "title": "Dune Messiah",
+     "badges": []
+    }
+   }
+  },
+  "wd:Q437365": {
+   "uri": "wd:Q437365",
+   "wdId": "Q437365",
+   "type": "work",
+   "originalLang": "en",
+   "labels": {
+    "en": "Children of Dune"
+   },
+   "descriptions": {
+    "en": "1976 novel by Frank Herbert"
+   },
+   "claims": {
+    "wdt:P31": [
+     "wd:Q7725634"
+    ],
+    "wdt:P577": [
+     "1976-04"
+    ],
+    "wdt:P648": [
+     "OL893516W",
+     "OL7502060M"
+    ],
+    "wdt:P50": [
+     "wd:Q7934"
+    ],
+    "wdt:P1476": [
+     "Children of Dune",
+     "Les Enfants de Dune",
+     "Hijos de Dune"
+    ]
+   },
+   "image": {
+    "url": "/img/entities/f42728c3a4a0732a978c40f8cb3f1fea2941c38f"
+   },
+   "sitelinks": {
+    "enwiki": {
+     "title": "Children of Dune",
+     "badges": []
+    }
+   }
+  },
+  "wd:Q282814": {
+   "uri": "wd:Q282814",
+   "wdId": "Q282814",
+   "type": "work",
+   "originalLang": "en",
+   "labels": {
+    "en": "Chapterhouse: Dune"
+   },
+   "descriptions": {
+    "en": "1985 novel by Frank Herbert"
+   },
+   "claims": {
+    "wdt:P31": [
+     "wd:Q7725634"
+    ],
+    "wdt:P577": [
+     "1985-03"
+    ],
+    "wdt:P648": [
+     "OL893508W"
+    ],
+    "wdt:P50": [
+     "wd:Q7934"
+    ],
+    "wdt:P1476": [
+     "Chapterhouse: Dune"
+    ]
+   },
+   "image": {
+    "url": "/img/entities/bf8e63f674a81c1785cebdaaa8be37246526db8f"
+   },
+   "sitelinks": {
+    "enwiki": {
+     "title": "Chapterhouse: Dune",
+     "badges": []
+    }
+   }
+  },
+  "wd:Q437353": {
+   "uri": "wd:Q437353",
+   "wdId": "Q437353",
+   "type": "work",
+   "originalLang": "en",
+   "labels": {
+    "en": "Heretics of Dune"
+   },
+   "descriptions": {
+    "en": "1984 novel by Frank Herbert"
+   },
+   "claims": {
+    "wdt:P31": [
+     "wd:Q7725634"
+    ],
+    "wdt:P577": [
+     "1984-03"
+    ],
+    "wdt:P648": [
+     "OL893502W"
+    ],
+    "wdt:P50": [
+     "wd:Q7934"
+    ],
+    "wdt:P1476": [
+     "Heretics of Dune",
+     "デューン砂漠の異端者"
+    ]
+   },
+   "image": {
+    "url": "/img/entities/51eeabb823c5ebad39ad6b2137c105fc798a3d12"
+   },
+   "sitelinks": {
+    "enwiki": {
+     "title": "Heretics of Dune",
+     "badges": []
+    }
+   }
+  },
+  "wd:Q401619": {
+   "uri": "wd:Q401619",
+   "wdId": "Q401619",
+   "type": "work",
+   "originalLang": "en",
+   "labels": {
+    "en": "God Emperor of Dune"
+   },
+   "descriptions": {
+    "en": "1981 novel by Frank Herbert"
+   },
+   "claims": {
+    "wdt:P31": [
+     "wd:Q7725634"
+    ],
+    "wdt:P577": [
+     "1981-05"
+    ],
+    "wdt:P648": [
+     "OL893515W"
+    ],
+    "wdt:P50": [
+     "wd:Q7934"
+    ],
+    "wdt:P1476": [
+     "God Emperor of Dune",
+     "デューン砂漠の神皇帝"
+    ]
+   },
+   "image": {
+    "url": "/img/entities/2585f8591733809969b4205c3066adcaeaaeb963"
+   },
+   "sitelinks": {
+    "enwiki": {
+     "title": "God Emperor of Dune",
+     "badges": []
+    }
+   }
+  },
+  "wd:Q3212482": {
+   "uri": "wd:Q3212482",
+   "wdId": "Q3212482",
+   "type": "work",
+   "originalLang": "en",
+   "labels": {
+    "en": "The Road to Dune"
+   },
+   "descriptions": {
+    "en": "2005 written work collection"
+   },
+   "claims": {
+    "wdt:P31": [
+     "wd:Q7725634"
+    ],
+    "wdt:P577": [
+     "2005"
+    ],
+    "wdt:P648": [
+     "OL893474W"
+    ],
+    "wdt:P50": [
+     "wd:Q7934",
+     "wd:Q711137",
+     "wd:Q339577"
+    ],
+    "wdt:P1476": [
+     "The Road to Dune",
+     "デューンへの道"
+    ]
+   },
+   "image": {
+    "url": "/img/entities/a9dcca8f6859577c40453f5cc9bab2a010a6d60b"
+   },
+   "sitelinks": {
+    "enwiki": {
+     "title": "The Road to Dune",
+     "badges": []
+    }
+   }
+  },
+  "wd:Q5306564": {
+   "uri": "wd:Q5306564",
+   "wdId": "Q5306564",
+   "type": "work",
+   "originalLang": "en",
+   "labels": {
+    "en": "Dreamer of Dune"
+   },
+   "descriptions": {
+    "en": "book by Brian Herbert"
+   },
+   "claims": {
+    "wdt:P31": [
+     "wd:Q47461344"
+    ],
+    "wdt:P577": [
+     "2003"
+    ],
+    "wdt:P50": [
+     "wd:Q711137"
+    ],
+    "wdt:P1476": [
+     "Dreamer of Dune: The Biography of Frank Herbert"
+    ],
+    "wdt:P1680": [
+     "The Biography of Frank Herbert"
+    ]
+   },
+   "image": {
+    "url": "/img/entities/f7209039f5e587e3659740ea70a5ff5fb30a48ca"
+   },
+   "sitelinks": {
+    "enwiki": {
+     "title": "Dreamer of Dune",
+     "badges": []
+    }
+   }
+  },
+  "wd:Q141305742": {
+   "uri": "wd:Q141305742",
+   "wdId": "Q141305742",
+   "type": "work",
+   "originalLang": "en",
+   "labels": {
+    "en": "Dune"
+   },
+   "descriptions": {
+    "en": "2007 full-cast audiobook of Frank Herbert's novel"
+   },
+   "claims": {
+    "wdt:P31": [
+     "wd:Q47461344"
+    ],
+    "wdt:P50": [
+     "wd:Q7934"
+    ]
+   },
+   "sitelinks": {
+    "enwiki": {
+     "title": "Dune (audiobook)",
+     "badges": []
+    }
+   }
+  },
+  "inv:bb44c0ccdc5f74241cc67a75f86e4a05": {
+   "uri": "inv:bb44c0ccdc5f74241cc67a75f86e4a05",
+   "invId": "bb44c0ccdc5f74241cc67a75f86e4a05",
+   "type": "work",
+   "labels": {
+    "en": "Dune : Frank Herbert"
+   },
+   "claims": {
+    "wdt:P31": [
+     "wd:Q47461344"
+    ],
+    "wdt:P50": [
+     "wd:Q6162227"
+    ]
+   },
+   "image": {}
+  }
+ },
+ "redirects": {}
+}

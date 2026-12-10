@@ -1,0 +1,47 @@
+{
+ "entities": {
+  "wd:Q232772": {
+   "uri": "wd:Q232772",
+   "wdId": "Q232772",
+   "labels": {
+    "en": "Susanna Clarke"
+   }
+  },
+  "wd:Q7934": {
+   "uri": "wd:Q7934",
+   "wdId": "Q7934",
+   "labels": {
+    "en": "Frank Herbert"
+   }
+  },
+  "wd:Q711137": {
+   "uri": "wd:Q711137",
+   "wdId": "Q711137",
+   "labels": {
+    "en": "Brian Herbert"
+   }
+  },
+  "wd:Q339577": {
+   "uri": "wd:Q339577",
+   "wdId": "Q339577",
+   "labels": {
+    "en": "Kevin J. Anderson"
+   }
+  },
+  "wd:Q6162227": {
+   "uri": "wd:Q6162227",
+   "wdId": "Q6162227",
+   "labels": {
+    "en": "Jason Clarke"
+   }
+  },
+  "wd:Q6788653": {
+   "uri": "wd:Q6788653",
+   "wdId": "Q6788653",
+   "labels": {
+    "en": "Matt Forbeck"
+   }
+  }
+ },
+ "redirects": {}
+}

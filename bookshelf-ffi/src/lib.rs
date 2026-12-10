@@ -46,8 +46,8 @@ pub enum CoreError {
         /// The sentence to show.
         message: String,
     },
-    /// Open Library or Google Books couldn't be reached, or answered
-    /// with an error.
+    /// A book source (Open Library, Inventaire, a backup) couldn't be
+    /// reached, or answered with an error.
     #[error("{message}")]
     Network {
         /// The sentence to show.

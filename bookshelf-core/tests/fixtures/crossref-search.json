@@ -1,0 +1,59 @@
+{
+ "status": "ok",
+ "message-type": "work-list",
+ "message-version": "1.0.0",
+ "message": {
+  "total-results": 1,
+  "items": [
+   {
+    "DOI": "10.4324/9781315815527",
+    "type": "book",
+    "title": [
+     "Cities and Development"
+    ],
+    "author": [
+     {
+      "given": "Sean",
+      "family": "Fox",
+      "sequence": "first",
+      "role": [
+       {
+        "vocabulary": "crossref",
+        "role": "author"
+       }
+      ]
+     },
+     {
+      "given": "Tom",
+      "family": "Goodfellow",
+      "sequence": "additional",
+      "role": [
+       {
+        "vocabulary": "crossref",
+        "role": "author"
+       }
+      ]
+     }
+    ],
+    "publisher": "Routledge",
+    "ISBN": [
+     "9781315815527"
+    ],
+    "issued": {
+     "date-parts": [
+      [
+       2016,
+       2,
+       11
+      ]
+     ]
+    }
+   }
+  ],
+  "items-per-page": 3,
+  "query": {
+   "start-index": 0,
+   "search-terms": null
+  }
+ }
+}

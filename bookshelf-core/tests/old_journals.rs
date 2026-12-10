@@ -97,7 +97,7 @@ fn a_journal_in_the_first_format_is_migrated_and_reads_the_same() {
     let version: i64 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 6);
+    assert_eq!(version, 7);
 
     let user = models::get_user(&conn, "u1").unwrap();
     assert_eq!(user.name, "Ann");
@@ -110,6 +110,11 @@ fn a_journal_in_the_first_format_is_migrated_and_reads_the_same() {
     assert_eq!(settings.date_format, "long");
     assert_eq!(settings.accent, "#2d71e5");
     assert_eq!(settings.writing_size, 14);
+    // Migration 7: the profile searches the usual sources.
+    assert_eq!(
+        models::search_sources(&conn, "u1").unwrap(),
+        models::Provider::usual()
+    );
 
     let book = models::get_book(&conn, "b1").unwrap();
     assert_eq!(book.created_at, utc("2024-07-01T08:00:00.5+00:00"));
@@ -143,7 +148,7 @@ fn a_journal_in_the_first_format_is_migrated_and_reads_the_same() {
     assert_eq!(models::get_user(&conn, "u1").unwrap().name, "Ann");
 }
 
-/// A migrated journal's books can be edited by hand, and a Google Books
+/// A migrated journal's books can be edited by hand, and an Inventaire
 /// book saved beside an Open Library one with the same id; both last.
 #[test]
 fn a_migrated_journal_keeps_edits_and_sources() {
@@ -161,17 +166,17 @@ fn a_migrated_journal_keeps_edits_and_sources() {
         ..Default::default()
     };
     edits::edit_book(&conn, &paths, "b1", &edit).unwrap();
-    let google = models::find_or_create_book(
+    let inventaire = models::find_or_create_book(
         &conn,
         &models::NewBook {
-            provider: models::Provider::GoogleBooks,
+            provider: models::Provider::Inventaire,
             external_id: "OL1W".into(), // the same id, from another source
             title: "Dune".into(),
             ..Default::default()
         },
     )
     .unwrap();
-    assert_ne!(google.id, "b1");
+    assert_ne!(inventaire.id, "b1");
     drop(conn);
 
     let conn = db::open(&paths.db_path).unwrap();
@@ -182,14 +187,14 @@ fn a_migrated_journal_keeps_edits_and_sources() {
     let (stored, provider): (String, i64) = conn
         .query_row(
             "SELECT edited_fields, provider FROM books WHERE id = ?1",
-            [&google.id],
+            [&inventaire.id],
             |r| Ok((r.get(0)?, r.get(1)?)),
         )
         .unwrap();
     assert_eq!((stored.as_str(), provider), ("", 1));
     assert_eq!(
-        models::get_book(&conn, &google.id).unwrap().source(),
-        models::Provider::GoogleBooks
+        models::get_book(&conn, &inventaire.id).unwrap().source(),
+        models::Provider::Inventaire
     );
 }
 

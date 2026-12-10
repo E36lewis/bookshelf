@@ -4,7 +4,7 @@
 //! Each job is built from network steps, which never see the database, and
 //! database steps, which never wait on the network. The macOS and Windows
 //! apps share one connection behind a lock and take it only for the
-//! database steps, so a slow Open Library or Google Books never holds up
+//! database steps, so a slow book source never holds up
 //! the journal:
 //!
 //! - save a search result: [`fetch_book_details`], then

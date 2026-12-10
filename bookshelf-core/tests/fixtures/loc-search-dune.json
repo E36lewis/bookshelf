@@ -1,0 +1,134 @@
+{
+ "results": [
+  {
+   "date": "1828",
+   "id": "http://www.loc.gov/item/07016034/",
+   "number_lccn": [
+    "07016034"
+   ],
+   "original_format": [
+    "book"
+   ],
+   "title": "Herbert Lacy.",
+   "url": "https://www.loc.gov/item/07016034/",
+   "item": {
+    "contributors": [
+     "Lister, T. H. (Thomas Henry), 1800-1842."
+    ],
+    "created_published": [
+     "Philadelphia, Carey, Lea & Carey, 1828."
+    ],
+    "date": "1828",
+    "medium": [
+     "2 v. in 1. 18 cm."
+    ],
+    "title": "Herbert Lacy."
+   }
+  },
+  {
+   "date": "1907",
+   "id": "http://www.loc.gov/item/07032038/",
+   "number_lccn": [
+    "07032038"
+   ],
+   "original_format": [
+    "book"
+   ],
+   "title": "Herbert Spencer and scientific education,",
+   "url": "https://www.loc.gov/item/07032038/",
+   "item": {
+    "contributors": [
+     "Compayré, Gabriel, 1843-1913.",
+     "Findlay, Maria E., [from old catalog] tr."
+    ],
+    "created_published": [
+     "New York, T. Y. Crowell & co. [1907]"
+    ],
+    "date": "1907",
+    "medium": [
+     "2 p.l., iii-ix 119 p. front. (port.) 20 cm."
+    ],
+    "title": "Herbert Spencer and scientific education,"
+   }
+  },
+  {
+   "date": "1917",
+   "id": "http://www.loc.gov/item/17030260/",
+   "number_lccn": [
+    "17030260"
+   ],
+   "original_format": [
+    "book"
+   ],
+   "title": "The poems of Frank Dempster Sherman,",
+   "url": "https://www.loc.gov/item/17030260/",
+   "item": {
+    "contributors": [
+     "Sherman, Frank Dempster, 1860-1916.",
+     "Scollard, Clinton, 1860-1932. ed."
+    ],
+    "created_published": [
+     "Boston New York, Houghton Mifflin company [c1917]"
+    ],
+    "date": "1917",
+    "medium": [
+     "xxiv, [4], 3-299, [1] p. front. (port.) 23 cm."
+    ],
+    "title": "The poems of Frank Dempster Sherman,"
+   }
+  },
+  {
+   "date": "1860",
+   "id": "http://www.loc.gov/item/33005646/",
+   "number_lccn": [
+    "33005646"
+   ],
+   "original_format": [
+    "book"
+   ],
+   "title": "The poetical works of George Herbert and Reginald Heber. With memoirs.",
+   "url": "https://www.loc.gov/item/33005646/",
+   "item": {
+    "contributors": [
+     "Herbert, George, 1593-1633.",
+     "Heber, Reginald, 1783-1826."
+    ],
+    "created_published": [
+     "Edinburgh, Gall & Inglis: [etc., etc., 186-]"
+    ],
+    "date": "1860",
+    "medium": [
+     "3 p. l. [v]-xvi, 312. xiv. 72 p. front., 6 pl. 18 cm."
+    ],
+    "title": "The poetical works of George Herbert and Reginald Heber. With memoirs."
+   }
+  },
+  {
+   "date": "1887",
+   "id": "http://www.loc.gov/item/10012509/",
+   "number_lccn": [
+    "10012509"
+   ],
+   "original_format": [
+    "book"
+   ],
+   "title": "Contested-election case of Frank J. Sullivan vs. Charles N. Felton,",
+   "url": "https://www.loc.gov/item/10012509/",
+   "item": {
+    "contributors": [
+     "Sullivan, Frank J.",
+     "Felton, C. N. (Charles Norton), 1832-1914",
+     "United States. Congress 1886-1887). House"
+    ],
+    "created_published": [
+     "Washington, Govt. print. off., 1887."
+    ],
+    "date": "1887",
+    "medium": [
+     "2 v. 24 cm."
+    ],
+    "title": "Contested-election case of Frank J. Sullivan vs. Charles N. Felton,"
+   }
+  }
+ ]
+}

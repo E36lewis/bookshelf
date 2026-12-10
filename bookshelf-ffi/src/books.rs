@@ -1,30 +1,53 @@
-//! Books from two sources, and the user's own changes to them (#43): the
-//! records and enums for searching both sources, editing a book by hand
+//! Books from many sources, and the user's own (#43): the records and
+//! enums for searching the sources (the usual two, Open Library and
+//! Inventaire, and the backups), adding a book by hand, editing a book,
 //! and "Update from a source…". The calls are on `Journal`; see
 //! docs/api-issue-43.md for the whole flow.
 
+use std::sync::{Condvar, Mutex, MutexGuard};
+
 use bookshelf_core::edits::{self, CoverEdit};
-use bookshelf_core::models::{NewBook, Provider};
+use bookshelf_core::models::{Marker, NewBook, Provider};
 use bookshelf_core::paths::AppPaths;
+use bookshelf_core::sources::{self, Answer, Query, Search};
 use bookshelf_core::{covers, present};
 
 use crate::types::{cover_file, invalid, DateFormat, SearchResult};
 use crate::{validate, Result};
 
-/// Where a book's details came from.
+/// Where a book's details came from: a source, or the user ("Added by
+/// hand").
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, uniffi::Enum)]
 pub enum BookSource {
-    /// openlibrary.org.
+    /// openlibrary.org. Usual.
     OpenLibrary,
-    /// Google Books.
-    GoogleBooks,
+    /// inventaire.io: open data from Wikidata. Usual.
+    Inventaire,
+    /// No source: the user entered the book's details. Never searched.
+    AddedByHand,
+    /// loc.gov. A backup: slow, no covers, no ISBN searches.
+    LibraryOfCongress,
+    /// The Deutsche Nationalbibliothek's catalogue. A backup.
+    GermanNationalLibrary,
+    /// The Bibliothèque nationale de France's catalogue. A backup.
+    FrenchNationalLibrary,
+    /// Crossref: academic and research books. A backup.
+    Crossref,
+    /// HathiTrust: ISBN searches only. A backup.
+    HathiTrust,
 }
 
 impl From<Provider> for BookSource {
     fn from(p: Provider) -> Self {
         match p {
             Provider::OpenLibrary => BookSource::OpenLibrary,
-            Provider::GoogleBooks => BookSource::GoogleBooks,
+            Provider::Inventaire => BookSource::Inventaire,
+            Provider::ByHand => BookSource::AddedByHand,
+            Provider::LibraryOfCongress => BookSource::LibraryOfCongress,
+            Provider::GermanNationalLibrary => BookSource::GermanNationalLibrary,
+            Provider::FrenchNationalLibrary => BookSource::FrenchNationalLibrary,
+            Provider::Crossref => BookSource::Crossref,
+            Provider::HathiTrust => BookSource::HathiTrust,
         }
     }
 }
@@ -33,16 +56,95 @@ impl From<BookSource> for Provider {
     fn from(s: BookSource) -> Self {
         match s {
             BookSource::OpenLibrary => Provider::OpenLibrary,
-            BookSource::GoogleBooks => Provider::GoogleBooks,
+            BookSource::Inventaire => Provider::Inventaire,
+            BookSource::AddedByHand => Provider::ByHand,
+            BookSource::LibraryOfCongress => Provider::LibraryOfCongress,
+            BookSource::GermanNationalLibrary => Provider::GermanNationalLibrary,
+            BookSource::FrenchNationalLibrary => Provider::FrenchNationalLibrary,
+            BookSource::Crossref => Provider::Crossref,
+            BookSource::HathiTrust => Provider::HathiTrust,
         }
     }
 }
 
-/// A source's name for people: "Open Library", "Google Books". For the
-/// pill, "From {name}".
+/// A source's name for people: "Open Library", "Inventaire", "Added by
+/// hand". For the pill, use `book_source_pill`.
 #[uniffi::export]
 pub fn book_source_name(source: BookSource) -> String {
     Provider::from(source).name().to_string()
+}
+
+/// The source pill's words: "From Open Library", or "Added by hand".
+#[uniffi::export]
+pub fn book_source_pill(source: BookSource) -> String {
+    Provider::from(source).pill()
+}
+
+/// How a source's results are marked beside the pill, so the two usual
+/// sources' results can be told apart without relying on color.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, uniffi::Enum)]
+pub enum SourceMarker {
+    /// A filled round dot: Open Library.
+    Dot,
+    /// A filled square: Inventaire.
+    Square,
+    /// An outline only (a ring): the backup sources.
+    Outline,
+    /// No marker: a book added by hand.
+    Hidden,
+}
+
+impl From<Marker> for SourceMarker {
+    fn from(m: Marker) -> Self {
+        match m {
+            Marker::Dot => SourceMarker::Dot,
+            Marker::Square => SourceMarker::Square,
+            Marker::Outline => SourceMarker::Outline,
+            Marker::Hidden => SourceMarker::Hidden,
+        }
+    }
+}
+
+/// How a source's results are marked (see `SourceMarker`).
+#[uniffi::export]
+pub fn book_source_marker(source: BookSource) -> SourceMarker {
+    Provider::from(source).marker().into()
+}
+
+/// One source to search, for the list of sources ("Advanced search",
+/// "Search these every time").
+#[derive(Debug, Clone, PartialEq, Eq, Hash, uniffi::Record)]
+pub struct SourceInfo {
+    /// Which one.
+    pub source: BookSource,
+    /// Its name: "Library of Congress".
+    pub name: String,
+    /// One line about it: "US library catalogue · slow, up to 30 s · no
+    /// covers".
+    pub note: String,
+    /// One of the usual sources (Open Library, Inventaire), searched
+    /// every time unless the profile picked others. The rest are the
+    /// backups.
+    pub usual: bool,
+    /// How its results are marked.
+    pub marker: SourceMarker,
+}
+
+/// Every source to search, usual ones first, in the order results are
+/// merged. (Not "Added by hand", which is no source.) The backups are the
+/// ones that aren't `usual`.
+#[uniffi::export]
+pub fn book_sources() -> Vec<SourceInfo> {
+    Provider::ALL
+        .into_iter()
+        .map(|p| SourceInfo {
+            source: p.into(),
+            name: p.name().to_owned(),
+            note: p.note().to_owned(),
+            usual: p.is_usual(),
+            marker: p.marker().into(),
+        })
+        .collect()
 }
 
 /// A book detail the user can change by hand.
@@ -135,25 +237,218 @@ pub fn edited_line(
 
 // ---------------------------------------------------------------- search
 
-/// What a search of both sources found.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, uniffi::Record)]
-pub struct BookSearch {
-    /// Both sources' results, best match first, each book once.
-    pub results: Vec<SearchResult>,
-    /// Sources that couldn't be searched: their results are missing.
-    /// Empty when both answered. (When neither did, the search is an error
-    /// instead.)
-    pub unavailable: Vec<SourceProblem>,
+/// What a search looks in. Each source maps it to its own search; one
+/// that can't says so in its status (`SourceState::Skipped`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, uniffi::Enum)]
+pub enum SearchBy {
+    /// Anything: title, author, words, or an ISBN on its own.
+    #[default]
+    Anything,
+    /// The title.
+    Title,
+    /// The author.
+    Author,
+    /// An ISBN (10 or 13 digits; spaces and dashes are fine).
+    Isbn,
 }
 
-/// A source that couldn't be searched, and why.
+impl From<SearchBy> for sources::SearchBy {
+    fn from(by: SearchBy) -> Self {
+        match by {
+            SearchBy::Anything => sources::SearchBy::Anything,
+            SearchBy::Title => sources::SearchBy::Title,
+            SearchBy::Author => sources::SearchBy::Author,
+            SearchBy::Isbn => sources::SearchBy::Isbn,
+        }
+    }
+}
+
+/// How one source's part of a search stands.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, uniffi::Enum)]
+pub enum SourceState {
+    /// Still waiting for its answer ("Searching…"). The Library of
+    /// Congress often takes half a minute.
+    Searching,
+    /// It found this many (some may be listed once with another source's
+    /// copy of the same book).
+    Found {
+        /// How many.
+        count: u32,
+    },
+    /// It answered, and found nothing.
+    NothingFound,
+    /// It wasn't asked: it can't do this kind of search.
+    Skipped {
+        /// Why, to show as its status: "Needs an ISBN", "Can't search by
+        /// ISBN".
+        reason: String,
+    },
+    /// It couldn't be searched (offline, too slow, an error); its results
+    /// are missing.
+    Unavailable {
+        /// Why, as a sentence ("Crossref is turning requests away for
+        /// now…").
+        message: String,
+    },
+}
+
+/// One asked source's state.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, uniffi::Record)]
-pub struct SourceProblem {
+pub struct SourceStatus {
     /// Which one.
     pub source: BookSource,
-    /// Why, as a sentence ("Google Books is turning requests away for
-    /// now…").
-    pub message: String,
+    /// How it stands.
+    pub state: SourceState,
+}
+
+/// A search of several sources, as it stands.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, uniffi::Record)]
+pub struct BookSearch {
+    /// The results so far, merged: best match first, the sources taking
+    /// turns, a book two sources found listed once (the fuller copy, its
+    /// gaps filled from the other).
+    pub results: Vec<SearchResult>,
+    /// Every asked source and its state, in `book_sources` order.
+    pub sources: Vec<SourceStatus>,
+    /// Whether every source has answered (or was skipped).
+    pub finished: bool,
+}
+
+impl From<&Search> for BookSearch {
+    fn from(search: &Search) -> Self {
+        BookSearch {
+            results: search
+                .results()
+                .into_iter()
+                .map(SearchResult::from)
+                .collect(),
+            sources: search
+                .states()
+                .into_iter()
+                .map(|(p, state)| SourceStatus {
+                    source: p.into(),
+                    state: match state {
+                        sources::SourceState::Searching => SourceState::Searching,
+                        sources::SourceState::Found(n) => SourceState::Found {
+                            count: u32::try_from(n).unwrap_or(u32::MAX),
+                        },
+                        sources::SourceState::NothingFound => SourceState::NothingFound,
+                        sources::SourceState::Skipped(why) => SourceState::Skipped {
+                            reason: why.sentence().to_owned(),
+                        },
+                        sources::SourceState::Unavailable(e) => SourceState::Unavailable {
+                            message: e.user_message(),
+                        },
+                    },
+                })
+                .collect(),
+            finished: search.is_finished(),
+        }
+    }
+}
+
+/// A search running in the background, one thread per source, from
+/// `Journal::start_search`. Ask how it stands as often as you like
+/// (`latest`), or wait for each change on a worker thread (`next_update`)
+/// and show results as each source answers. `cancel` (or dropping it)
+/// stops listening; a source still being asked finishes on its own, and
+/// its answer is dropped.
+#[derive(uniffi::Object)]
+pub struct SearchHandle {
+    state: Mutex<HandleState>,
+    changed: Condvar,
+}
+
+struct HandleState {
+    search: Search,
+    /// Bumped on every answer.
+    version: u64,
+    /// The version `next_update` last gave.
+    given: Option<u64>,
+    cancelled: bool,
+}
+
+impl SearchHandle {
+    pub(crate) fn new(search: Search) -> Self {
+        Self {
+            state: Mutex::new(HandleState {
+                search,
+                version: 0,
+                given: None,
+                cancelled: false,
+            }),
+            changed: Condvar::new(),
+        }
+    }
+
+    /// Records a source's answer (from its thread) and wakes the waiters.
+    pub(crate) fn record(&self, provider: Provider, answer: Answer) {
+        let mut state = self.lock();
+        if state.cancelled {
+            return;
+        }
+        state.search.record(provider, answer);
+        state.version += 1;
+        self.changed.notify_all();
+    }
+
+    pub(crate) fn is_cancelled(&self) -> bool {
+        self.lock().cancelled
+    }
+
+    fn lock(&self) -> MutexGuard<'_, HandleState> {
+        self.state.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+#[uniffi::export]
+impl SearchHandle {
+    /// How the search stands now. Never waits.
+    pub fn latest(&self) -> BookSearch {
+        BookSearch::from(&self.lock().search)
+    }
+
+    /// Waits for the search to change, then says how it stands: the first
+    /// call answers at once, each later one when another source has
+    /// answered. `None` once the finished state has been given, or after
+    /// `cancel`. Blocks: call it in a loop on a worker thread. Every
+    /// source has a timeout (45 s at most), so it ends.
+    pub fn next_update(&self) -> Option<BookSearch> {
+        let mut state = self.lock();
+        loop {
+            if state.cancelled {
+                return None;
+            }
+            if state.given != Some(state.version) {
+                state.given = Some(state.version);
+                return Some(BookSearch::from(&state.search));
+            }
+            if state.search.is_finished() {
+                return None;
+            }
+            state = self.changed.wait(state).unwrap_or_else(|e| e.into_inner());
+        }
+    }
+
+    /// Whether every source has answered (or was skipped).
+    pub fn is_finished(&self) -> bool {
+        self.lock().search.is_finished()
+    }
+
+    /// Stops listening: a waiting `next_update` returns `None`, and later
+    /// answers are dropped.
+    pub fn cancel(&self) {
+        self.lock().cancelled = true;
+        self.changed.notify_all();
+    }
+}
+
+/// A search's query, checked: not too long.
+pub(crate) fn query(text: &str, by: SearchBy, max_chars: usize) -> Result<Query> {
+    if text.trim().chars().nth(max_chars).is_some() {
+        return Err(invalid("that search is too long"));
+    }
+    Ok(Query::new(by.into(), text))
 }
 
 // ---------------------------------------------------------------- edits
