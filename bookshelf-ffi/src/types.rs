@@ -261,6 +261,8 @@ pub struct SearchResult {
     pub thumbnail_url: Option<String>,
     pub cover_id: Option<i64>,
     pub edition_key: Option<String>,
+    #[uniffi(default = None)]
+    pub description_from: Option<BookSource>,
 }
 
 const MAX_FIELD_CHARS: usize = 2000;
@@ -312,6 +314,7 @@ impl From<models::NewBook> for SearchResult {
             thumbnail_url: b.thumbnail_url,
             cover_id: b.cover_id,
             edition_key: b.edition_key,
+            description_from: b.description_from.map(Into::into),
         }
     }
 }
@@ -334,6 +337,7 @@ impl From<SearchResult> for models::NewBook {
             edition_key: b.edition_key,
             open_library_ids: vec![],
             thumbnail_url: b.thumbnail_url,
+            description_from: b.description_from.map(Into::into),
         }
     }
 }
@@ -356,6 +360,7 @@ pub struct BookInfo {
     pub edited_at_ms: Option<i64>,
     pub edited_by: Option<String>,
     pub edited_by_name: Option<String>,
+    pub description_credit: Option<String>,
 }
 
 impl BookInfo {
@@ -379,6 +384,7 @@ impl BookInfo {
         Self {
             edited_by: b.edited_by.clone().filter(|_| !b.edited.is_empty()),
             edited_by_name,
+            description_credit: b.description_credit().map(str::to_owned),
             cover_path: cover_file(paths, b.cover_path.as_deref()),
             source: b.source().into(),
             is_edited: !b.edited.is_empty(),

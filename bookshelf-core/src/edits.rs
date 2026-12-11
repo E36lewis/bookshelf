@@ -194,6 +194,7 @@ fn checked(edit: &BookEdit) -> Result<Values> {
         page_count: edit.page_count,
         isbn,
         description,
+        description_from: Some(Provider::ByHand),
     })
 }
 
@@ -207,6 +208,7 @@ struct Values {
     page_count: Option<i64>,
     isbn: Option<String>,
     description: Option<String>,
+    description_from: Option<Provider>,
 }
 
 impl Values {
@@ -220,6 +222,7 @@ impl Values {
             page_count: b.page_count,
             isbn: b.isbn.clone(),
             description: b.description.clone(),
+            description_from: Some(b.description_source()),
         }
     }
 
@@ -233,6 +236,7 @@ impl Values {
             page_count: b.page_count,
             isbn: b.isbn.clone(),
             description: b.description.clone(),
+            description_from: Some(b.description_source()),
         }
     }
 
@@ -271,7 +275,10 @@ impl Values {
             BookField::PublishedDate => self.published_date.clone_from(&from.published_date),
             BookField::PageCount => self.page_count = from.page_count,
             BookField::Isbn => self.isbn.clone_from(&from.isbn),
-            BookField::Description => self.description.clone_from(&from.description),
+            BookField::Description => {
+                self.description.clone_from(&from.description);
+                self.description_from = from.description_from;
+            }
             BookField::Cover => {}
         }
     }
@@ -459,7 +466,7 @@ fn write(
         "UPDATE books SET title = ?2, subtitle = ?3, author = ?4, publisher = ?5,
             published_date = ?6, page_count = ?7, isbn = ?8, description = ?9,
             cover_path = ?10, cover_url = ?11, edited_fields = ?12,
-            edited_at = {edited_at}, edited_by = {edited_by}, updated_at = ?13
+            edited_at = {edited_at}, edited_by = {edited_by}, description_from = ?15, updated_at = ?13
          WHERE id = ?1"
     );
     let changed = conn.execute(
@@ -479,6 +486,7 @@ fn write(
             edited.to_stored(),
             now,
             editor,
+            v.description_from.map(Provider::as_stored),
         ],
     )?;
     if changed == 0 {
@@ -964,6 +972,32 @@ mod tests {
         let rows = compare(&book, &other);
         let author = by_field(&rows, BookField::Author);
         assert!(author.offered && !author.edited && !author.ticked);
+    }
+
+    #[test]
+    fn the_wikipedia_credit_follows_the_description() {
+        let (_dir, paths, conn) = setup();
+        let book = saved(&conn);
+        assert_eq!(book.description_credit(), None);
+
+        let mut wiki = candidate();
+        wiki.description = Some("From the encyclopedia.".into());
+        let picked = [BookField::Description];
+        let b = apply_match(&conn, &paths, &book.id, &wiki, &picked, None).unwrap();
+        assert_eq!(b.description_credit(), Some(models::WIKIPEDIA_CREDIT));
+        assert_eq!(b.source(), Provider::OpenLibrary);
+
+        let mut edit = form(&b);
+        edit.description = Some("My own words.".into());
+        let b = edit_book(&conn, &paths, "reader", &b.id, &edit).unwrap();
+        assert_eq!(b.description_credit(), None);
+
+        let mut library = candidate();
+        library.description = Some("A library's abstract.".into());
+        library.description_from = Some(Provider::GermanNationalLibrary);
+        let b = apply_match(&conn, &paths, &b.id, &library, &picked, None).unwrap();
+        assert_eq!(b.description_source(), Provider::GermanNationalLibrary);
+        assert_eq!(b.description_credit(), None);
     }
 
     #[test]

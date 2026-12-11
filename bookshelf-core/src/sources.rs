@@ -527,7 +527,10 @@ fn fill_gaps(book: &mut NewBook, other: &NewBook) {
     take(&mut book.subtitle, &other.subtitle);
     take(&mut book.author, &other.author);
     take(&mut book.isbn, &other.isbn);
-    take(&mut book.description, &other.description);
+    if book.description.is_none() && other.description.is_some() {
+        book.description = other.description.clone();
+        book.description_from = Some(other.description_source());
+    }
     take(&mut book.published_date, &other.published_date);
     fill_edition_gaps(book, other);
     for id in &other.open_library_ids {
@@ -554,6 +557,25 @@ fn fill_edition_gaps(book: &mut NewBook, other: &NewBook) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_description_filled_from_another_source_keeps_its_origin() {
+        let mut found = book(Provider::Inventaire, "wd:Q1", Some("9780441013593"));
+        let mut other = book(
+            Provider::GermanNationalLibrary,
+            "dnb:1",
+            Some("9780441013593"),
+        );
+        other.description = Some("A library's abstract.".into());
+        fill_gaps(&mut found, &other);
+        assert_eq!(found.description.as_deref(), Some("A library's abstract."));
+        assert_eq!(found.description_source(), Provider::GermanNationalLibrary);
+
+        let mut own = book(Provider::Inventaire, "wd:Q2", None);
+        own.description = Some("Its own text.".into());
+        fill_gaps(&mut own, &other);
+        assert_eq!(own.description_source(), Provider::Inventaire);
+    }
 
     fn book(provider: Provider, id: &str, isbn: Option<&str>) -> NewBook {
         NewBook {

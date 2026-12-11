@@ -2,7 +2,6 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use adw::prelude::*;
-use bookshelf_core::edits::BookField;
 use bookshelf_core::models::*;
 use bookshelf_core::present;
 use gtk::glib;
@@ -554,8 +553,8 @@ fn show_book(
                 .selectable(true)
                 .build(),
         );
-        if wikipedia_credit(book) {
-            text.append(&styled_label(WIKIPEDIA_CREDIT, "book-credit"));
+        if let Some(credit) = book.description_credit() {
+            text.append(&styled_label(credit, "book-credit"));
         }
         let expander = adw::ExpanderRow::builder().title("About this book").build();
         expander.add_row(&text);
@@ -563,12 +562,6 @@ fn show_book(
         group.add(&expander);
         about.append(&group);
     }
-}
-
-const WIKIPEDIA_CREDIT: &str = "Description from Wikipedia (CC BY-SA)";
-
-fn wikipedia_credit(book: &Book) -> bool {
-    book.source() == Provider::Inventaire && !book.edited.contains(BookField::Description)
 }
 
 fn styled_label(text: &str, class: &str) -> gtk::Label {

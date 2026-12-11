@@ -348,6 +348,7 @@ pub(crate) fn book_of(found: &Entities, uri: &str) -> Option<NewBook> {
         cover_id: None,
         edition_key: None,
         open_library_ids,
+        description_from: None,
     })
 }
 

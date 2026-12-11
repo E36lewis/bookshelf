@@ -5153,7 +5153,8 @@ public record BookInfo (
     BookField[] EditedFields, 
     long? EditedAtMs, 
     string? EditedBy, 
-    string? EditedByName
+    string? EditedByName, 
+    string? DescriptionCredit
 ) {
 }
 
@@ -5177,7 +5178,8 @@ class FfiConverterTypeBookInfo: FfiConverterRustBuffer<BookInfo> {
             EditedFields: FfiConverterSequenceTypeBookField.INSTANCE.Read(stream),
             EditedAtMs: FfiConverterOptionalInt64.INSTANCE.Read(stream),
             EditedBy: FfiConverterOptionalString.INSTANCE.Read(stream),
-            EditedByName: FfiConverterOptionalString.INSTANCE.Read(stream)
+            EditedByName: FfiConverterOptionalString.INSTANCE.Read(stream),
+            DescriptionCredit: FfiConverterOptionalString.INSTANCE.Read(stream)
         );
     }
 
@@ -5198,7 +5200,8 @@ class FfiConverterTypeBookInfo: FfiConverterRustBuffer<BookInfo> {
             + FfiConverterSequenceTypeBookField.INSTANCE.AllocationSize(value.EditedFields)
             + FfiConverterOptionalInt64.INSTANCE.AllocationSize(value.EditedAtMs)
             + FfiConverterOptionalString.INSTANCE.AllocationSize(value.EditedBy)
-            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.EditedByName);
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.EditedByName)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.DescriptionCredit);
     }
 
     public override void Write(BookInfo value, BigEndianStream stream) {
@@ -5218,6 +5221,7 @@ class FfiConverterTypeBookInfo: FfiConverterRustBuffer<BookInfo> {
             FfiConverterOptionalInt64.INSTANCE.Write(value.EditedAtMs, stream);
             FfiConverterOptionalString.INSTANCE.Write(value.EditedBy, stream);
             FfiConverterOptionalString.INSTANCE.Write(value.EditedByName, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.DescriptionCredit, stream);
     }
 }
 
@@ -5747,7 +5751,8 @@ public record SearchResult (
     string? CoverUrl, 
     string? ThumbnailUrl, 
     long? CoverId, 
-    string? EditionKey
+    string? EditionKey, 
+    BookSource? DescriptionFrom = null
 ) {
 }
 
@@ -5769,7 +5774,8 @@ class FfiConverterTypeSearchResult: FfiConverterRustBuffer<SearchResult> {
             CoverUrl: FfiConverterOptionalString.INSTANCE.Read(stream),
             ThumbnailUrl: FfiConverterOptionalString.INSTANCE.Read(stream),
             CoverId: FfiConverterOptionalInt64.INSTANCE.Read(stream),
-            EditionKey: FfiConverterOptionalString.INSTANCE.Read(stream)
+            EditionKey: FfiConverterOptionalString.INSTANCE.Read(stream),
+            DescriptionFrom: FfiConverterOptionalTypeBookSource.INSTANCE.Read(stream)
         );
     }
 
@@ -5788,7 +5794,8 @@ class FfiConverterTypeSearchResult: FfiConverterRustBuffer<SearchResult> {
             + FfiConverterOptionalString.INSTANCE.AllocationSize(value.CoverUrl)
             + FfiConverterOptionalString.INSTANCE.AllocationSize(value.ThumbnailUrl)
             + FfiConverterOptionalInt64.INSTANCE.AllocationSize(value.CoverId)
-            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.EditionKey);
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.EditionKey)
+            + FfiConverterOptionalTypeBookSource.INSTANCE.AllocationSize(value.DescriptionFrom);
     }
 
     public override void Write(SearchResult value, BigEndianStream stream) {
@@ -5806,6 +5813,7 @@ class FfiConverterTypeSearchResult: FfiConverterRustBuffer<SearchResult> {
             FfiConverterOptionalString.INSTANCE.Write(value.ThumbnailUrl, stream);
             FfiConverterOptionalInt64.INSTANCE.Write(value.CoverId, stream);
             FfiConverterOptionalString.INSTANCE.Write(value.EditionKey, stream);
+            FfiConverterOptionalTypeBookSource.INSTANCE.Write(value.DescriptionFrom, stream);
     }
 }
 
@@ -8208,6 +8216,37 @@ class FfiConverterOptionalTypeTextEdit: FfiConverterRustBuffer<TextEdit?> {
         } else {
             stream.WriteByte(1);
             FfiConverterTypeTextEdit.INSTANCE.Write((TextEdit)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypeBookSource: FfiConverterRustBuffer<BookSource?> {
+    public static FfiConverterOptionalTypeBookSource INSTANCE = new FfiConverterOptionalTypeBookSource();
+
+    public override BookSource? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeBookSource.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(BookSource? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeBookSource.INSTANCE.AllocationSize((BookSource)value);
+        }
+    }
+
+    public override void Write(BookSource? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeBookSource.INSTANCE.Write((BookSource)value, stream);
         }
     }
 }

@@ -1907,10 +1907,11 @@ public struct BookInfo: Equatable, Hashable {
     public var editedAtMs: Int64?
     public var editedBy: String?
     public var editedByName: String?
+    public var descriptionCredit: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(id: String, title: String, subtitle: String?, author: String?, isbn: String?, publisher: String?, description: String?, publishedDate: String?, pageCount: Int64?, coverPath: String?, source: BookSource, isEdited: Bool, editedFields: [BookField], editedAtMs: Int64?, editedBy: String?, editedByName: String?) {
+    public init(id: String, title: String, subtitle: String?, author: String?, isbn: String?, publisher: String?, description: String?, publishedDate: String?, pageCount: Int64?, coverPath: String?, source: BookSource, isEdited: Bool, editedFields: [BookField], editedAtMs: Int64?, editedBy: String?, editedByName: String?, descriptionCredit: String?) {
         self.id = id
         self.title = title
         self.subtitle = subtitle
@@ -1927,6 +1928,7 @@ public struct BookInfo: Equatable, Hashable {
         self.editedAtMs = editedAtMs
         self.editedBy = editedBy
         self.editedByName = editedByName
+        self.descriptionCredit = descriptionCredit
     }
 
     
@@ -1960,7 +1962,8 @@ public struct FfiConverterTypeBookInfo: FfiConverterRustBuffer {
                 editedFields: FfiConverterSequenceTypeBookField.read(from: &buf), 
                 editedAtMs: FfiConverterOptionInt64.read(from: &buf), 
                 editedBy: FfiConverterOptionString.read(from: &buf), 
-                editedByName: FfiConverterOptionString.read(from: &buf)
+                editedByName: FfiConverterOptionString.read(from: &buf), 
+                descriptionCredit: FfiConverterOptionString.read(from: &buf)
         )
     }
 
@@ -1981,6 +1984,7 @@ public struct FfiConverterTypeBookInfo: FfiConverterRustBuffer {
         FfiConverterOptionInt64.write(value.editedAtMs, into: &buf)
         FfiConverterOptionString.write(value.editedBy, into: &buf)
         FfiConverterOptionString.write(value.editedByName, into: &buf)
+        FfiConverterOptionString.write(value.descriptionCredit, into: &buf)
     }
 }
 
@@ -2837,10 +2841,11 @@ public struct SearchResult: Equatable, Hashable {
     public var thumbnailUrl: String?
     public var coverId: Int64?
     public var editionKey: String?
+    public var descriptionFrom: BookSource?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(source: BookSource, externalId: String, title: String, subtitle: String?, author: String?, isbn: String?, publisher: String?, description: String?, publishedDate: String?, pageCount: Int64?, coverUrl: String?, thumbnailUrl: String?, coverId: Int64?, editionKey: String?) {
+    public init(source: BookSource, externalId: String, title: String, subtitle: String?, author: String?, isbn: String?, publisher: String?, description: String?, publishedDate: String?, pageCount: Int64?, coverUrl: String?, thumbnailUrl: String?, coverId: Int64?, editionKey: String?, descriptionFrom: BookSource? = nil) {
         self.source = source
         self.externalId = externalId
         self.title = title
@@ -2855,6 +2860,7 @@ public struct SearchResult: Equatable, Hashable {
         self.thumbnailUrl = thumbnailUrl
         self.coverId = coverId
         self.editionKey = editionKey
+        self.descriptionFrom = descriptionFrom
     }
 
     
@@ -2886,7 +2892,8 @@ public struct FfiConverterTypeSearchResult: FfiConverterRustBuffer {
                 coverUrl: FfiConverterOptionString.read(from: &buf), 
                 thumbnailUrl: FfiConverterOptionString.read(from: &buf), 
                 coverId: FfiConverterOptionInt64.read(from: &buf), 
-                editionKey: FfiConverterOptionString.read(from: &buf)
+                editionKey: FfiConverterOptionString.read(from: &buf), 
+                descriptionFrom: FfiConverterOptionTypeBookSource.read(from: &buf)
         )
     }
 
@@ -2905,6 +2912,7 @@ public struct FfiConverterTypeSearchResult: FfiConverterRustBuffer {
         FfiConverterOptionString.write(value.thumbnailUrl, into: &buf)
         FfiConverterOptionInt64.write(value.coverId, into: &buf)
         FfiConverterOptionString.write(value.editionKey, into: &buf)
+        FfiConverterOptionTypeBookSource.write(value.descriptionFrom, into: &buf)
     }
 }
 
@@ -6015,6 +6023,30 @@ fileprivate struct FfiConverterOptionTypeTextEdit: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypeTextEdit.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeBookSource: FfiConverterRustBuffer {
+    typealias SwiftType = BookSource?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeBookSource.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeBookSource.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }

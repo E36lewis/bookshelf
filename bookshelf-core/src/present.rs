@@ -307,6 +307,7 @@ mod tests {
                 edited: Default::default(),
                 edited_at: None,
                 edited_by: None,
+                description_from: None,
             },
         }
     }

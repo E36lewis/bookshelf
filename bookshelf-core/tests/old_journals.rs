@@ -91,7 +91,7 @@ fn a_journal_in_the_first_format_is_migrated_and_reads_the_same() {
     let version: i64 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 8);
+    assert_eq!(version, 9);
 
     let user = models::get_user(&conn, "u1").unwrap();
     assert_eq!(user.name, "Ann");

@@ -42,6 +42,7 @@ fn offline_book(key: &str, title: &str) -> SearchResult {
         thumbnail_url: None,
         cover_id: None,
         edition_key: None,
+        description_from: None,
     }
 }
 

@@ -94,6 +94,9 @@ const MIGRATIONS: &[&str] = &[
     r#"
     ALTER TABLE books ADD COLUMN edited_by TEXT;
     "#,
+    r#"
+    ALTER TABLE books ADD COLUMN description_from INTEGER;
+    "#,
 ];
 
 pub fn open(path: &Path) -> Result<Connection> {

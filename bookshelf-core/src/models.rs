@@ -527,9 +527,17 @@ pub struct NewBook {
     pub thumbnail_url: Option<String>,
     #[serde(default)]
     pub open_library_ids: Vec<String>,
+    #[serde(default)]
+    pub description_from: Option<Provider>,
 }
 
+pub const WIKIPEDIA_CREDIT: &str = "Description from Wikipedia (CC BY-SA)";
+
 impl NewBook {
+    pub fn description_source(&self) -> Provider {
+        self.description_from.unwrap_or(self.provider)
+    }
+
     pub fn filled(&self) -> usize {
         [
             self.subtitle.is_some(),
@@ -567,11 +575,28 @@ pub struct Book {
     pub edited: EditedFields,
     pub edited_at: Option<DateTime<Utc>>,
     pub edited_by: Option<String>,
+    pub description_from: Option<i32>,
 }
 
 impl Book {
     pub fn source(&self) -> Provider {
         Provider::from_stored(self.provider)
+    }
+
+    pub fn description_source(&self) -> Provider {
+        self.description_from
+            .map(Provider::from_stored)
+            .unwrap_or_else(|| self.source())
+    }
+
+    pub fn description_credit(&self) -> Option<&'static str> {
+        let has_text = self
+            .description
+            .as_deref()
+            .is_some_and(|d| !d.trim().is_empty());
+        let from_wikipedia = self.description_source() == Provider::Inventaire
+            && !self.edited.contains(crate::edits::BookField::Description);
+        (has_text && from_wikipedia).then_some(WIKIPEDIA_CREDIT)
     }
 
     pub(crate) fn from_row(r: &Row) -> rusqlite::Result<Self> {
@@ -594,6 +619,7 @@ impl Book {
             edited: EditedFields::from_stored(&r.get::<_, String>("edited_fields")?),
             edited_at: r.get("edited_at")?,
             edited_by: r.get("edited_by")?,
+            description_from: r.get("description_from")?,
         })
     }
 }
@@ -628,8 +654,8 @@ pub(crate) fn insert_book(
     conn.execute(
         "INSERT INTO books (id, title, subtitle, author, isbn, publisher, description,
                             published_date, page_count, cover_url, provider, external_id,
-                            created_at, updated_at, cover_path)
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?13,?14)",
+                            created_at, updated_at, cover_path, description_from)
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?13,?14,?15)",
         params![
             id,
             nb.title,
@@ -644,7 +670,10 @@ pub(crate) fn insert_book(
             nb.provider.as_stored(),
             nb.external_id,
             now,
-            cover_path
+            cover_path,
+            nb.description_from
+                .filter(|from| *from != nb.provider)
+                .map(Provider::as_stored),
         ],
     )?;
     get_book(conn, id)
@@ -667,6 +696,7 @@ pub fn update_book_details(conn: &Connection, id: &str, u: &BookUpdate) -> Resul
             title = {},
             subtitle = {},
             description = {},
+            description_from = {},
             published_date = {},
             page_count = {},
             publisher = {},
@@ -676,6 +706,11 @@ pub fn update_book_details(conn: &Connection, id: &str, u: &BookUpdate) -> Resul
         unless_edited("title", "title", "COALESCE(?2, title)"),
         unless_edited("subtitle", "subtitle", "COALESCE(?3, subtitle)"),
         unless_edited("description", "description", "COALESCE(?4, description)"),
+        unless_edited(
+            "description",
+            "description_from",
+            "CASE WHEN ?4 IS NULL THEN description_from ELSE NULL END"
+        ),
         unless_edited(
             "published_date",
             "published_date",

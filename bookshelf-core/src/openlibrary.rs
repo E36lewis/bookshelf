@@ -409,6 +409,7 @@ fn parse_doc(doc: &Value) -> NewBook {
             .filter(|k| is_edition_key(k))
             .map(str::to_owned),
         open_library_ids: vec![],
+        description_from: None,
     }
 }
 
@@ -689,6 +690,7 @@ mod tests {
             edited: Default::default(),
             edited_at: None,
             edited_by: None,
+            description_from: None,
         }
     }
 
