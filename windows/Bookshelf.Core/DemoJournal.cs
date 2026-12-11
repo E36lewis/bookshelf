@@ -101,6 +101,7 @@ public static class DemoJournal
         await AddAsync(journal, avery, LeftHand, today.AddDays(-11), null, LeftHandNotes);
         var piranesi = await AddAsync(journal, avery, Piranesi, today.AddDays(-2), null, "");
         await journal.EditBookAsync(
+            avery.Id,
             piranesi.Id,
             (BookForm.From(piranesi) with { Publisher = "Bloomsbury", Pages = "272" }).ToEdit(new CoverChange.Keep()));
         await AddAsync(journal, avery, Dune, today.AddDays(-40), today.AddDays(-9), DuneNotes);
