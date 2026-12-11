@@ -17,13 +17,19 @@ fi
 for cmd in cargo pkg-config curl file sha256sum; do
   command -v "$cmd" >/dev/null || {
     echo "Missing '$cmd'. Install the build packages first:" >&2
-    echo "  sudo apt install build-essential pkg-config curl file libgtk-4-dev libadwaita-1-dev librsvg2-bin librsvg2-common" >&2
+    echo "  sudo apt install build-essential pkg-config curl file libgtk-4-dev libadwaita-1-dev librsvg2-bin librsvg2-common webp-pixbuf-loader" >&2
     exit 1
   }
 done
 pkg-config --exists gtk4 libadwaita-1 || {
   echo "GTK4 / libadwaita development files not found:" >&2
   echo "  sudo apt install libgtk-4-dev libadwaita-1-dev" >&2
+  exit 1
+}
+PIXBUF_LOADERS=$(pkg-config --variable=gdk_pixbuf_moduledir gdk-pixbuf-2.0)
+ls "$PIXBUF_LOADERS"/*webp*.so >/dev/null 2>&1 || {
+  echo "The WebP image loader isn't installed, so Inventaire's covers wouldn't show:" >&2
+  echo "  sudo apt install webp-pixbuf-loader" >&2
   exit 1
 }
 
@@ -92,6 +98,10 @@ mkdir -p "$DIST"
     --plugin gtk \
     --output appimage
 )
+find "$APPDIR" -name '*pixbufloader*webp*.so' | grep -q . || {
+  echo "The AppImage is missing the WebP image loader." >&2
+  exit 1
+}
 mv "$BUILD"/Bookshelf*.AppImage "$DIST"/
 
 echo

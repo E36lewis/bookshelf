@@ -20,7 +20,15 @@ Choose **Help › Bookshelf Help**, or press **⌘?**, to open this manual. The 
 - [Your three shelves](#your-three-shelves)
   - [Moving a book to another shelf](#moving-a-book-to-another-shelf)
   - [Searching your shelves](#searching-your-shelves)
+- [Finding a book](#finding-a-book)
+  - [Where books come from](#where-books-come-from)
+  - [Advanced search](#advanced-search)
+  - [The backup sources](#the-backup-sources)
+  - [Adding a book by hand](#adding-a-book-by-hand)
 - [A book's page](#a-books-page)
+  - [Where its details came from](#where-its-details-came-from)
+  - [Editing a book's details](#editing-a-books-details)
+  - [Updating details from a source](#updating-details-from-a-source)
   - [Reading dates](#reading-dates)
   - [Writing and reading your summary](#writing-and-reading-your-summary)
   - [Reading a book again](#reading-a-book-again)
@@ -80,7 +88,7 @@ After that, Bookshelf opens with the last profile you used. To switch, press the
 <!-- platform: windows -->
 1. Press the **+** button at the top left, or **Ctrl+N**.
 <!-- /platform -->
-2. Type a title, an author, or an ISBN. Results appear as you type, with their covers.
+2. Type a title, an author, or an ISBN. Results appear as you type, with their covers and where each one comes from.
 3. Click the book you mean. For a book in a series, type its subtitle too (say, *Halo New Blood*) to find that very edition.
 <!-- platform: linux -->
 4. Choose a shelf: **Someday**, **Reading now** or **Finished**.
@@ -93,6 +101,8 @@ After that, Bookshelf opens with the last profile you used. To switch, press the
 <!-- /platform -->
 
 That's it. The book's cover and description are fetched for you, and its page opens so you can start writing.
+
+Can't find it? See *Finding a book* below: there are more places to look, and you can always add a book by hand.
 
 ## Your three shelves
 
@@ -136,14 +146,89 @@ Press the magnifying glass at the top right, or **⌘F** (**Edit › Search Your
 Press the magnifying glass at the top right, or **Ctrl+F**, or simply start typing on a shelf. Bookshelf searches titles, authors and everything you've written, across all three shelves at once. If nothing on the shelf you're on matches, press **Enter** to go to a shelf where something does. Press **Esc** to clear the search, and **Esc** again (or the magnifying glass) to close it and see everything again.
 <!-- /platform -->
 
+## Finding a book
+
+Bookshelf looks books up in free, open library catalogues. None of them needs an account, and nothing you write is ever sent to them.
+
+### Where books come from
+
+Every search asks two sources at once, the **usual two**:
+
+- **Open Library**, run by the Internet Archive: most books, with covers and descriptions.
+- **Inventaire**, open data from Wikidata: best for well-known books.
+
+Results appear as each source answers, best match first. A book both sources know is listed once, with the details of both. Each result ends in a pill naming its source, with a mark so you can tell them apart without relying on colour: a round dot for Open Library, a small square for Inventaire, and a ring for the backup sources.
+
+Above the results, a pill for each source says how it's doing: **Searching…**, **Found 6**, **Nothing found**, why it can't do this kind of search (**Needs an ISBN**, say), or **Unavailable** when it couldn't be reached.
+<!-- platform: linux -->
+Hover over **Unavailable** to see why.
+<!-- /platform -->
+
+### Advanced search
+
+Press **Advanced** beside the search box to choose how to search:
+
+- **Search by**: **Anything** (the usual), **Title**, **Author** or **ISBN**.
+- **Sources**: tick any mix of the usual two and the five backups. Each one says what it's good at, or its catch. **Use the usual two** goes back to Open Library and Inventaire.
+- **Search these every time**: keeps your mix of sources for this profile, for every search from now on. Untick it to go back to the usual two.
+
+Each change searches again straight away.
+<!-- platform: linux -->
+Press **Advanced** again to close it. With it closed, Bookshelf searches for anything, in the sources it searches every time.
+<!-- /platform -->
+
+### The backup sources
+
+When the usual two find nothing, Bookshelf says so (*Nothing found in Open Library or Inventaire*) and offers the backups: **Search all backups**, or one of them at a time. They're slower and most have no covers, but they know books the usual two don't:
+
+- **Library of Congress**: the US library catalogue. It's slow (up to half a minute), and it can't search by ISBN.
+- **German National Library** and **French National Library**: best for German and French books.
+- **Crossref**: academic and research books.
+- **HathiTrust**: older and academic books, by ISBN only.
+
+If one of the usual two doesn't answer, a note says so (*Inventaire didn't answer, so these are from Open Library only*) and offers the backups too. Under any list of results, **Search the backups** does the same.
+
+When you pick a book from a backup, Bookshelf looks up its ISBN on Open Library and Inventaire to fill in a cover, the publisher and the number of pages, when they have them.
+
+### Adding a book by hand
+
+Still nothing? Choose **Add the book by hand**, under the results or below the backups. Only the title is needed: fill in the subtitle, author, publisher, year, pages, ISBN and a description if you like, and choose a cover image (a JPEG, PNG, GIF or WebP file, up to 20 MB). Then pick a shelf, as for any book. Its page says **Added by hand**.
+
 ## A book's page
 
 Click any book to open its page. You'll find:
 
-- **The book itself**: cover, title, author, publisher, year and number of pages.
+- **The book itself**: cover, title, author, publisher, year and number of pages, and where its details came from.
 - **About this book**: the publisher's description, folded away until you want it.
 - **Reading dates**: when you started and finished.
 - **My summary**: what you've written, laid out like a page in a journal.
+
+### Where its details came from
+
+Under the title, a pill says where the book came from: **From Open Library**, **From Inventaire**, one of the backups, or **Added by hand**.
+
+Once you've changed any of its details, a dark **Edited by you** pill with a pencil appears beside it, with a line saying what you changed and when (*You changed: title, cover · Dec 10, 2026*). On your shelves, the cover of a book you've edited has a small pencil badge in its corner.
+
+Inventaire's descriptions are the opening of the book's English Wikipedia article, shared under the CC BY-SA licence. The page says so under the description: *Description from Wikipedia (CC BY-SA)*.
+
+### Editing a book's details
+
+Choose **Edit details…** from the **⋯** menu on the book's page. You can change the title, subtitle, author, publisher, year, pages, ISBN and description. For the cover, **Choose image…** picks an image file (JPEG, PNG, GIF or WebP, up to 20 MB), and **No cover** removes it. Details you've changed before are marked **· edited**. Press **Save**.
+
+Your changes only change your copy of the book: nothing is sent anywhere. Books are shared by the profiles on this computer, so everyone sees the edit. Nothing replaces your edits on its own.
+
+### Updating details from a source
+
+Choose **Update from a source…** from the **⋯** menu. Pick a source to compare with (the book's own source to start with; the backups are under **More sources**). Bookshelf finds its best match for the book and shows its details beside yours, with a tick box for each one that differs. Details that match just say **Same**.
+
+- To start, only the details your book doesn't have yet are ticked.
+- Your own edits, marked **✎ Your edit**, are never ticked for you.
+
+Tick exactly what you want to take, such as only the cover or the publisher, and press the button. It says how many you'll take: **Use 2 ticked**. If you tick one of your own edits, an orange warning names it (*This replaces your edit: Title.*) and the button turns into **Replace my edit and use 2**. What you wrote there will be gone, though you can always edit it again.
+
+For a book you added by hand, every detail you filled in counts as your own edit. Updating never changes where a book came from: it keeps its pill.
+
+Only Open Library is sent your email (see *Your privacy*). The other sources get nothing but the book's title, author and ISBN.
 
 ### Reading dates
 
@@ -537,9 +622,9 @@ When it's done, press **Open folder** to see them.
 
 ### Your privacy
 
-There's no account and no sign-in, and your summaries never leave your computer. Bookshelf only goes online to look up books on Open Library, a free public library catalogue run by the Internet Archive. It sends what you search for, and fetches book details and covers.
+There's no account and no sign-in, and your summaries never leave your computer. Bookshelf only goes online to look up books: on Open Library, a free public library catalogue run by the Internet Archive, on Inventaire, and on the backup catalogues when you ask for them (see *Finding a book*). It sends what you search for, or a book's title, author and ISBN when you update its details, and fetches book details and covers. None of them needs an account or a key.
 
-If you add an email address to your profile, it's sent along with those requests, so Open Library can contact you if something you do ever causes them a problem. It goes nowhere else. Leave it blank to send nothing.
+If you add an email address to your profile, it's sent to Open Library only, along with those requests, so Open Library can contact you if something you do ever causes them a problem. No other source ever gets it. Leave it blank to send nothing.
 
 Profiles keep each person's shelves separate, but they aren't password protected. Anyone using your computer account can open any profile.
 
@@ -671,11 +756,11 @@ Press **Ctrl+?** in Bookshelf (on most keyboards that's **Ctrl+Shift+/**) to see
 
 **"This journal was made by a newer version of Bookshelf".** You've opened your journal with an older copy of Bookshelf than the one that last used it. Update Bookshelf. The older version refuses on purpose, so it can't damage anything the newer one saved.
 
-**A cover is missing.** Not every book on Open Library has a cover. If one appears later, search for the book and pick it again: Bookshelf fetches the cover, then asks whether to open your entry.
+**A cover is missing.** Not every book has a cover, and most backup catalogues have none. Choose **Update from a source…** to look for one in another source, or **Edit details…** to use an image of your own.
 
-**Search finds nothing.** Book search needs an internet connection. Try fewer words, just the author's surname, or the ISBN from the back of the book.
+**Search finds nothing.** Book search needs an internet connection. Try fewer words, just the author's surname, or the ISBN from the back of the book. Then try the backup sources, or add the book by hand (see *Finding a book*).
 
-**Search fails, or a firewall or security software blocks Bookshelf.** When book search can't reach Open Library, the message says why. If it says a firewall may be blocking Bookshelf, or that it couldn't verify Open Library's secure connection, then a firewall, antivirus or other security software (or a work or school network that inspects secure connections) is standing in the way.
+**Search fails, or a firewall or security software blocks Bookshelf.** When book search can't reach a source, that source shows **Unavailable**, and the message says why. If it says a firewall may be blocking Bookshelf, or that it couldn't verify a secure connection, then a firewall, antivirus or other security software (or a work or school network that inspects secure connections) is standing in the way.
 <!-- platform: linux -->
 Allow Bookshelf through your firewall or security software, then search again.
 <!-- /platform -->
@@ -685,7 +770,7 @@ If you use a firewall or security app, allow Bookshelf to connect, then search a
 <!-- platform: windows -->
 Allow Bookshelf through it, then search again: for Windows' own firewall, that's **Windows Security › Firewall & network protection › Allow an app through firewall**; other security software has a setting of its own.
 <!-- /platform -->
-Bookshelf only ever connects to `openlibrary.org` and `covers.openlibrary.org`.
+Bookshelf only ever connects to `openlibrary.org` and `covers.openlibrary.org` (whose covers can come from `archive.org`), `inventaire.io`, and for the backups `www.loc.gov`, `services.dnb.de`, `catalogue.bnf.fr`, `api.crossref.org` and `catalog.hathitrust.org`.
 
 <!-- platform: linux -->
 **F11 doesn't go full screen.** On many laptops the top row of keys controls brightness, volume and so on, and needs **Fn** held down to work as **F11**. Press **Fn+F11**, or use the full screen button.

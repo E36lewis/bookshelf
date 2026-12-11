@@ -5,7 +5,8 @@
 One-time setup (Ubuntu 24.04):
 
     sudo apt install build-essential pkg-config curl file \
-        libgtk-4-dev libadwaita-1-dev librsvg2-bin librsvg2-common
+        libgtk-4-dev libadwaita-1-dev librsvg2-bin librsvg2-common \
+        webp-pixbuf-loader
 
 Then, with no conda environment active:
 
@@ -13,6 +14,10 @@ Then, with no conda environment active:
 
 The result lands in `dist/`. The first run downloads `linuxdeploy` and its GTK
 plugin into `target/appimage/tools/` (delete that folder to update them).
+
+`webp-pixbuf-loader` lets GTK show WebP images (Inventaire's covers). The
+build stops if it's missing, and the GTK plugin bundles it with the other
+image loaders.
 
 ## What's inside
 

@@ -139,9 +139,13 @@ Rules that cut across files:
 
 | File | What it does |
 |---|---|
-| `main.rs` | app id, `Ctx` shared state (connection, `Sources`, toasts, cover cache), window, profiles page, shelves/home, startup error page, daily backup |
-| `search.rs` | Add a Book search page: results, thumbnails (3 at a time), pick → save → choose shelf |
-| `editor.rs` | book page: details, dates, summary preview |
+| `main.rs` | app id, `Ctx` shared state (connection, `Sources`, toasts, cover cache), window, profiles page, shelves/home (cards, pencil badge), startup error page, daily backup; `on_thread` (one thread per network job), `sources_for` (profile email to Open Library only) |
+| `search.rs` | Add a Book search page: streams each source's answer (`Search::new` + `ask` per thread), status pills, Advanced search (search by, source cards, "Search these every time"), backups offer, "didn't answer" note, thumbnails by URL (3 at a time), pick → save → choose shelf |
+| `book_form.rs` | Edit details / Add the book by hand form (dialog; cover from a file); `edit_book`/`add_book` on a worker thread |
+| `update.rs` | Update details from a source: source chips, compare table with ticks, replace-your-edit warning and button label; `Finder` injectable for screenshots |
+| `pills.rs` | source pill + marker, "Edited by you" pill, shelf-card pencil badge, per-source status pill |
+| `wrap.rs` | wrapping layout for pills and chips |
+| `editor.rs` | book page: details, source/edited pills, "You changed" line, Wikipedia credit, ⋮ menu (Edit details…, Update from a source…, Read it again, Remove), dates, summary preview |
 | `writer.rs` | full-screen writing page: dimmed marks, focus mode, caret room (`keep_caret_clear`), autosave; GTK test gated by `BOOKSHELF_GTK_TESTS=1` (CI runs it under xvfb) |
 | `format.rs` | formatting bar + list keys glue to core `text::*` |
 | `markdown.rs` | core blocks → escaped Pango markup |
@@ -203,7 +207,7 @@ Rules that cut across files:
 | `.github/workflows/windows.yml` | Windows build, UI tour, installer |
 | `.github/workflows/release.yml` | tagged release (all 3 platforms, draft) |
 | `.github/workflows/pages.yml` | publish `site/` |
-| `packaging/` | AppImage build, .desktop, icon, bundled fonts |
+| `packaging/` | AppImage build (stops without the WebP pixbuf loader, which it bundles), .desktop, icon, bundled fonts |
 | `install-local.sh` | build + install into `~/.local` (Linux) |
 
 Local checks before committing Rust:

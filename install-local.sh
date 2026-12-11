@@ -26,6 +26,12 @@ if [ -n "${CONDA_PREFIX:-}" ]; then
   echo "Warning: a conda environment is active. If the build fails, run 'conda deactivate' and retry."
 fi
 
+loaders=$(pkg-config --variable=gdk_pixbuf_moduledir gdk-pixbuf-2.0 2>/dev/null || true)
+if [ -z "$loaders" ] || ! ls "$loaders"/*webp*.so >/dev/null 2>&1; then
+  echo "Warning: the WebP image loader isn't installed, so covers from Inventaire won't show."
+  echo "  Install the webp-pixbuf-loader package (sudo apt install webp-pixbuf-loader)."
+fi
+
 cargo build --release -p bookshelf-app
 
 mkdir -p "$BIN" "$APPS" "$ICONS" "$FONTS"

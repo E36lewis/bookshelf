@@ -1,12 +1,17 @@
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use adw::prelude::*;
+use bookshelf_core::edits::BookField;
 use bookshelf_core::models::*;
+use bookshelf_core::present;
 use gtk::glib;
 
 use crate::date_picker::DatePicker;
-use crate::{cover_picture, friendly, markdown, plain_toast, reader, writer, Ctx, PageKeys};
+use crate::{
+    book_form, cover_picture, friendly, markdown, pills, plain_toast, reader, update, writer, Ctx,
+    PageKeys,
+};
 
 pub fn summary_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
     let loaded = get_summary(&ctx.conn, summary_id)
@@ -18,67 +23,15 @@ pub fn summary_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
     let settings =
         get_settings(&ctx.conn, &summary.user_id).unwrap_or_else(|_| UserSettings::defaults());
 
-    let cover = cover_picture(ctx, &book, 120, 180);
-
-    let info = gtk::Box::builder()
-        .orientation(gtk::Orientation::Vertical)
-        .spacing(6)
-        .valign(gtk::Align::Start)
-        .hexpand(true)
-        .build();
-    info.append(
-        &gtk::Label::builder()
-            .label(&book.title)
-            .wrap(true)
-            .xalign(0.0)
-            .selectable(true)
-            .css_classes(["book-title"])
-            .build(),
-    );
-    if let Some(sub) = &book.subtitle {
-        info.append(&styled_label(sub, "book-subtitle"));
-    }
-    if let Some(author) = &book.author {
-        info.append(&styled_label(author, "book-author"));
-    }
-    let mut meta: Vec<String> = vec![];
-    if let Some(p) = &book.publisher {
-        meta.push(p.clone());
-    }
-    if let Some(d) = &book.published_date {
-        meta.push(d.clone());
-    }
-    if let Some(n) = book.page_count {
-        meta.push(format!("{n} pages"));
-    }
-    if !meta.is_empty() {
-        info.append(&styled_label(&meta.join(" · "), "book-meta"));
-    }
-
     let top = gtk::Box::builder()
         .orientation(gtk::Orientation::Horizontal)
         .spacing(16)
         .build();
-    top.append(&cover);
-    top.append(&info);
-
-    let about = adw::PreferencesGroup::new();
-    if let Some(desc) = book.description.as_deref().filter(|d| !d.trim().is_empty()) {
-        let expander = adw::ExpanderRow::builder().title("About this book").build();
-        expander.add_row(
-            &gtk::Label::builder()
-                .label(desc)
-                .wrap(true)
-                .xalign(0.0)
-                .selectable(true)
-                .margin_top(12)
-                .margin_bottom(12)
-                .margin_start(12)
-                .margin_end(12)
-                .build(),
-        );
-        about.add(&expander);
-    }
+    let about = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .build();
+    show_book(ctx, &book, &settings.date_format, &top, &about);
+    let current = Rc::new(RefCell::new(book.clone()));
 
     let overlay = adw::ToastOverlay::new();
     let dates = adw::PreferencesGroup::builder()
@@ -231,6 +184,8 @@ pub fn summary_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
         .build();
     overlay.set_child(Some(&scroll));
 
+    let edit_btn = menu_button("Edit details…");
+    let update_btn = menu_button("Update from a source…");
     let again_btn = gtk::Button::builder()
         .label("Read it again")
         .tooltip_text("Start a new entry for this book, with its own dates and thoughts")
@@ -238,18 +193,23 @@ pub fn summary_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
         .build();
     let remove_btn = gtk::Button::builder()
         .label("Remove from my shelf")
-        .css_classes(["flat"])
+        .css_classes(["flat", "destructive-action"])
         .build();
     let menu_items = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
         .build();
+    menu_items.append(&edit_btn);
+    menu_items.append(&update_btn);
+    menu_items.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
     menu_items.append(&again_btn);
     menu_items.append(&remove_btn);
     let popover = gtk::Popover::builder().child(&menu_items).build();
     let menu = gtk::MenuButton::builder()
         .icon_name("view-more-symbolic")
+        .tooltip_text("More")
         .popover(&popover)
         .build();
+    menu.update_property(&[gtk::accessible::Property::Label("More")]);
 
     let header = adw::HeaderBar::new();
     header.pack_end(&menu);
@@ -263,6 +223,58 @@ pub fn summary_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
         .title(&book.title)
         .child(&toolbar)
         .build();
+
+    let show: Rc<dyn Fn(Book)> = {
+        let ctx = ctx.clone();
+        let current = current.clone();
+        let page = page.downgrade();
+        let date_format = settings.date_format.clone();
+        Rc::new(move |book: Book| {
+            show_book(&ctx, &book, &date_format, &top, &about);
+            if let Some(page) = page.upgrade() {
+                page.set_title(&book.title);
+            }
+            *current.borrow_mut() = book;
+        })
+    };
+    {
+        let ctx = ctx.clone();
+        let current = current.clone();
+        let show = show.clone();
+        let popover = popover.downgrade();
+        let overlay = overlay.downgrade();
+        edit_btn.connect_clicked(move |btn| {
+            if let Some(p) = popover.upgrade() {
+                p.popdown();
+            }
+            let show = show.clone();
+            let overlay = overlay.clone();
+            let book = current.borrow().clone();
+            book_form::open(&ctx, btn, Some(&book), move |saved| {
+                show(saved);
+                toast(&overlay, "Details saved");
+            });
+        });
+    }
+    {
+        let ctx = ctx.clone();
+        let current = current.clone();
+        let user_id = summary.user_id.clone();
+        let popover = popover.downgrade();
+        let overlay = overlay.downgrade();
+        update_btn.connect_clicked(move |btn| {
+            if let Some(p) = popover.upgrade() {
+                p.popdown();
+            }
+            let show = show.clone();
+            let overlay = overlay.clone();
+            let book = current.borrow().clone();
+            update::open(&ctx, btn, &book, &user_id, move |saved, from| {
+                show(saved);
+                toast(&overlay, &format!("Updated from {}", from.name()));
+            });
+        });
+    }
 
     let open_writer: Rc<dyn Fn()> = {
         let ctx = ctx.clone();
@@ -432,6 +444,111 @@ fn refresh_preview(
         write_label.set_label("Edit");
         read_btn.set_visible(true);
     }
+}
+
+fn menu_button(label: &str) -> gtk::Button {
+    gtk::Button::builder()
+        .label(label)
+        .css_classes(["flat"])
+        .build()
+}
+
+fn clear(container: &gtk::Box) {
+    while let Some(child) = container.first_child() {
+        container.remove(&child);
+    }
+}
+
+fn show_book(ctx: &Rc<Ctx>, book: &Book, date_format: &str, top: &gtk::Box, about: &gtk::Box) {
+    clear(top);
+    clear(about);
+    top.append(&cover_picture(ctx, book, 120, 180));
+
+    let info = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .spacing(6)
+        .valign(gtk::Align::Start)
+        .hexpand(true)
+        .build();
+    info.append(
+        &gtk::Label::builder()
+            .label(&book.title)
+            .wrap(true)
+            .xalign(0.0)
+            .selectable(true)
+            .css_classes(["book-title"])
+            .build(),
+    );
+    if let Some(sub) = &book.subtitle {
+        info.append(&styled_label(sub, "book-subtitle"));
+    }
+    if let Some(author) = &book.author {
+        info.append(&styled_label(author, "book-author"));
+    }
+    let mut meta: Vec<String> = vec![];
+    if let Some(p) = &book.publisher {
+        meta.push(p.clone());
+    }
+    if let Some(d) = &book.published_date {
+        meta.push(d.clone());
+    }
+    if let Some(n) = book.page_count {
+        meta.push(format!("{n} pages"));
+    }
+    if !meta.is_empty() {
+        info.append(&styled_label(&meta.join(" · "), "book-meta"));
+    }
+
+    let badges = gtk::Box::builder()
+        .orientation(gtk::Orientation::Horizontal)
+        .spacing(8)
+        .margin_top(6)
+        .build();
+    badges.append(&pills::source_pill(book.source(), &book.source().pill()));
+    if !book.edited.is_empty() {
+        badges.append(&pills::edited_pill());
+    }
+    info.append(&badges);
+    if let Some(at) = book.edited_at {
+        let line = present::edited_line(&book.edited.fields(), at, date_format, &chrono::Local);
+        if !line.is_empty() {
+            info.append(&styled_label(&line, "book-edited"));
+        }
+    }
+    top.append(&info);
+
+    if let Some(desc) = book.description.as_deref().filter(|d| !d.trim().is_empty()) {
+        let text = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .spacing(10)
+            .margin_top(12)
+            .margin_bottom(12)
+            .margin_start(12)
+            .margin_end(12)
+            .build();
+        text.append(
+            &gtk::Label::builder()
+                .label(desc)
+                .wrap(true)
+                .xalign(0.0)
+                .selectable(true)
+                .build(),
+        );
+        if wikipedia_credit(book) {
+            text.append(&styled_label(WIKIPEDIA_CREDIT, "book-credit"));
+        }
+        let expander = adw::ExpanderRow::builder().title("About this book").build();
+        expander.add_row(&text);
+        let group = adw::PreferencesGroup::new();
+        group.add(&expander);
+        about.append(&group);
+    }
+}
+
+const WIKIPEDIA_CREDIT: &str = "Description from Wikipedia (CC BY-SA)";
+
+fn wikipedia_credit(book: &Book) -> bool {
+    book.source() == Provider::Inventaire && !book.edited.contains(BookField::Description)
 }
 
 fn styled_label(text: &str, class: &str) -> gtk::Label {
