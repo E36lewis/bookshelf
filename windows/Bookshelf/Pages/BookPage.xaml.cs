@@ -1,5 +1,6 @@
 using Bookshelf.Controls;
 using Bookshelf.Core;
+using Bookshelf.Dialogs;
 using Bookshelf.Ffi;
 using Bookshelf.Services;
 using Microsoft.UI.Xaml;
@@ -11,15 +12,11 @@ using Windows.System;
 
 namespace Bookshelf.Pages;
 
-/// <summary>
-/// A book's page: what the book is, when it was read (dates saved as soon
-/// as they're picked), and the summary laid out as a finished page.
-/// </summary>
 public sealed partial class BookPage : BookshelfPage
 {
     private string _id = "";
     private EntryDetail? _entry;
-    private bool _updating; // the pickers are being set from code, not by the person
+    private bool _updating;
 
     public BookPage()
     {
@@ -59,9 +56,82 @@ public sealed partial class BookPage : BookshelfPage
 
         Description.Text = book.Description ?? "";
         About.Visibility = string.IsNullOrWhiteSpace(book.Description) ? Visibility.Collapsed : Visibility.Visible;
+        DescriptionCredit.Text = book.DescriptionCredit ?? "";
+        DescriptionCredit.Visibility = book.DescriptionCredit is null ? Visibility.Collapsed : Visibility.Visible;
+        HistoryItem.Visibility = book.IsEdited ? Visibility.Visible : Visibility.Collapsed;
+        _ = ShowProvenanceAsync(book);
 
         ShowDates(entry);
         _ = ShowSummaryAsync(entry.Body);
+    }
+
+    private async Task ShowProvenanceAsync(BookInfo book)
+    {
+        Pills.Children.Clear();
+        Pills.Children.Add(SourcePills.From(book.Source));
+        SetText(ChangedLine, null);
+        var viewer = Session.Profile?.Id ?? "";
+        string? pill = null;
+        string? line = null;
+        try
+        {
+            pill = await JournalService.EditedPillAsync(book, viewer);
+            line = await JournalService.EditedLineAsync(book, viewer, Session.Settings?.DateFormat ?? DateFormat.Long);
+        }
+        catch (CoreException ex)
+        {
+            StartupLog.Step($"No edited line: {ex.UserMessage()}");
+        }
+        if (!ReferenceEquals(_entry?.Book, book)) return;
+        if (pill is not null)
+        {
+            Pills.Children.Add(book.Editors.Length > 1 ? SourcePills.EditedButton(pill, OnEditHistory) : (FrameworkElement)SourcePills.Edited(pill));
+        }
+        SetText(ChangedLine, line);
+    }
+
+    private async void OnEditDetails(object sender, RoutedEventArgs e)
+    {
+        if (_entry is not { } entry || Session.Profile is not { } profile) return;
+        if (await BookFormDialog.EditAsync(profile.Id, entry.Book) is null) return;
+        await ReloadAsync("Details saved");
+    }
+
+    private async void OnUpdateFromSource(object sender, RoutedEventArgs e)
+    {
+        if (_entry is not { } entry || Session.Profile is not { } profile) return;
+        if (await UpdateDialog.ShowAsync(profile.Id, entry.Book) is null) return;
+        await ReloadAsync("Details updated");
+    }
+
+    private async void OnEditHistory(object sender, RoutedEventArgs e)
+    {
+        if (_entry is not { } entry || Session.Profile is not { } profile) return;
+        try
+        {
+            await EditHistoryDialog.ShowAsync(profile.Id, entry.Book.Id, Session.Settings?.DateFormat ?? DateFormat.Long);
+        }
+        catch (CoreException ex)
+        {
+            ShowProblem("Couldn't show the edit history", ex.UserMessage());
+        }
+    }
+
+    private async Task ReloadAsync(string done)
+    {
+        try
+        {
+            var entry = await Session.Journal.EntryAsync(_id);
+            Show(entry);
+            Shell.RetitleBook(_id, entry.Book.Title);
+            Problem.IsOpen = false;
+            Shell.Announce(done);
+            await Session.RefreshShelvesAsync();
+        }
+        catch (CoreException ex)
+        {
+            ShowProblem("Couldn't open this book", ex.UserMessage());
+        }
     }
 
     private static void SetText(TextBlock block, string? text)
@@ -77,15 +147,12 @@ public sealed partial class BookPage : BookshelfPage
         CoverStandIn.Visibility = cover is null ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    // ---- reading dates ---------------------------------------------------------
-
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.Now);
 
     private static DateTimeOffset At(DateOnly day) => new(day.ToDateTime(TimeOnly.MinValue));
 
     private static DateOnly? Day(DateTimeOffset? at) => at is { } d ? DateOnly.FromDateTime(d.Date) : null;
 
-    /// <summary>Shows the entry's dates; days that would contradict the other date can't be picked.</summary>
     private void ShowDates(EntryDetail entry)
     {
         _updating = true;
@@ -171,13 +238,10 @@ public sealed partial class BookPage : BookshelfPage
         }
     }
 
-    // ---- the summary -----------------------------------------------------------
-
     private async Task ShowSummaryAsync(string body)
     {
         var empty = string.IsNullOrWhiteSpace(body);
         WriteLabel.Text = empty ? "Write" : "Edit";
-        // An icon and a label as content leave a button nameless for Narrator.
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(WriteButton, WriteLabel.Text);
         ReadButton.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
         NothingYet.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
@@ -206,8 +270,6 @@ public sealed partial class BookPage : BookshelfPage
 
     private void OnSummaryTapped(object sender, TappedRoutedEventArgs e) => Write();
 
-    // ---- read again, remove ----------------------------------------------------
-
     private async void OnReadAgain(object sender, RoutedEventArgs e)
     {
         if (_entry is null) return;
@@ -215,7 +277,6 @@ public sealed partial class BookPage : BookshelfPage
         {
             var again = await Session.Journal.ReadAgainAsync(_id);
             await Session.RefreshShelvesAsync();
-            // The new reading takes this page's place.
             Frame.Navigate(typeof(BookPage), again, new SuppressNavigationTransitionInfo());
             if (Frame.BackStack.Count > 0) Frame.BackStack.RemoveAt(Frame.BackStack.Count - 1);
             Shell.ShowNotice("New reading started today", InfoBarSeverity.Success);
@@ -228,7 +289,6 @@ public sealed partial class BookPage : BookshelfPage
 
     private void OnRemove(object sender, RoutedEventArgs e) => _ = RemoveAsync();
 
-    /// <summary>Removes the entry right away; the notice offers Undo.</summary>
     private async Task RemoveAsync()
     {
         if (_entry is null) return;

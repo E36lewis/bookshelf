@@ -1,0 +1,27 @@
+{
+ "entities": {
+  "inv:487ab70e45468fde3d8580a218f3528c": {
+   "uri": "inv:487ab70e45468fde3d8580a218f3528c",
+   "invId": "487ab70e45468fde3d8580a218f3528c",
+   "type": "work",
+   "labels": {
+    "en": "Halo"
+   },
+   "claims": {
+    "wdt:P648": [
+     "OL21163022W"
+    ],
+    "wdt:P31": [
+     "wd:Q47461344"
+    ],
+    "wdt:P50": [
+     "wd:Q6788653"
+    ]
+   },
+   "image": {
+    "url": "/img/entities/c056eef38119185e888898b0549ed7346ba3a246"
+   }
+  }
+ },
+ "redirects": {}
+}

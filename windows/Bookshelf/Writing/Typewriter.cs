@@ -6,28 +6,14 @@ using Windows.UI.ViewManagement;
 
 namespace Bookshelf.Writing;
 
-/// <summary>
-/// Typewriter scrolling for focus mode: keeps the line being written in the
-/// middle of the page, by scrolling the RichEditBox's own ScrollViewer.
-/// Without Windows' animation effects, it jumps instead of gliding. Out of
-/// focus mode, it keeps a few lines clear around the caret instead
-/// (<see cref="KeepClear"/>).
-/// </summary>
-/// <remarks>
-/// RichEdit gives the caret's place measured from the top of the whole text,
-/// in the same pixels as the ScrollViewer's offset (seen in CI: unchanged as
-/// the view scrolls), so the target offset is that less half a page.
-/// </remarks>
 internal sealed class Typewriter(RichEditBox box)
 {
     private readonly UISettings _ui = new();
     private ScrollViewer? _scroller;
     private int _logged;
 
-    /// <summary>Notes the numbers behind the first few scrolls (demo journals: startup.log).</summary>
     public bool LogScrolls { get; set; }
 
-    /// <summary>Scrolls so the caret's line sits mid-page (if it isn't already).</summary>
     public void CenterCaret()
     {
         if (Scroller is not { ViewportHeight: > 0 } scroller || CaretY() is not { } y) return;
@@ -38,15 +24,10 @@ internal sealed class Typewriter(RichEditBox box)
         scroller.ChangeView(null, target, null, disableAnimation: !_ui.AnimationsEnabled);
     }
 
-    /// <summary>
-    /// Scrolls just enough that <paramref name="lines"/> lines of the page
-    /// show above and below the caret's line, as far as the page allows (a
-    /// window too short for them just keeps the caret where it is).
-    /// </summary>
     public void KeepClear(double lines, double linePitch)
     {
         if (Scroller is not { ViewportHeight: > 0 } scroller || CaretLine(linePitch) is not { } line) return;
-        var room = lines * (linePitch > 0 ? linePitch : line.Height); // a line has its space after too; the caret is only a row high
+        var room = lines * (linePitch > 0 ? linePitch : line.Height);
         var (top, bottom) = (line.Top - room, line.Top + line.Height + room);
         if (bottom - top > scroller.ViewportHeight) return;
         var target = scroller.VerticalOffset;
@@ -57,11 +38,6 @@ internal sealed class Typewriter(RichEditBox box)
         scroller.ChangeView(null, target, null, disableAnimation: true);
     }
 
-    /// <summary>
-    /// How many lines of the page show above and below the caret's line, in
-    /// lines of <paramref name="linePitch"/>; null if it can't be told. For
-    /// the UI tour, whose UI Automation rectangles lag the box's scrolling.
-    /// </summary>
     public (double Above, double Below)? Room(double linePitch)
     {
         if (Scroller is not { ViewportHeight: > 0 } scroller || CaretLine(linePitch) is not { } line) return null;
@@ -84,16 +60,8 @@ internal sealed class Typewriter(RichEditBox box)
         Note($"settled at {scroller.VerticalOffset:F0}; caret {CaretY():F0} px into the text");
     }
 
-    /// <summary>The middle of the caret's line, in pixels from the top of the text; null if it can't be told.</summary>
     private double? CaretY() => CaretLine() is { } line ? line.Top + line.Height / 2 : null;
 
-    /// <summary>The top and height of the caret's line, in pixels from the top of the text; null if it can't be told.</summary>
-    /// <remarks>
-    /// On the last line RichEdit counts the room left below the text (its
-    /// paragraph's space after) as part of the line, hundreds of pixels; a
-    /// line is never taken as more than two of <paramref name="linePitch"/>
-    /// (a heading is taller than one, but not that tall).
-    /// </remarks>
     private (double Top, double Height)? CaretLine(double linePitch = 0)
     {
         box.Document.Selection.GetRect(PointOptions.ClientCoordinates, out var rect, out _);

@@ -1,15 +1,16 @@
-//! The book page: what the book is, when you read it, and your summary as a
-//! finished page. Writing itself happens on the full-screen writer page.
-
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use adw::prelude::*;
 use bookshelf_core::models::*;
+use bookshelf_core::present;
 use gtk::glib;
 
 use crate::date_picker::DatePicker;
-use crate::{cover_picture, friendly, markdown, plain_toast, reader, writer, Ctx, PageKeys};
+use crate::{
+    book_form, cover_picture, friendly, history, markdown, pills, plain_toast, reader, update,
+    writer, Ctx, PageKeys,
+};
 
 pub fn summary_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
     let loaded = get_summary(&ctx.conn, summary_id)
@@ -21,71 +22,23 @@ pub fn summary_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
     let settings =
         get_settings(&ctx.conn, &summary.user_id).unwrap_or_else(|_| UserSettings::defaults());
 
-    // ---- book info block ------------------------------------------------
-    let cover = cover_picture(ctx, &book, 120, 180);
-
-    let info = gtk::Box::builder()
-        .orientation(gtk::Orientation::Vertical)
-        .spacing(6)
-        .valign(gtk::Align::Start)
-        .hexpand(true)
-        .build();
-    info.append(
-        &gtk::Label::builder()
-            .label(&book.title)
-            .wrap(true)
-            .xalign(0.0)
-            .selectable(true)
-            .css_classes(["book-title"])
-            .build(),
-    );
-    if let Some(sub) = &book.subtitle {
-        info.append(&styled_label(sub, "book-subtitle"));
-    }
-    if let Some(author) = &book.author {
-        info.append(&styled_label(author, "book-author"));
-    }
-    let mut meta: Vec<String> = vec![];
-    if let Some(p) = &book.publisher {
-        meta.push(p.clone());
-    }
-    if let Some(d) = &book.published_date {
-        meta.push(d.clone());
-    }
-    if let Some(n) = book.page_count {
-        meta.push(format!("{n} pages"));
-    }
-    if !meta.is_empty() {
-        info.append(&styled_label(&meta.join(" · "), "book-meta"));
-    }
-
     let top = gtk::Box::builder()
         .orientation(gtk::Orientation::Horizontal)
         .spacing(16)
         .build();
-    top.append(&cover);
-    top.append(&info);
+    let about = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .build();
+    show_book(
+        ctx,
+        &summary.user_id,
+        &book,
+        &settings.date_format,
+        &top,
+        &about,
+    );
+    let current = Rc::new(RefCell::new(book.clone()));
 
-    // ---- description ----------------------------------------------------
-    let about = adw::PreferencesGroup::new();
-    if let Some(desc) = book.description.as_deref().filter(|d| !d.trim().is_empty()) {
-        let expander = adw::ExpanderRow::builder().title("About this book").build();
-        expander.add_row(
-            &gtk::Label::builder()
-                .label(desc)
-                .wrap(true)
-                .xalign(0.0)
-                .selectable(true)
-                .margin_top(12)
-                .margin_bottom(12)
-                .margin_start(12)
-                .margin_end(12)
-                .build(),
-        );
-        about.add(&expander);
-    }
-
-    // ---- dates: calendar pickers, saved the moment you pick --------------
     let overlay = adw::ToastOverlay::new();
     let dates = adw::PreferencesGroup::builder()
         .title("Reading dates")
@@ -132,7 +85,6 @@ pub fn summary_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
         &settings.date_format,
         &settings.week_start,
         {
-            // can't start after you finished
             let finished = finished.clone();
             move |d| finished.get().is_none_or(|f| d <= f)
         },
@@ -151,7 +103,6 @@ pub fn summary_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
         &settings.date_format,
         &settings.week_start,
         {
-            // can't finish before you started
             let started = started.clone();
             move |d| started.get().is_none_or(|s| d >= s)
         },
@@ -167,7 +118,6 @@ pub fn summary_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
     dates.add(started_picker.row());
     dates.add(finished_picker.row());
 
-    // ---- summary, as a page ---------------------------------------------
     let summary_heading = gtk::Label::builder()
         .label("My summary")
         .xalign(0.0)
@@ -216,7 +166,6 @@ pub fn summary_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
     card.set_cursor_from_name(Some("pointer"));
     refresh_preview(ctx, &summary.id, &preview, &write_label, &read_btn);
 
-    // ---- assemble page --------------------------------------------------
     let column = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
         .spacing(18)
@@ -237,10 +186,14 @@ pub fn summary_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
         .build();
     let scroll = gtk::ScrolledWindow::builder()
         .child(&clamp)
-        .focusable(true) // takes the focus when the page opens (see `shown`)
+        .focusable(true)
         .build();
     overlay.set_child(Some(&scroll));
 
+    let edit_btn = menu_button("Edit details…");
+    let update_btn = menu_button("Update from a source…");
+    let history_btn = menu_button("Edit history…");
+    history_btn.set_visible(!book.edited.is_empty());
     let again_btn = gtk::Button::builder()
         .label("Read it again")
         .tooltip_text("Start a new entry for this book, with its own dates and thoughts")
@@ -248,18 +201,24 @@ pub fn summary_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
         .build();
     let remove_btn = gtk::Button::builder()
         .label("Remove from my shelf")
-        .css_classes(["flat"])
+        .css_classes(["flat", "destructive-action"])
         .build();
     let menu_items = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
         .build();
+    menu_items.append(&edit_btn);
+    menu_items.append(&update_btn);
+    menu_items.append(&history_btn);
+    menu_items.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
     menu_items.append(&again_btn);
     menu_items.append(&remove_btn);
     let popover = gtk::Popover::builder().child(&menu_items).build();
     let menu = gtk::MenuButton::builder()
         .icon_name("view-more-symbolic")
+        .tooltip_text("More")
         .popover(&popover)
         .build();
+    menu.update_property(&[gtk::accessible::Property::Label("More")]);
 
     let header = adw::HeaderBar::new();
     header.pack_end(&menu);
@@ -274,7 +233,78 @@ pub fn summary_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
         .child(&toolbar)
         .build();
 
-    // ---- open the writer -------------------------------------------------
+    let show: Rc<dyn Fn(Book)> = {
+        let ctx = ctx.clone();
+        let current = current.clone();
+        let page = page.downgrade();
+        let date_format = settings.date_format.clone();
+        let viewer = summary.user_id.clone();
+        let history_btn = history_btn.downgrade();
+        Rc::new(move |book: Book| {
+            show_book(&ctx, &viewer, &book, &date_format, &top, &about);
+            if let Some(page) = page.upgrade() {
+                page.set_title(&book.title);
+            }
+            if let Some(btn) = history_btn.upgrade() {
+                btn.set_visible(!book.edited.is_empty());
+            }
+            *current.borrow_mut() = book;
+        })
+    };
+    {
+        let ctx = ctx.clone();
+        let current = current.clone();
+        let show = show.clone();
+        let popover = popover.downgrade();
+        let overlay = overlay.downgrade();
+        let viewer = summary.user_id.clone();
+        edit_btn.connect_clicked(move |btn| {
+            if let Some(p) = popover.upgrade() {
+                p.popdown();
+            }
+            let show = show.clone();
+            let overlay = overlay.clone();
+            let book = current.borrow().clone();
+            book_form::open(&ctx, btn, &viewer, Some(&book), move |saved| {
+                show(saved);
+                toast(&overlay, "Details saved");
+            });
+        });
+    }
+    {
+        let ctx = ctx.clone();
+        let current = current.clone();
+        let user_id = summary.user_id.clone();
+        let popover = popover.downgrade();
+        let overlay = overlay.downgrade();
+        update_btn.connect_clicked(move |btn| {
+            if let Some(p) = popover.upgrade() {
+                p.popdown();
+            }
+            let show = show.clone();
+            let overlay = overlay.clone();
+            let book = current.borrow().clone();
+            update::open(&ctx, btn, &book, &user_id, move |saved, from| {
+                show(saved);
+                toast(&overlay, &format!("Updated from {}", from.name()));
+            });
+        });
+    }
+    {
+        let ctx = ctx.clone();
+        let current = current.clone();
+        let viewer = summary.user_id.clone();
+        let date_format = settings.date_format.clone();
+        let popover = popover.downgrade();
+        history_btn.connect_clicked(move |btn| {
+            if let Some(p) = popover.upgrade() {
+                p.popdown();
+            }
+            let book_id = current.borrow().id.clone();
+            history::open(&ctx, btn, &book_id, &viewer, &date_format);
+        });
+    }
+
     let open_writer: Rc<dyn Fn()> = {
         let ctx = ctx.clone();
         let id = summary.id.clone();
@@ -297,7 +327,6 @@ pub fn summary_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
         read_btn.connect_clicked(move |_| ctx.nav.push(&reader::reader_page(&ctx, &id)));
     }
 
-    // E to write, R to read (only when there's something to read).
     let keys = PageKeys::new(ctx, &page);
     {
         let open = open_writer.clone();
@@ -326,7 +355,6 @@ pub fn summary_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
     }
     keys.attach(&toolbar);
 
-    // Coming back from the writer or reader: show the latest text.
     {
         let ctx = ctx.clone();
         let id = summary.id.clone();
@@ -337,8 +365,6 @@ pub fn summary_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
             refresh_preview(&ctx, &id, &preview, &write_label, &read_btn)
         });
     }
-    // Start with the focus on the page itself, not the selectable title,
-    // which would show a text cursor. Arrow keys then scroll right away.
     {
         let scroll = scroll.clone();
         page.connect_shown(move |_| {
@@ -346,12 +372,11 @@ pub fn summary_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
         });
     }
 
-    // ---- read it again: a fresh entry, started today --------------------------
     {
         let ctx = ctx.clone();
         let user_id = summary.user_id.clone();
         let book_id = book.id.clone();
-        let popover = popover.downgrade(); // these buttons live inside it
+        let popover = popover.downgrade();
         let overlay = overlay.downgrade();
         again_btn.connect_clicked(move |_| {
             if let Some(p) = popover.upgrade() {
@@ -373,18 +398,16 @@ pub fn summary_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
         });
     }
 
-    // ---- remove: right away, with a way back --------------------------------
     {
         let ctx = ctx.clone();
         let id = summary.id.clone();
-        let title = book.title.clone();
-        let popover = popover.downgrade(); // these buttons live inside it
+        let current = current.clone();
+        let popover = popover.downgrade();
         let overlay = overlay.downgrade();
         remove_btn.connect_clicked(move |_| {
             if let Some(p) = popover.upgrade() {
                 p.popdown();
             }
-            // Keep the whole entry so Undo can put it back exactly as it was.
             let removed = get_summary(&ctx.conn, &id).and_then(|s| {
                 delete_summary(&ctx.conn, &id)?;
                 Ok(s)
@@ -395,6 +418,7 @@ pub fn summary_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
             };
             ctx.nav.pop();
 
+            let title = current.borrow().title.clone();
             let undo = adw::Toast::builder()
                 .title(format!("Removed “{title}”"))
                 .use_markup(false)
@@ -444,11 +468,133 @@ fn refresh_preview(
             "<span alpha=\"55%\"><i>Nothing written yet. Tap Write to begin.</i></span>",
         );
         write_label.set_label("Write");
-        read_btn.set_visible(false); // nothing to read yet
+        read_btn.set_visible(false);
     } else {
         preview.set_markup(&markdown::to_pango(&body));
         write_label.set_label("Edit");
         read_btn.set_visible(true);
+    }
+}
+
+fn menu_button(label: &str) -> gtk::Button {
+    gtk::Button::builder()
+        .label(label)
+        .css_classes(["flat"])
+        .build()
+}
+
+fn clear(container: &gtk::Box) {
+    while let Some(child) = container.first_child() {
+        container.remove(&child);
+    }
+}
+
+fn show_book(
+    ctx: &Rc<Ctx>,
+    viewer: &str,
+    book: &Book,
+    date_format: &str,
+    top: &gtk::Box,
+    about: &gtk::Box,
+) {
+    clear(top);
+    clear(about);
+    top.append(&cover_picture(ctx, book, 120, 180));
+
+    let info = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .spacing(6)
+        .valign(gtk::Align::Start)
+        .hexpand(true)
+        .build();
+    info.append(
+        &gtk::Label::builder()
+            .label(&book.title)
+            .wrap(true)
+            .xalign(0.0)
+            .selectable(true)
+            .css_classes(["book-title"])
+            .build(),
+    );
+    if let Some(sub) = &book.subtitle {
+        info.append(&styled_label(sub, "book-subtitle"));
+    }
+    if let Some(author) = &book.author {
+        info.append(&styled_label(author, "book-author"));
+    }
+    let mut meta: Vec<String> = vec![];
+    if let Some(p) = &book.publisher {
+        meta.push(p.clone());
+    }
+    if let Some(d) = &book.published_date {
+        meta.push(d.clone());
+    }
+    if let Some(n) = book.page_count {
+        meta.push(format!("{n} pages"));
+    }
+    if !meta.is_empty() {
+        info.append(&styled_label(&meta.join(" · "), "book-meta"));
+    }
+
+    let badges = gtk::Box::builder()
+        .orientation(gtk::Orientation::Horizontal)
+        .spacing(8)
+        .margin_top(6)
+        .build();
+    badges.append(&pills::source_pill(book.source(), &book.source().pill()));
+    let editor = bookshelf_core::history::book_editors(&ctx.conn, book, viewer)
+        .ok()
+        .flatten();
+    match &editor {
+        Some(many @ Editors::Many(_)) => {
+            let button = pills::edited_pill_button(&many.pill());
+            let ctx = ctx.clone();
+            let book_id = book.id.clone();
+            let viewer = viewer.to_owned();
+            let date_format = date_format.to_owned();
+            button.connect_clicked(move |btn| {
+                history::open(&ctx, btn, &book_id, &viewer, &date_format)
+            });
+            badges.append(&button);
+        }
+        Some(one) => badges.append(&pills::edited_pill(&one.pill())),
+        None => {}
+    }
+    info.append(&badges);
+    if let (Some(who), Some(at)) = (&editor, book.edited_at) {
+        let line =
+            present::edited_line(who, &book.edited.fields(), at, date_format, &chrono::Local);
+        if !line.is_empty() {
+            info.append(&styled_label(&line, "book-edited"));
+        }
+    }
+    top.append(&info);
+
+    if let Some(desc) = book.description.as_deref().filter(|d| !d.trim().is_empty()) {
+        let text = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .spacing(10)
+            .margin_top(12)
+            .margin_bottom(12)
+            .margin_start(12)
+            .margin_end(12)
+            .build();
+        text.append(
+            &gtk::Label::builder()
+                .label(desc)
+                .wrap(true)
+                .xalign(0.0)
+                .selectable(true)
+                .build(),
+        );
+        if let Some(credit) = book.description_credit() {
+            text.append(&styled_label(credit, "book-credit"));
+        }
+        let expander = adw::ExpanderRow::builder().title("About this book").build();
+        expander.add_row(&text);
+        let group = adw::PreferencesGroup::new();
+        group.add(&expander);
+        about.append(&group);
     }
 }
 
@@ -469,7 +615,7 @@ pub(crate) fn error_page(message: &str) -> adw::NavigationPage {
         &adw::StatusPage::builder()
             .icon_name("dialog-error-symbolic")
             .title("Could not open this book")
-            .description(glib::markup_escape_text(message)) // the description is markup
+            .description(glib::markup_escape_text(message))
             .build(),
     ));
     adw::NavigationPage::builder()

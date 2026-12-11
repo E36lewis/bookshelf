@@ -6,11 +6,6 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace Bookshelf.Dialogs;
 
-/// <summary>
-/// Adding a book, one dialog after another (WinUI shows one at a time):
-/// search and pick, then "you've logged this before" if so, then which
-/// shelf. The new entry's page opens at the end.
-/// </summary>
 internal static class AddBookFlow
 {
     public static async Task RunAsync(MainWindow shell)
@@ -20,7 +15,9 @@ internal static class AddBookFlow
 
         var search = new AddBookDialog { UserId = profile.Id };
         await DialogHost.ShowAsync(search);
-        if (search.Saved is not { } book) return;
+        var book = search.Saved;
+        if (book is null && search.WantsHandForm) book = await BookFormDialog.AddAsync(profile.Id, search.HandForm);
+        if (book is null) return;
 
         if (search.ExistingEntry is { } existing)
         {
@@ -56,7 +53,6 @@ internal static class AddBookFlow
         }
     }
 
-    /// <summary>Which shelf a new book goes on (its dates start as today); null if cancelled.</summary>
     private static async Task<Shelf?> AskShelfAsync(string title)
     {
         var choices = new RadioButtons

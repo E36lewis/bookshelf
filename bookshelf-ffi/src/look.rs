@@ -1,21 +1,13 @@
-//! The look of the app and the writing page: accent colors, the page's
-//! measurements, the prompts on an empty page, the word count and the
-//! autosave delay. Shared so every app looks and behaves the same.
-
 use bookshelf_core::{theme, writer};
 
 use crate::types::{count, ProfileSettings, Shelf};
 
-/// One of the accent colors offered in Settings.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, uniffi::Record)]
 pub struct Accent {
-    /// Its name ("Teal"), for accessibility labels.
     pub name: String,
-    /// `#rrggbb`.
     pub hex: String,
 }
 
-/// The accent colors offered in Settings, the default (blue) first.
 #[uniffi::export]
 pub fn accents() -> Vec<Accent> {
     theme::ACCENTS
@@ -27,32 +19,19 @@ pub fn accents() -> Vec<Accent> {
         .collect()
 }
 
-/// Everything an app paints with one accent, as `#rrggbb`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, uniffi::Record)]
 pub struct AccentPalette {
-    /// Filled things: suggested buttons, the selected swatch, switches.
     pub bg: String,
-    /// Text and icons on `bg`: near-black on light accents, else white.
     pub fg: String,
-    /// The accent as text (links) on the window background, lightened in
-    /// dark mode and darkened in light mode so it reads.
     pub text: String,
-    /// WinUI's SystemAccentColorLight1: 25% toward white.
     pub light1: String,
-    /// SystemAccentColorLight2: 50% toward white.
     pub light2: String,
-    /// SystemAccentColorLight3: 75% toward white.
     pub light3: String,
-    /// SystemAccentColorDark1: 25% toward black.
     pub dark1: String,
-    /// SystemAccentColorDark2: 50% toward black.
     pub dark2: String,
-    /// SystemAccentColorDark3: 75% toward black.
     pub dark3: String,
 }
 
-/// The shades of accent `hex` for a light or dark window. Anything that
-/// isn't a `#rrggbb` color gets the default blue's.
 #[uniffi::export]
 pub fn accent_colors(hex: String, dark: bool) -> AccentPalette {
     let c = theme::accent_colors(&hex, dark);
@@ -69,20 +48,14 @@ pub fn accent_colors(hex: String, dark: bool) -> AccentPalette {
     }
 }
 
-/// The writing page's measurements, in pixels (at 96 to the inch).
 #[derive(Debug, Clone, Copy, PartialEq, uniffi::Record)]
 pub struct PageLayout {
-    /// The widest the text column gets (the reading page uses it too).
     pub column_width: i32,
-    /// Space between the wrapped rows of one paragraph line.
     pub wrap_gap: i32,
-    /// Space below each line.
     pub line_gap: i32,
-    /// The writing size.
     pub font_px: f64,
 }
 
-/// The writing page's measurements for a profile's settings.
 #[uniffi::export]
 pub fn writer_layout(settings: ProfileSettings) -> PageLayout {
     let l = writer::WriterLayout::from_settings(&settings.to_stored());
@@ -94,22 +67,16 @@ pub fn writer_layout(settings: ProfileSettings) -> PageLayout {
     }
 }
 
-/// Questions shown on an empty writing page, one per line, depending on
-/// the entry's shelf.
 #[uniffi::export]
 pub fn prompts(shelf: Shelf) -> String {
     writer::prompts(shelf.into()).to_string()
 }
 
-/// Words are whatever sits between spaces, Markdown marks included. The
-/// same count as `SaveResult.words`.
 #[uniffi::export]
 pub fn word_count(text: String) -> u32 {
     count(writer::word_count(&text))
 }
 
-/// How long typing has to pause, in milliseconds, before the writing page
-/// saves.
 #[uniffi::export]
 pub fn autosave_ms() -> u32 {
     u32::try_from(writer::AUTOSAVE_MS).unwrap_or(u32::MAX)
@@ -156,7 +123,6 @@ mod tests {
         let dark = accent_colors("#2d71e5".into(), true);
         assert_ne!(light.text, dark.text);
         assert_eq!(light.light2, dark.light2, "WinUI's shades ignore dark mode");
-        // Not a color: the default blue's.
         assert_eq!(accent_colors("nope".into(), false), light);
     }
 

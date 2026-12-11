@@ -8,13 +8,6 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
 
-            <!-- The journal's look, as in the GTK app (bookshelf-app/src/style.css
-                 and its palette-*.css): paper behind, white cards with a light
-                 rule, ink text, calm pills. Colors only come from these theme
-                 brushes, so light, dark and High Contrast all work; High
-                 Contrast uses Windows' own colors throughout. The accent
-                 brushes are set from the profile's accent (Look.cs), with the
-                 core's accent_colors. -->
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
                     <SolidColorBrush x:Key="JournalPaperBrush" Color="#F1F2F3" />
@@ -22,9 +15,7 @@
                     <SolidColorBrush x:Key="JournalInkBrush" Color="#17233C" />
                     <SolidColorBrush x:Key="JournalMutedBrush" Color="#70757D" />
                     <SolidColorBrush x:Key="JournalRuleBrush" Color="#E3E5E6" />
-                    <!-- Light ink (button edges): mix(rule, muted, 0.35). -->
                     <SolidColorBrush x:Key="JournalEdgeBrush" Color="#BBBEC1" />
-                    <!-- Medium ink (fields, switches): mix(muted, card, 0.15). -->
                     <SolidColorBrush x:Key="JournalFieldBrush" Color="#858A91" />
                     <SolidColorBrush x:Key="JournalFieldHoverBrush" Color="#6F7580" />
                     <SolidColorBrush x:Key="JournalExcerptBrush" Color="#D117233C" />
@@ -44,7 +35,6 @@
                     <SolidColorBrush x:Key="JournalErrorBrush" Color="#D54507" />
                     <StaticResource x:Key="JournalFocusBrush" ResourceKey="JournalAccentTextBrush" />
 
-                    <!-- Fields: a medium-ink edge on nothing, ink when focused. -->
                     <StaticResource x:Key="TextControlBorderBrush" ResourceKey="JournalFieldBrush" />
                     <StaticResource x:Key="TextControlBorderBrushPointerOver" ResourceKey="JournalFieldHoverBrush" />
                     <StaticResource x:Key="TextControlBorderBrushFocused" ResourceKey="JournalInkBrush" />
@@ -52,7 +42,6 @@
                     <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
                     <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
                     <Thickness x:Key="TextControlBorderThemeThicknessFocused">1</Thickness>
-                    <!-- Choices: the value in a pill (the corners are set where they're used). -->
                     <SolidColorBrush x:Key="ComboBoxBackground" Color="Transparent" />
                     <StaticResource x:Key="ComboBoxBackgroundPointerOver" ResourceKey="JournalTintBrush" />
                     <StaticResource x:Key="ComboBoxBackgroundPressed" ResourceKey="JournalTintPressedBrush" />
@@ -65,7 +54,6 @@
                     <StaticResource x:Key="CalendarDatePickerBorderBrush" ResourceKey="JournalFieldBrush" />
                     <StaticResource x:Key="CalendarDatePickerBorderBrushPointerOver" ResourceKey="JournalFieldBrush" />
                     <StaticResource x:Key="CalendarDatePickerBorderBrushPressed" ResourceKey="JournalFieldBrush" />
-                    <!-- Switches: a medium-ink track, the accent when on, a round knob. -->
                     <StaticResource x:Key="ToggleSwitchFillOff" ResourceKey="JournalFieldBrush" />
                     <StaticResource x:Key="ToggleSwitchFillOffPointerOver" ResourceKey="JournalFieldHoverBrush" />
                     <StaticResource x:Key="ToggleSwitchFillOffPressed" ResourceKey="JournalFieldHoverBrush" />
@@ -151,8 +139,6 @@
                     <StaticResource x:Key="ToggleSwitchKnobFillOnPressed" ResourceKey="JournalOnAccentBrush" />
                 </ResourceDictionary>
 
-                <!-- High Contrast: Windows' own colors, and the controls' own
-                     High Contrast looks (nothing above is overridden here). -->
                 <ResourceDictionary x:Key="HighContrast">
                     <SolidColorBrush x:Key="JournalPaperBrush" Color="{ThemeResource SystemColorWindowColor}" />
                     <SolidColorBrush x:Key="JournalCardBrush" Color="{ThemeResource SystemColorWindowColor}" />
@@ -181,13 +167,9 @@
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
 
-            <!-- Titles and headings: Source Serif or the system's sans-serif,
-                 as the profile chooses (Look.cs replaces it). -->
             <FontFamily x:Key="JournalHeadingFont">Georgia</FontFamily>
 
-            <!-- Shared layout. -->
             <Thickness x:Key="PagePadding">16,20,16,40</Thickness>
-            <!-- The readable column, as the GTK app clamps it: 688 wide, plus the page's padding. -->
             <x:Double x:Key="ReadableWidth">720</x:Double>
 
             <Style x:Key="JournalTitleStyle" TargetType="TextBlock" BasedOn="{StaticResource TitleTextBlockStyle}">
@@ -217,7 +199,6 @@
             <Style x:Key="CaptionSecondaryStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
                 <Setter Property="Foreground" Value="{ThemeResource JournalMutedBrush}" />
             </Style>
-            <!-- A panel: settings groups, the book page's sections. -->
             <Style x:Key="PanelStyle" TargetType="Border">
                 <Setter Property="Background" Value="{ThemeResource JournalCardBrush}" />
                 <Setter Property="BorderBrush" Value="{ThemeResource JournalRuleBrush}" />
@@ -226,7 +207,6 @@
                 <Setter Property="Padding" Value="20" />
             </Style>
             <Style x:Key="CardStyle" TargetType="Border" BasedOn="{StaticResource PanelStyle}" />
-            <!-- A field: a medium-ink edge, nothing behind, 16 px text. -->
             <Style x:Key="FieldTextBoxStyle" TargetType="TextBox" BasedOn="{StaticResource DefaultTextBoxStyle}">
                 <Setter Property="CornerRadius" Value="8" />
                 <Setter Property="FontSize" Value="16" />
@@ -237,7 +217,6 @@
                 <Setter Property="FocusVisualPrimaryThickness" Value="2" />
                 <Setter Property="FocusVisualSecondaryThickness" Value="0" />
             </Style>
-            <!-- A key on the keyboard, in the shortcuts list. -->
             <Style x:Key="KeyCapStyle" TargetType="Border">
                 <Setter Property="Background" Value="{ThemeResource JournalButtonFillBrush}" />
                 <Setter Property="BorderBrush" Value="{ThemeResource JournalEdgeBrush}" />
@@ -247,10 +226,6 @@
                 <Setter Property="MinWidth" Value="28" />
             </Style>
 
-            <!-- ==== Buttons: calm pills, led by their words ====
-                 One template: the fill, the edge and the words come from the
-                 style; pointing tints it toward the words' color (in High
-                 Contrast, a highlight ring instead); disabled is 30%. -->
             <ControlTemplate x:Key="JournalButtonTemplate" TargetType="Button">
                 <Grid
                     x:Name="Root"
@@ -326,8 +301,6 @@
                 <Setter Property="FocusVisualSecondaryThickness" Value="0" />
                 <Setter Property="Template" Value="{StaticResource JournalButtonTemplate}" />
             </Style>
-            <!-- The main thing to do on a page: the accent, a shade deeper, so
-                 its words keep 4.5:1 with every accent. -->
             <Style x:Key="PrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource PillButtonStyle}">
                 <Setter Property="Background" Value="{ThemeResource JournalAccentFillBrush}" />
                 <Setter Property="BorderBrush" Value="{ThemeResource JournalAccentFillBrush}" />
@@ -338,7 +311,6 @@
                 <Setter Property="BorderBrush" Value="{ThemeResource JournalDestructiveFillBrush}" />
                 <Setter Property="Foreground" Value="{ThemeResource JournalOnDestructiveBrush}" />
             </Style>
-            <!-- An icon on its own (the header's, More, Clear): an outlined circle. -->
             <Style x:Key="CircleButtonStyle" TargetType="Button" BasedOn="{StaticResource PillButtonStyle}">
                 <Setter Property="Width" Value="34" />
                 <Setter Property="Height" Value="34" />
@@ -346,13 +318,11 @@
                 <Setter Property="Padding" Value="0" />
                 <Setter Property="FontWeight" Value="Normal" />
             </Style>
-            <!-- Back: plain and muted. -->
             <Style x:Key="BackButtonStyle" TargetType="Button" BasedOn="{StaticResource CircleButtonStyle}">
                 <Setter Property="Background" Value="Transparent" />
                 <Setter Property="BorderBrush" Value="Transparent" />
                 <Setter Property="Foreground" Value="{ThemeResource JournalMutedBrush}" />
             </Style>
-            <!-- A row in a panel (a profile): no fill or edge until pointed at. -->
             <Style x:Key="RowButtonStyle" TargetType="Button" BasedOn="{StaticResource PillButtonStyle}">
                 <Setter Property="Background" Value="Transparent" />
                 <Setter Property="BorderBrush" Value="Transparent" />
@@ -365,7 +335,6 @@
                 <Setter Property="FocusVisualMargin" Value="-2" />
             </Style>
 
-            <!-- Switched on (the search button): ink, its words in the card's color. -->
             <ControlTemplate x:Key="JournalToggleTemplate" TargetType="ToggleButton">
                 <Grid
                     x:Name="Root"
@@ -478,7 +447,6 @@
                 <Setter Property="Template" Value="{StaticResource JournalToggleTemplate}" />
             </Style>
 
-            <!-- A shelf tab: a pill with an icon and a name; the open shelf in ink. -->
             <Style x:Key="ShelfTabStyle" TargetType="RadioButton">
                 <Setter Property="Background" Value="{ThemeResource JournalButtonFillBrush}" />
                 <Setter Property="Foreground" Value="{ThemeResource JournalButtonTextBrush}" />
@@ -573,8 +541,6 @@
                 </Setter>
             </Style>
 
-            <!-- A book on a shelf: a card that tints slightly toward ink when
-                 pointed at; the whole card is one button. -->
             <Style x:Key="BookCardStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
                 <Setter Property="Background" Value="{ThemeResource JournalCardBrush}" />
                 <Setter Property="Foreground" Value="{ThemeResource JournalInkBrush}" />
@@ -652,6 +618,108 @@
                         </ControlTemplate>
                     </Setter.Value>
                 </Setter>
+            </Style>
+
+            <Style x:Key="PillStyle" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource JournalCardBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource JournalEdgeBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="12" />
+                <Setter Property="Padding" Value="9,3,10,4" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style x:Key="FilledPillStyle" TargetType="Border" BasedOn="{StaticResource PillStyle}">
+                <Setter Property="Background" Value="{ThemeResource JournalSelectedFillBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource JournalSelectedFillBrush}" />
+            </Style>
+            <Style x:Key="FilledPillButtonStyle" TargetType="Button" BasedOn="{StaticResource PillButtonStyle}">
+                <Setter Property="Background" Value="{ThemeResource JournalSelectedFillBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource JournalSelectedFillBrush}" />
+                <Setter Property="Foreground" Value="{ThemeResource JournalSelectedTextBrush}" />
+                <Setter Property="CornerRadius" Value="12" />
+                <Setter Property="Padding" Value="9,3,10,4" />
+                <Setter Property="MinHeight" Value="0" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style x:Key="PillTextStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Foreground" Value="{ThemeResource JournalInkBrush}" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style x:Key="PillQuietTextStyle" TargetType="TextBlock" BasedOn="{StaticResource PillTextStyle}">
+                <Setter Property="FontWeight" Value="Normal" />
+                <Setter Property="Foreground" Value="{ThemeResource JournalMutedBrush}" />
+            </Style>
+            <Style x:Key="FilledPillTextStyle" TargetType="TextBlock" BasedOn="{StaticResource PillTextStyle}">
+                <Setter Property="Foreground" Value="{ThemeResource JournalSelectedTextBrush}" />
+            </Style>
+            <Style x:Key="FilledPillIconStyle" TargetType="FontIcon">
+                <Setter Property="FontSize" Value="11" />
+                <Setter Property="Foreground" Value="{ThemeResource JournalSelectedTextBrush}" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style x:Key="MarkerDotStyle" TargetType="Ellipse">
+                <Setter Property="Width" Value="8" />
+                <Setter Property="Height" Value="8" />
+                <Setter Property="Fill" Value="{ThemeResource JournalInkBrush}" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style x:Key="MarkerSquareStyle" TargetType="Rectangle">
+                <Setter Property="Width" Value="8" />
+                <Setter Property="Height" Value="8" />
+                <Setter Property="Fill" Value="{ThemeResource JournalAccentFillBrush}" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style x:Key="MarkerRingStyle" TargetType="Ellipse">
+                <Setter Property="Width" Value="8" />
+                <Setter Property="Height" Value="8" />
+                <Setter Property="Stroke" Value="{ThemeResource JournalMutedBrush}" />
+                <Setter Property="StrokeThickness" Value="1.5" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style x:Key="SourceCardStyle" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource JournalCardBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource JournalRuleBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="10" />
+                <Setter Property="Padding" Value="10,4,10,6" />
+            </Style>
+            <Style x:Key="ThumbFrameStyle" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource JournalCoverStandInBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource JournalRuleBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="2,4,4,2" />
+                <Setter Property="HorizontalAlignment" Value="Left" />
+            </Style>
+            <Style x:Key="EditBadgeStyle" TargetType="Border">
+                <Setter Property="Width" Value="22" />
+                <Setter Property="Height" Value="22" />
+                <Setter Property="CornerRadius" Value="11" />
+                <Setter Property="Background" Value="{ThemeResource JournalSelectedFillBrush}" />
+                <Setter Property="HorizontalAlignment" Value="Right" />
+                <Setter Property="VerticalAlignment" Value="Top" />
+            </Style>
+            <Style x:Key="PillToggleButtonStyle" TargetType="ToggleButton">
+                <Setter Property="Background" Value="{ThemeResource JournalButtonFillBrush}" />
+                <Setter Property="Foreground" Value="{ThemeResource JournalButtonTextBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource JournalEdgeBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="17" />
+                <Setter Property="Height" Value="34" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="MinHeight" Value="0" />
+                <Setter Property="Padding" Value="14,0,16,1" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="UseSystemFocusVisuals" Value="True" />
+                <Setter Property="FocusVisualMargin" Value="-4" />
+                <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource JournalFocusBrush}" />
+                <Setter Property="FocusVisualPrimaryThickness" Value="2" />
+                <Setter Property="FocusVisualSecondaryThickness" Value="0" />
+                <Setter Property="Template" Value="{StaticResource JournalToggleTemplate}" />
             </Style>
         </ResourceDictionary>
     </Application.Resources>

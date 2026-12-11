@@ -1,12 +1,8 @@
-/* Bookshelf: structure, type and shape. Colors come from palette-*.css;
-   the few below are only mixes of them, for edges and filled buttons. */
-
-@define-color journal_edge  mix(@journal_rule, @journal_muted, 0.35); /* light ink: button edges */
-@define-color journal_field mix(@journal_muted, @journal_card, 0.15); /* medium ink: fields, switches */
-@define-color journal_link  mix(@accent_bg_color, black, 0.15);       /* filled buttons: 4.5:1 or more */
+@define-color journal_edge  mix(@journal_rule, @journal_muted, 0.35);
+@define-color journal_field mix(@journal_muted, @journal_card, 0.15);
+@define-color journal_link  mix(@accent_bg_color, black, 0.15);
 @define-color journal_link_hover mix(@accent_bg_color, black, 0.27);
 
-/* ---------- typography ---------- */
 .journal-title, .page-title, .entry-title, .entry-excerpt, .entry-excerpt-empty,
 .book-title, .book-subtitle, .section-title, .preview-text,
 preferencesgroup > box > box.header label.heading,
@@ -20,7 +16,6 @@ statuspage > scrolledwindow > viewport > box > label.title {
 .page-title { font-size: 1.8em; font-weight: 700; }
 .page-count { color: @journal_muted; font-size: 0.95em; }
 
-/* ---------- the shelf: a grid of book cards (shelf_grid.rs) ---------- */
 button.book-card {
   padding: 16px;
   border: 1px solid @journal_rule;
@@ -45,14 +40,12 @@ button.book-card:active { background-color: mix(@journal_card, @journal_ink, 0.0
 .entry-excerpt { color: alpha(@journal_ink, 0.82); font-size: 0.9em; line-height: 1.1; margin-top: 8px; }
 .entry-excerpt-empty { color: @journal_muted; font-size: 0.9em; font-style: italic; margin-top: 8px; }
 
-/* ---------- covers ---------- */
 .cover {
-  border-radius: 3px 7px 7px 3px;             /* a hint of spine */
+  border-radius: 3px 7px 7px 3px;
   background-color: alpha(@journal_muted, 0.18);
   box-shadow: 0 2px 8px alpha(black, 0.28), inset 2px 0 0 alpha(white, 0.25);
 }
 
-/* ---------- book page ---------- */
 .book-title    { font-size: 1.95em; font-weight: 700; line-height: 1.12; }
 .book-subtitle { font-size: 1.1em; font-style: italic; color: @journal_muted; }
 .book-author   { color: @accent_color; font-weight: 700; font-size: 1.05em; }
@@ -68,7 +61,6 @@ button.book-card:active { background-color: mix(@journal_card, @journal_ink, 0.0
 .journal-page textview text { background: transparent; }
 .preview-text { font-size: 1.12em; line-height: 1.5; }
 
-/* ---------- buttons: calm pills, led by their words ---------- */
 button.text-button:not(.flat),
 button.image-text-button:not(.flat),
 button.pill {
@@ -90,13 +82,9 @@ button.text-button:not(.flat):active,
 button.image-text-button:not(.flat):active { background-color: mix(@journal_card, @journal_ink, 0.14); }
 button.image-text-button > box { border-spacing: 7px; }
 
-/* Plain text buttons (menu items, "Today", "Clear date") stay plain, in
-   the same pill shape. A dialog's own buttons are left as they are. */
 popover button.text-button.flat,
 row button.text-button.flat { border-radius: 999px; }
 
-/* The main thing to do on a page: the accent, a shade deeper so its words
-   keep 4.5:1 with every accent. */
 button.suggested-action:not(.flat),
 button.suggested-action:not(.flat):backdrop {
   border-color: @journal_link;
@@ -118,7 +106,6 @@ button.destructive-action:not(.flat):active {
   background-color: mix(@destructive_bg_color, black, 0.16);
 }
 
-/* Switched on (the search button, the writer's Focus): ink. */
 button.toggle:checked:not(.flat),
 button.toggle:checked:not(.flat):backdrop {
   border-color: @journal_ink;
@@ -129,7 +116,6 @@ button.toggle:checked:not(.flat):hover { background-color: mix(@journal_ink, @jo
 
 button:disabled { filter: opacity(0.3); }
 
-/* One focus ring for everything you can tab to: the accent, a step out. */
 button:focus:focus-visible,
 switch:focus:focus-visible,
 list.boxed-list > row:focus:focus-visible {
@@ -138,7 +124,6 @@ list.boxed-list > row:focus:focus-visible {
 }
 list.boxed-list > row:focus:focus-visible { outline-offset: -3px; }
 
-/* ---------- header: round icon buttons, pill shelf tabs ---------- */
 headerbar .start > button.image-button,
 headerbar .end > button.image-button,
 headerbar .end > menubutton > button.image-button {
@@ -176,7 +161,6 @@ headerbar .end > menubutton { margin: 0 2px; }
 .shelf-tabs { border-spacing: 6px; }
 .shelf-tabs > button { padding: 6px 16px; }
 
-/* ---------- panels: the settings lists, search results ---------- */
 list.boxed-list {
   background-color: @journal_card;
   border: 1px solid @journal_rule;
@@ -190,15 +174,12 @@ list.boxed-list > row > box.header { min-height: 56px; padding: 6px 6px; }
 list.boxed-list > row.activatable:hover { background-color: mix(@journal_card, @journal_ink, 0.035); }
 list.boxed-list > row.activatable:active { background-color: mix(@journal_card, @journal_ink, 0.07); }
 
-/* Group headings, set like the rest of the app's headings (the serif is
-   in the typography list above, and follows the heading font setting). */
 preferencesgroup > box > box.header label.heading {
   font-size: 1.4em;
   font-weight: 700;
 }
 preferencesgroup > box > box.header { margin-bottom: 4px; }
 
-/* ---------- text fields ---------- */
 entry {
   min-height: 38px;
   padding: 0 12px;
@@ -208,7 +189,7 @@ entry {
   color: @journal_ink;
   box-shadow: none;
 }
-entry.search { font-size: 1.1em; } /* 16px at the usual text size */
+entry.search { font-size: 1.1em; }
 entry > image { color: @journal_muted; }
 entry:focus-within {
   border-color: @journal_ink;
@@ -216,7 +197,6 @@ entry:focus-within {
   outline-offset: 2px;
 }
 
-/* The shelf's search sits on the page, not in a bar of its own. */
 searchbar > revealer > box {
   padding: 4px 16px 12px 16px;
   border: none;
@@ -224,8 +204,6 @@ searchbar > revealer > box {
   box-shadow: none;
 }
 
-/* A text row (name, email) holds a field drawn like the one above, its
-   title inside the border; the focus ring is on the field. */
 list.boxed-list > row.entry { padding: 7px 14px; }
 list.boxed-list > row.entry:first-child { padding-top: 14px; }
 list.boxed-list > row.entry:last-child { padding-bottom: 14px; }
@@ -246,7 +224,6 @@ list.boxed-list > row.entry.error > box.header { border-color: @error_color; }
 list.boxed-list > row.entry text { font-size: 1.1em; }
 list.boxed-list > row.entry:hover { background-color: transparent; }
 
-/* ---------- choices: the value as a pill with its chevron ---------- */
 row.combo > box.header > box.suffixes {
   margin: 8px 0;
   padding: 0 12px 0 16px;
@@ -265,7 +242,6 @@ row.spin spinbutton > button {
 }
 row.spin spinbutton > button:hover { background-color: mix(@journal_card, @journal_ink, 0.07); }
 
-/* ---------- switches ---------- */
 switch {
   padding: 3px;
   border: none;
@@ -290,7 +266,6 @@ switch:checked > slider { background-color: @accent_fg_color; }
 switch > image { color: transparent; }
 switch:disabled { filter: opacity(0.5); }
 
-/* ---------- writing page (iA Writer-style) ---------- */
 .writer-page,
 .writer-surface,
 .writer-page headerbar { background-color: @journal_card; }
@@ -315,7 +290,6 @@ textview.writer text selection { background-color: alpha(@accent_color, 0.28); }
 .format-bar button { min-width: 32px; min-height: 30px; }
 .format-bar button.text-button { font-weight: 700; }
 
-/* ---------- settings ---------- */
 button.swatch {
   min-width: 28px;
   min-height: 28px;
@@ -325,7 +299,6 @@ button.swatch {
 }
 .writer-preview { font-size: 1.2em; line-height: 1.5; }
 
-/* ---------- calendar popover ---------- */
 .calendar-nav button { min-width: 28px; padding: 0 6px; }
 .calendar-weekday { color: @journal_muted; font-size: 0.8em; font-weight: 700; padding: 4px 0; }
 button.calendar-day {
@@ -336,8 +309,140 @@ button.calendar-day {
 }
 button.calendar-day.calendar-today { box-shadow: inset 0 0 0 1.5px @accent_color; }
 
-/* ---------- reading view ---------- */
 .reader-page,
 .reader-surface,
 .reader-page headerbar { background-color: @journal_card; }
 .reader-text { line-height: 1.7; }
+
+.source-pill {
+  padding: 3px 10px;
+  border: 1px solid @journal_edge;
+  border-radius: 999px;
+  background-color: @journal_card;
+  color: @journal_ink;
+  font-size: 0.85em;
+  font-weight: 600;
+}
+.source-pill.filled { border-color: @journal_ink; background-color: @journal_ink; color: @journal_card; }
+button.pill-button {
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  border-radius: 999px;
+  background: none;
+  box-shadow: none;
+}
+button.pill-button:hover > .source-pill.filled,
+button.pill-button:focus-visible > .source-pill.filled {
+  background-color: mix(@journal_ink, @journal_card, 0.18);
+  border-color: mix(@journal_ink, @journal_card, 0.18);
+}
+button.pill-button:active > .source-pill.filled {
+  background-color: mix(@journal_ink, @journal_card, 0.3);
+  border-color: mix(@journal_ink, @journal_card, 0.3);
+}
+.source-pill .pill-name { font-weight: 700; }
+.source-pill .pill-state { font-weight: normal; color: @journal_muted; }
+.marker { min-width: 8px; min-height: 8px; }
+.marker-dot { border-radius: 999px; background-color: @journal_ink; }
+.marker-square { border-radius: 1px; background-color: @accent_color; }
+.marker-ring { min-width: 5px; min-height: 5px; border-radius: 999px; border: 1.5px solid @journal_muted; }
+
+.edited-badge {
+  min-width: 24px;
+  min-height: 24px;
+  border-radius: 999px;
+  background-color: @journal_ink;
+  color: @journal_card;
+  box-shadow: 0 1px 3px alpha(black, 0.3);
+}
+
+.book-edited, .book-credit { color: @journal_muted; font-size: 0.85em; }
+
+.search-panel {
+  padding: 18px 20px;
+  border: 1px solid @journal_rule;
+  border-radius: 16px;
+  background-color: @journal_card;
+}
+.search-note {
+  padding: 12px 14px;
+  border: 1px solid @journal_edge;
+  border-radius: 12px;
+  background-color: @journal_card;
+}
+.panel-label { font-weight: 700; font-size: 0.95em; }
+.panel-heading {
+  font-family: "Source Serif 4", "Noto Serif", "Charis SIL", Georgia, serif;
+  font-size: 1.4em;
+  font-weight: 700;
+}
+button.text-link { color: @journal_link; font-weight: 600; padding: 2px 6px; min-height: 0; }
+button.text-link:hover { color: @journal_link_hover; background-color: transparent; }
+button.chip:not(.flat) {
+  min-height: 24px;
+  padding: 4px 14px;
+  border: 1px solid @journal_edge;
+  border-radius: 999px;
+  background-color: @journal_card;
+  background-image: none;
+  color: @journal_ink;
+  font-weight: 600;
+  box-shadow: none;
+}
+button.chip:not(.flat):not(:checked):hover { background-color: mix(@journal_card, @journal_ink, 0.07); }
+button.chip:checked .marker-dot { background-color: @journal_card; }
+
+checkbutton.source-card {
+  padding: 10px 12px;
+  border: 1px solid @journal_rule;
+  border-radius: 12px;
+  background-color: @journal_card;
+}
+checkbutton.source-card:checked {
+  padding: 9px 11px;
+  border: 2px solid @journal_ink;
+  background-color: alpha(@accent_color, 0.06);
+}
+checkbutton.source-card .card-name { font-weight: 600; }
+checkbutton.source-card .card-note { font-size: 0.85em; }
+
+.form-note { font-size: 0.9em; }
+.caption-heading { font-size: 0.85em; font-weight: 600; }
+scrolledwindow.form-text {
+  border: 1px solid @journal_field;
+  border-radius: 8px;
+}
+scrolledwindow.form-text textview,
+scrolledwindow.form-text textview text { background: transparent; color: @journal_ink; }
+
+.compare-table {
+  padding: 4px 14px;
+  border: 1px solid @journal_rule;
+  border-radius: 16px;
+  background-color: @journal_card;
+}
+.compare-head { color: @journal_muted; font-size: 0.85em; font-weight: 600; margin: 8px 0; }
+.compare-detail { font-weight: 600; }
+.your-edit { font-size: 0.85em; font-weight: 700; }
+.found-title { font-weight: 700; }
+.replace-warning {
+  padding: 12px 14px;
+  border: 1px solid @warning_color;
+  border-radius: 12px;
+  background-color: alpha(@warning_color, 0.1);
+}
+.replace-warning image { color: @warning_color; }
+button.warn-action:not(.flat),
+button.warn-action:not(.flat):backdrop {
+  border-color: mix(@warning_color, black, 0.16);
+  background-color: mix(@warning_color, black, 0.16);
+  color: white;
+}
+button.warn-action:not(.flat):hover { background-color: mix(@warning_color, black, 0.26); }
+headerbar .end > button.text-button.toggle:checked,
+headerbar .end > button.text-button.toggle:checked:backdrop {
+  border-color: @journal_ink;
+  background-color: @journal_ink;
+  color: @journal_card;
+}

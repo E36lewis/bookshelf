@@ -9,12 +9,6 @@ using Windows.UI.ViewManagement;
 
 namespace Bookshelf.Services;
 
-/// <summary>
-/// The profile's look: light or dark, the accent color and the fonts.
-/// Colors come from theme resources everywhere; this only changes which
-/// accent they're made from, and never in High Contrast, where Windows'
-/// own colors win.
-/// </summary>
 internal static class Look
 {
     private const string FontFolder = "Assets/Fonts";
@@ -23,40 +17,24 @@ internal static class Look
     private const string DuoFile = "iAWriterDuoS-Regular.ttf";
     private const string DuoName = "iA Writer Duo S";
 
-    /// <summary>Source Serif 4, bundled.</summary>
     public static FontFamily Serif { get; private set; } = new("Georgia");
 
-    /// <summary>iA Writer Duo, bundled.</summary>
     public static FontFamily Duo { get; private set; } = new("Cascadia Mono, Consolas");
 
-    /// <summary>The system's sans-serif for text.</summary>
     public static readonly FontFamily Sans = new("Segoe UI Variable Text, Segoe UI");
 
-    /// <summary>The system's sans-serif for headings.</summary>
     public static readonly FontFamily SansDisplay = new("Segoe UI Variable Display, Segoe UI");
 
-    /// <summary>The system's monospace.</summary>
     public static readonly FontFamily Mono = new("Cascadia Mono, Consolas");
 
-    /// <summary>Titles and headings, and the summaries on the book and reading pages.</summary>
     public static FontFamily Heading { get; private set; } = SansDisplay;
 
-    /// <summary>Running text of a summary (book page, reader): the heading font in its text cut.</summary>
     public static FontFamily Reading { get; private set; } = Sans;
 
-    /// <summary>The writing page's font.</summary>
     public static FontFamily Writing { get; private set; } = Mono;
 
-    /// <summary>The settings the look was last made from.</summary>
     public static ProfileSettings? Current { get; private set; }
 
-    /// <summary>
-    /// Finds out how to load the bundled fonts in this build. An unpackaged,
-    /// single-file app unpacks them next to Bookshelf.dll; ms-appx should
-    /// reach them there, and a plain file path is the fallback. Each way is
-    /// checked by measuring text in it: a font that didn't load falls back
-    /// to the system's, which measures differently. Logged to startup.log.
-    /// </summary>
     public static void LoadFonts()
     {
         var folder = Path.Combine(AppContext.BaseDirectory, "Assets", "Fonts");
@@ -101,10 +79,6 @@ internal static class Look
         return probe.DesiredSize.Width;
     }
 
-    /// <summary>
-    /// Applies a profile's look to the window (or the neutral look, for
-    /// null: no profile open). Cheap when nothing changed.
-    /// </summary>
     public static void Apply(ProfileSettings? settings, FrameworkElement root, AppWindow window)
     {
         Current = settings;
@@ -135,14 +109,11 @@ internal static class Look
         var headingChanged = SetHeadingFont(Heading);
         if ((accentChanged || headingChanged) && root.RequestedTheme == theme)
         {
-            // Theme resources are looked up again when the theme changes, so
-            // flip it and back to repaint everything in the new accent and font.
             root.RequestedTheme = root.ActualTheme == ElementTheme.Dark ? ElementTheme.Light : ElementTheme.Dark;
         }
         root.RequestedTheme = theme;
     }
 
-    /// <summary>The headings' font for the styles in App.xaml (JournalHeadingFont). True if it changed.</summary>
     private static bool SetHeadingFont(FontFamily font)
     {
         var resources = Application.Current.Resources;
@@ -155,29 +126,22 @@ internal static class Look
 
     private static string? _accent;
 
-    /// <summary>Points WinUI's accent colors at <paramref name="hex"/>. True if anything changed.</summary>
     private static bool SetAccent(string hex)
     {
         if (new AccessibilitySettings().HighContrast)
         {
-            // High Contrast has its own colors; put Windows' accent back.
             if (_accent is null) return false;
             foreach (var key in AccentKeys) Application.Current.Resources.Remove(key);
             _accent = null;
             return true;
         }
         if (string.Equals(_accent, hex, StringComparison.OrdinalIgnoreCase)) return false;
-        // WinUI's shades don't depend on light or dark (see accent_colors).
         var p = BookshelfFfiMethods.AccentColors(hex, false);
         var colors = new[] { p.Bg, p.Light1, p.Light2, p.Light3, p.Dark1, p.Dark2, p.Dark3 };
         for (var i = 0; i < AccentKeys.Length; i++)
         {
             if (ParseColor(colors[i]) is { } color) Application.Current.Resources[AccentKeys[i]] = color;
         }
-        // The journal's own, as the GTK app makes them: filled buttons and
-        // switches in the accent a shade deeper (its light-mode text color,
-        // which keeps 4.5:1 with their words), and the accent as text
-        // (dates on the cards, the focus ring) lighter in dark mode.
         var dark = BookshelfFfiMethods.AccentColors(hex, true);
         foreach (var (theme, text) in new[] { ("Light", p.Text), ("Default", dark.Text) })
         {
@@ -189,7 +153,6 @@ internal static class Look
         return true;
     }
 
-    /// <summary>Recolors one of App.xaml's theme brushes (everything using it follows).</summary>
     private static void SetBrush(string theme, string key, string hex)
     {
         if (Application.Current.Resources.ThemeDictionaries.TryGetValue(theme, out var found)
@@ -209,7 +172,6 @@ internal static class Look
         "SystemAccentColorDark1", "SystemAccentColorDark2", "SystemAccentColorDark3",
     ];
 
-    /// <summary><c>#rrggbb</c> as a color, or null if it isn't one.</summary>
     public static Color? ParseColor(string hex)
     {
         if (hex.Length != 7 || hex[0] != '#') return null;
@@ -217,6 +179,5 @@ internal static class Look
         return Color.FromArgb(255, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
     }
 
-    /// <summary>A color as <c>#rrggbb</c>.</summary>
     public static string ToHex(Color c) => $"#{c.R:x2}{c.G:x2}{c.B:x2}";
 }

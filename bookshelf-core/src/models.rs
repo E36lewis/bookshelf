@@ -5,27 +5,166 @@ use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::edits::EditedFields;
 use crate::{Error, Result};
 
-/// Value of the Rails `provider` enum for Open Library.
-/// TODO: confirm against the Rails Book model when we migrate data.
 pub const PROVIDER_OPEN_LIBRARY: i32 = 0;
+pub const PROVIDER_INVENTAIRE: i32 = 1;
+pub const PROVIDER_BY_HAND: i32 = 2;
+pub const PROVIDER_LIBRARY_OF_CONGRESS: i32 = 3;
+pub const PROVIDER_GERMAN_NATIONAL_LIBRARY: i32 = 4;
+pub const PROVIDER_FRENCH_NATIONAL_LIBRARY: i32 = 5;
+pub const PROVIDER_CROSSREF: i32 = 6;
+pub const PROVIDER_HATHITRUST: i32 = 7;
 
-/// Default accent color: the link blue from the shared palette.
-pub const DEFAULT_ACCENT: &str = "#2d71e5";
-
-fn new_id() -> String {
-    Uuid::new_v4().to_string()
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Provider {
+    #[default]
+    OpenLibrary,
+    Inventaire,
+    ByHand,
+    LibraryOfCongress,
+    GermanNationalLibrary,
+    FrenchNationalLibrary,
+    Crossref,
+    HathiTrust,
 }
 
-// ---------------------------------------------------------------- users
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Marker {
+    Dot,
+    Square,
+    Outline,
+    Hidden,
+}
+
+impl Provider {
+    pub const ALL: [Provider; 7] = [
+        Provider::OpenLibrary,
+        Provider::Inventaire,
+        Provider::LibraryOfCongress,
+        Provider::GermanNationalLibrary,
+        Provider::FrenchNationalLibrary,
+        Provider::Crossref,
+        Provider::HathiTrust,
+    ];
+
+    pub fn as_stored(self) -> i32 {
+        match self {
+            Provider::OpenLibrary => PROVIDER_OPEN_LIBRARY,
+            Provider::Inventaire => PROVIDER_INVENTAIRE,
+            Provider::ByHand => PROVIDER_BY_HAND,
+            Provider::LibraryOfCongress => PROVIDER_LIBRARY_OF_CONGRESS,
+            Provider::GermanNationalLibrary => PROVIDER_GERMAN_NATIONAL_LIBRARY,
+            Provider::FrenchNationalLibrary => PROVIDER_FRENCH_NATIONAL_LIBRARY,
+            Provider::Crossref => PROVIDER_CROSSREF,
+            Provider::HathiTrust => PROVIDER_HATHITRUST,
+        }
+    }
+
+    pub fn from_stored(n: i32) -> Self {
+        match n {
+            PROVIDER_INVENTAIRE => Provider::Inventaire,
+            PROVIDER_BY_HAND => Provider::ByHand,
+            PROVIDER_LIBRARY_OF_CONGRESS => Provider::LibraryOfCongress,
+            PROVIDER_GERMAN_NATIONAL_LIBRARY => Provider::GermanNationalLibrary,
+            PROVIDER_FRENCH_NATIONAL_LIBRARY => Provider::FrenchNationalLibrary,
+            PROVIDER_CROSSREF => Provider::Crossref,
+            PROVIDER_HATHITRUST => Provider::HathiTrust,
+            _ => Provider::OpenLibrary,
+        }
+    }
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Provider::OpenLibrary => "open_library",
+            Provider::Inventaire => "inventaire",
+            Provider::ByHand => "by_hand",
+            Provider::LibraryOfCongress => "library_of_congress",
+            Provider::GermanNationalLibrary => "german_national_library",
+            Provider::FrenchNationalLibrary => "french_national_library",
+            Provider::Crossref => "crossref",
+            Provider::HathiTrust => "hathitrust",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .chain([Provider::ByHand])
+            .find(|p| p.key() == key)
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Provider::OpenLibrary => "Open Library",
+            Provider::Inventaire => "Inventaire",
+            Provider::ByHand => "Added by hand",
+            Provider::LibraryOfCongress => "Library of Congress",
+            Provider::GermanNationalLibrary => "German National Library",
+            Provider::FrenchNationalLibrary => "French National Library",
+            Provider::Crossref => "Crossref",
+            Provider::HathiTrust => "HathiTrust",
+        }
+    }
+
+    pub fn pill(self) -> String {
+        match self {
+            Provider::ByHand => self.name().to_owned(),
+            _ => format!("From {}", self.name()),
+        }
+    }
+
+    pub fn note(self) -> &'static str {
+        match self {
+            Provider::OpenLibrary => "Most books, with covers and descriptions",
+            Provider::Inventaire => "Open data from Wikidata · best for well-known books",
+            Provider::ByHand => "Details you entered yourself",
+            Provider::LibraryOfCongress => "US library catalogue · slow, up to 30 s · no covers",
+            Provider::GermanNationalLibrary => "Best for German books · no covers",
+            Provider::FrenchNationalLibrary => "Best for French books · no covers",
+            Provider::Crossref => "Academic and research books",
+            Provider::HathiTrust => "ISBN searches only",
+        }
+    }
+
+    pub fn is_usual(self) -> bool {
+        matches!(self, Provider::OpenLibrary | Provider::Inventaire)
+    }
+
+    pub fn is_searchable(self) -> bool {
+        self != Provider::ByHand
+    }
+
+    pub fn marker(self) -> Marker {
+        match self {
+            Provider::OpenLibrary => Marker::Dot,
+            Provider::Inventaire => Marker::Square,
+            Provider::ByHand => Marker::Hidden,
+            _ => Marker::Outline,
+        }
+    }
+
+    pub fn usual() -> Vec<Provider> {
+        Self::ALL.into_iter().filter(|p| p.is_usual()).collect()
+    }
+
+    pub fn backups() -> Vec<Provider> {
+        Self::ALL.into_iter().filter(|p| !p.is_usual()).collect()
+    }
+}
+
+pub const DEFAULT_ACCENT: &str = "#2d71e5";
+
+pub(crate) fn new_id() -> String {
+    Uuid::new_v4().to_string()
+}
 
 #[derive(Debug, Clone)]
 pub struct User {
     pub id: String,
     pub name: String,
     pub color: String,
-    /// Optional contact for Open Library's User-Agent. Always validated.
     pub email: Option<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -51,9 +190,6 @@ pub fn create_user(conn: &Connection, name: &str, color: Option<&str>) -> Result
     }
     let id = new_id();
     let now = Utc::now();
-    // Both rows or neither: a profile without its settings row can't be
-    // opened. A caller already in a transaction (the FFI's create_profile)
-    // has that covered, and SQLite refuses a BEGIN inside one.
     let tx = if conn.is_autocommit() {
         Some(conn.unchecked_transaction()?)
     } else {
@@ -104,7 +240,6 @@ pub fn rename_user(conn: &Connection, id: &str, name: &str) -> Result<()> {
     }
 }
 
-/// Profile names are unique; say so in words instead of a SQLite error.
 fn name_taken(e: rusqlite::Error) -> Error {
     match e {
         rusqlite::Error::SqliteFailure(f, _)
@@ -116,8 +251,6 @@ fn name_taken(e: rusqlite::Error) -> Error {
     }
 }
 
-/// Blank means "no email". Otherwise it must look like an address and use
-/// only characters that are safe inside an HTTP header.
 pub fn validate_email(email: &str) -> Result<Option<String>> {
     let email = email.trim();
     if email.is_empty() {
@@ -153,15 +286,49 @@ pub fn set_user_email(conn: &Connection, id: &str, email: &str) -> Result<()> {
     }
 }
 
-/// Removes the profile, its settings and its summaries. Books stay.
 pub fn delete_user(conn: &Connection, id: &str) -> Result<()> {
-    conn.execute("DELETE FROM users WHERE id = ?1", [id])?;
+    let tx = conn.unchecked_transaction()?;
+    tx.execute(
+        "UPDATE book_changes SET user_id = NULL WHERE user_id = ?1",
+        [id],
+    )?;
+    tx.execute("DELETE FROM users WHERE id = ?1", [id])?;
+    tx.commit()?;
     Ok(())
 }
 
-// ------------------------------------------------------------- app settings
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Editor {
+    You,
+    Named(String),
+    Someone,
+}
 
-/// A setting for the whole app (shared by every profile).
+impl Editor {
+    pub fn pill(&self) -> String {
+        match self {
+            Editor::You => "Edited by you".to_owned(),
+            Editor::Named(name) => format!("Edited by {name}"),
+            Editor::Someone => "Edited".to_owned(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Editors {
+    One(Editor),
+    Many(Vec<Editor>),
+}
+
+impl Editors {
+    pub fn pill(&self) -> String {
+        match self {
+            Editors::One(who) => who.pill(),
+            Editors::Many(_) => "Multiple editors".to_owned(),
+        }
+    }
+}
+
 pub fn app_setting(conn: &Connection, key: &str) -> Result<Option<String>> {
     Ok(conn
         .query_row(
@@ -172,7 +339,6 @@ pub fn app_setting(conn: &Connection, key: &str) -> Result<Option<String>> {
         .optional()?)
 }
 
-/// `None` removes the setting, so the default applies again.
 pub fn set_app_setting(conn: &Connection, key: &str, value: Option<&str>) -> Result<()> {
     match value {
         Some(v) => conn.execute(
@@ -185,29 +351,66 @@ pub fn set_app_setting(conn: &Connection, key: &str, value: Option<&str>) -> Res
     Ok(())
 }
 
-// ------------------------------------------------------------- settings
+pub fn search_sources(conn: &Connection, user_id: &str) -> Result<Vec<Provider>> {
+    let stored: String = conn
+        .query_row(
+            "SELECT search_sources FROM user_settings WHERE user_id = ?1",
+            [user_id],
+            |r| r.get(0),
+        )
+        .optional()?
+        .unwrap_or_default();
+    let picked: Vec<Provider> = stored.split(',').filter_map(Provider::from_key).collect();
+    let sources: Vec<Provider> = Provider::ALL
+        .into_iter()
+        .filter(|p| picked.contains(p))
+        .collect();
+    Ok(if sources.is_empty() {
+        Provider::usual()
+    } else {
+        sources
+    })
+}
+
+pub fn set_search_sources(conn: &Connection, user_id: &str, sources: &[Provider]) -> Result<()> {
+    let picked: Vec<Provider> = Provider::ALL
+        .into_iter()
+        .filter(|p| sources.contains(p))
+        .collect();
+    if picked.is_empty() {
+        return Err(Error::Invalid("pick at least one source to search".into()));
+    }
+    let stored = if picked == Provider::usual() {
+        String::new()
+    } else {
+        picked.iter().map(|p| p.key()).collect::<Vec<_>>().join(",")
+    };
+    match conn.execute(
+        "UPDATE user_settings SET search_sources = ?2 WHERE user_id = ?1",
+        params![user_id, stored],
+    )? {
+        0 => Err(Error::NotFound),
+        _ => Ok(()),
+    }
+}
 
 #[derive(Debug, Clone)]
 pub struct UserSettings {
     pub user_id: String,
-    // regional
-    pub date_format: String, // long | mm_dd_yyyy | dd_mm_yyyy | yyyy_mm_dd
+    pub date_format: String,
     pub language: String,
     pub time_format: String,
     pub timezone_name: Option<String>,
-    pub week_start: String, // sunday | monday
-    // look
-    pub theme: String,        // system | light | dark
-    pub accent: String,       // #rrggbb
-    pub heading_font: String, // serif | sans
-    // writing
-    pub writing_font: String, // ia_duo | serif | sans | mono
-    pub writing_size: i64,    // points
-    pub line_spacing: String, // tight | normal | airy
-    pub page_width: String,   // narrow | medium | wide
+    pub week_start: String,
+    pub theme: String,
+    pub accent: String,
+    pub heading_font: String,
+    pub writing_font: String,
+    pub writing_size: i64,
+    pub line_spacing: String,
+    pub page_width: String,
     pub focus_default: bool,
-    // home
-    pub start_tab: String, // reading | finished | eventually
+    pub start_tab: String,
 }
 
 impl UserSettings {
@@ -232,13 +435,12 @@ impl UserSettings {
     }
 }
 
-/// Renders a date the way the profile likes it.
 pub fn format_date(setting: &str, date: NaiveDate) -> String {
     let pattern = match setting {
         "long" => "%b %-d, %Y",
         "dd_mm_yyyy" => "%d/%m/%Y",
         "yyyy_mm_dd" => "%Y-%m-%d",
-        _ => "%m/%d/%Y", // mm_dd_yyyy, the Rails default
+        _ => "%m/%d/%Y",
     };
     date.format(pattern).to_string()
 }
@@ -303,11 +505,10 @@ pub fn update_settings(conn: &Connection, s: &UserSettings) -> Result<()> {
     Ok(())
 }
 
-// ---------------------------------------------------------------- books
-
-/// A book as returned by Open Library search (nothing saved yet).
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct NewBook {
+    #[serde(default)]
+    pub provider: Provider,
     pub external_id: String,
     pub title: String,
     pub subtitle: Option<String>,
@@ -318,14 +519,40 @@ pub struct NewBook {
     pub published_date: Option<String>,
     pub page_count: Option<i64>,
     pub cover_url: Option<String>,
-    /// Open Library's id for the cover in `cover_url`, for the search
-    /// list's thumbnails. Not stored.
     #[serde(default)]
     pub cover_id: Option<i64>,
-    /// The edition the search matched (`/books/OL…M`), when it named one.
-    /// Not stored: the work (`external_id`) is what identifies a book.
     #[serde(default)]
     pub edition_key: Option<String>,
+    #[serde(default)]
+    pub thumbnail_url: Option<String>,
+    #[serde(default)]
+    pub open_library_ids: Vec<String>,
+    #[serde(default)]
+    pub description_from: Option<Provider>,
+}
+
+pub const WIKIPEDIA_CREDIT: &str = "Description from Wikipedia (CC BY-SA)";
+
+impl NewBook {
+    pub fn description_source(&self) -> Provider {
+        self.description_from.unwrap_or(self.provider)
+    }
+
+    pub fn filled(&self) -> usize {
+        [
+            self.subtitle.is_some(),
+            self.author.is_some(),
+            self.isbn.is_some(),
+            self.publisher.is_some(),
+            self.description.is_some(),
+            self.published_date.is_some(),
+            self.page_count.is_some(),
+            self.cover_url.is_some(),
+        ]
+        .into_iter()
+        .filter(|&has| has)
+        .count()
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -345,10 +572,33 @@ pub struct Book {
     pub external_id: String,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    pub edited: EditedFields,
+    pub edited_at: Option<DateTime<Utc>>,
+    pub description_from: Option<i32>,
 }
 
 impl Book {
-    fn from_row(r: &Row) -> rusqlite::Result<Self> {
+    pub fn source(&self) -> Provider {
+        Provider::from_stored(self.provider)
+    }
+
+    pub fn description_source(&self) -> Provider {
+        self.description_from
+            .map(Provider::from_stored)
+            .unwrap_or_else(|| self.source())
+    }
+
+    pub fn description_credit(&self) -> Option<&'static str> {
+        let has_text = self
+            .description
+            .as_deref()
+            .is_some_and(|d| !d.trim().is_empty());
+        let from_wikipedia = self.description_source() == Provider::Inventaire
+            && !self.edited.contains(crate::edits::BookField::Description);
+        (has_text && from_wikipedia).then_some(WIKIPEDIA_CREDIT)
+    }
+
+    pub(crate) fn from_row(r: &Row) -> rusqlite::Result<Self> {
         Ok(Self {
             id: r.get("id")?,
             title: r.get("title")?,
@@ -365,6 +615,9 @@ impl Book {
             external_id: r.get("external_id")?,
             created_at: r.get("created_at")?,
             updated_at: r.get("updated_at")?,
+            edited: EditedFields::from_stored(&r.get::<_, String>("edited_fields")?),
+            edited_at: r.get("edited_at")?,
+            description_from: r.get("description_from")?,
         })
     }
 }
@@ -375,26 +628,32 @@ pub fn get_book(conn: &Connection, id: &str) -> Result<Book> {
         .ok_or(Error::NotFound)
 }
 
-/// Returns the existing row for (provider, external_id), or inserts one.
 pub fn find_or_create_book(conn: &Connection, nb: &NewBook) -> Result<Book> {
     let existing = conn
         .query_row(
             "SELECT * FROM books WHERE provider = ?1 AND external_id = ?2",
-            params![PROVIDER_OPEN_LIBRARY, nb.external_id],
+            params![nb.provider.as_stored(), nb.external_id],
             Book::from_row,
         )
         .optional()?;
     if let Some(book) = existing {
         return Ok(book);
     }
+    insert_book(conn, &new_id(), nb, None)
+}
 
-    let id = new_id();
+pub(crate) fn insert_book(
+    conn: &Connection,
+    id: &str,
+    nb: &NewBook,
+    cover_path: Option<&str>,
+) -> Result<Book> {
     let now = Utc::now();
     conn.execute(
         "INSERT INTO books (id, title, subtitle, author, isbn, publisher, description,
                             published_date, page_count, cover_url, provider, external_id,
-                            created_at, updated_at)
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?13)",
+                            created_at, updated_at, cover_path, description_from)
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?13,?14,?15)",
         params![
             id,
             nb.title,
@@ -406,16 +665,18 @@ pub fn find_or_create_book(conn: &Connection, nb: &NewBook) -> Result<Book> {
             nb.published_date,
             nb.page_count,
             nb.cover_url,
-            PROVIDER_OPEN_LIBRARY,
+            nb.provider.as_stored(),
             nb.external_id,
-            now
+            now,
+            cover_path,
+            nb.description_from
+                .filter(|from| *from != nb.provider)
+                .map(Provider::as_stored),
         ],
     )?;
-    get_book(conn, &id)
+    get_book(conn, id)
 }
 
-/// Fields from a refresh. `None` means "leave what we have", so a partial
-/// response from Open Library never blanks out existing data.
 #[derive(Debug, Clone, Default)]
 pub struct BookUpdate {
     pub title: Option<String>,
@@ -424,22 +685,41 @@ pub struct BookUpdate {
     pub published_date: Option<String>,
     pub page_count: Option<i64>,
     pub publisher: Option<String>,
-    /// Only fills a missing cover URL; one the book has is kept.
     pub cover_url: Option<String>,
 }
 
 pub fn update_book_details(conn: &Connection, id: &str, u: &BookUpdate) -> Result<()> {
-    conn.execute(
+    let sql = format!(
         "UPDATE books SET
-            title = COALESCE(?2, title),
-            subtitle = COALESCE(?3, subtitle),
-            description = COALESCE(?4, description),
-            published_date = COALESCE(?5, published_date),
-            page_count = COALESCE(?6, page_count),
-            publisher = COALESCE(?7, publisher),
-            cover_url = COALESCE(cover_url, ?8),
+            title = {},
+            subtitle = {},
+            description = {},
+            description_from = {},
+            published_date = {},
+            page_count = {},
+            publisher = {},
+            cover_url = {},
             updated_at = ?9
          WHERE id = ?1",
+        unless_edited("title", "title", "COALESCE(?2, title)"),
+        unless_edited("subtitle", "subtitle", "COALESCE(?3, subtitle)"),
+        unless_edited("description", "description", "COALESCE(?4, description)"),
+        unless_edited(
+            "description",
+            "description_from",
+            "CASE WHEN ?4 IS NULL THEN description_from ELSE NULL END"
+        ),
+        unless_edited(
+            "published_date",
+            "published_date",
+            "COALESCE(?5, published_date)"
+        ),
+        unless_edited("page_count", "page_count", "COALESCE(?6, page_count)"),
+        unless_edited("publisher", "publisher", "COALESCE(?7, publisher)"),
+        unless_edited("cover", "cover_url", "COALESCE(cover_url, ?8)"),
+    );
+    conn.execute(
+        &sql,
         params![
             id,
             u.title,
@@ -455,23 +735,30 @@ pub fn update_book_details(conn: &Connection, id: &str, u: &BookUpdate) -> Resul
     Ok(())
 }
 
-/// Books with a cover to download: a cover_url but no local file yet.
+fn unless_edited(field: &str, column: &str, value: &str) -> String {
+    format!(
+        "CASE WHEN instr(',' || edited_fields || ',', ',{field},') > 0 \
+         THEN {column} ELSE {value} END"
+    )
+}
+
 pub fn books_missing_covers(conn: &Connection) -> Result<Vec<Book>> {
-    let mut stmt =
-        conn.prepare("SELECT * FROM books WHERE cover_path IS NULL AND cover_url IS NOT NULL")?;
+    let mut stmt = conn.prepare(
+        "SELECT * FROM books WHERE cover_path IS NULL AND cover_url IS NOT NULL
+         AND instr(',' || edited_fields || ',', ',cover,') = 0",
+    )?;
     let rows = stmt.query_map([], Book::from_row)?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
-pub fn set_cover_path(conn: &Connection, id: &str, cover_path: &str) -> Result<()> {
-    conn.execute(
-        "UPDATE books SET cover_path = ?2, updated_at = ?3 WHERE id = ?1",
+pub fn set_cover_path(conn: &Connection, id: &str, cover_path: &str) -> Result<bool> {
+    let changed = conn.execute(
+        "UPDATE books SET cover_path = ?2, updated_at = ?3
+         WHERE id = ?1 AND instr(',' || edited_fields || ',', ',cover,') = 0",
         params![id, cover_path, Utc::now()],
     )?;
-    Ok(())
+    Ok(changed > 0)
 }
-
-// ------------------------------------------------------------ summaries
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Milestone {
@@ -483,7 +770,6 @@ pub enum Milestone {
 impl Milestone {
     fn filter_and_order(self) -> (&'static str, &'static str) {
         match self {
-            // created_at breaks ties, so same-day entries keep their order.
             Milestone::Finished => (
                 "finished_on IS NOT NULL",
                 "finished_on DESC, created_at DESC",
@@ -607,8 +893,6 @@ pub fn delete_summary(conn: &Connection, id: &str) -> Result<()> {
     Ok(())
 }
 
-/// Puts back a summary exactly as it was (same id, dates and text). This is
-/// the "Undo" after removing a book from the shelf.
 pub fn restore_summary(conn: &Connection, s: &Summary) -> Result<()> {
     conn.execute(
         "INSERT INTO summaries (id, user_id, book_id, body, started_on, finished_on,
@@ -645,7 +929,6 @@ pub struct SummaryWithBook {
     pub book: Book,
 }
 
-/// The three home-screen lists (finished / reading / eventually) for one user.
 pub fn list_summaries(
     conn: &Connection,
     user_id: &str,
@@ -658,7 +941,6 @@ pub fn list_summaries(
         .query_map([user_id], Summary::from_row)?
         .collect::<rusqlite::Result<_>>()?;
 
-    // All their books in one query, rather than one query per summary.
     let mut stmt = conn.prepare(&format!(
         "SELECT * FROM books WHERE id IN
            (SELECT book_id FROM summaries WHERE user_id = ?1 AND {filter})"
@@ -680,7 +962,6 @@ pub fn list_summaries(
         .collect()
 }
 
-/// Everyone's summaries for a book (the book "show" page).
 pub fn summaries_for_book(conn: &Connection, book_id: &str) -> Result<Vec<Summary>> {
     let mut stmt =
         conn.prepare("SELECT * FROM summaries WHERE book_id = ?1 ORDER BY created_at DESC")?;
@@ -688,7 +969,6 @@ pub fn summaries_for_book(conn: &Connection, book_id: &str) -> Result<Vec<Summar
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
-/// The user's most recent summary for a book, if they have one.
 pub fn find_user_summary_for_book(
     conn: &Connection,
     user_id: &str,
@@ -704,7 +984,6 @@ pub fn find_user_summary_for_book(
         .optional()?)
 }
 
-/// Autosave path for the writing page: only the text changes.
 pub fn update_summary_body(conn: &Connection, id: &str, body: &str) -> Result<()> {
     let changed = conn.execute(
         "UPDATE summaries SET body = ?2, updated_at = ?3 WHERE id = ?1",
@@ -730,6 +1009,64 @@ mod tests {
     }
 
     #[test]
+    fn a_profile_picks_the_sources_it_searches() {
+        let conn = db::open_in_memory().unwrap();
+        let user = create_user(&conn, "Avery", None).unwrap();
+        assert_eq!(search_sources(&conn, &user.id).unwrap(), Provider::usual());
+        let picked = [
+            Provider::Crossref,
+            Provider::OpenLibrary,
+            Provider::ByHand,
+            Provider::Crossref,
+        ];
+        set_search_sources(&conn, &user.id, &picked).unwrap();
+        assert_eq!(
+            search_sources(&conn, &user.id).unwrap(),
+            [Provider::OpenLibrary, Provider::Crossref]
+        );
+        let stored: String = conn
+            .query_row(
+                "SELECT search_sources FROM user_settings WHERE user_id = ?1",
+                [&user.id],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(stored, "open_library,crossref");
+        set_search_sources(&conn, &user.id, &Provider::usual()).unwrap();
+        assert_eq!(search_sources(&conn, &user.id).unwrap(), Provider::usual());
+        assert!(set_search_sources(&conn, &user.id, &[]).is_err());
+        assert!(set_search_sources(&conn, &user.id, &[Provider::ByHand]).is_err());
+        assert!(matches!(
+            set_search_sources(&conn, "nobody", &[Provider::Crossref]),
+            Err(Error::NotFound)
+        ));
+        conn.execute(
+            "UPDATE user_settings SET search_sources = 'gone,hathitrust' WHERE user_id = ?1",
+            [&user.id],
+        )
+        .unwrap();
+        assert_eq!(
+            search_sources(&conn, &user.id).unwrap(),
+            [Provider::HathiTrust]
+        );
+    }
+
+    #[test]
+    fn every_provider_keeps_its_number_and_name() {
+        for p in Provider::ALL.into_iter().chain([Provider::ByHand]) {
+            assert_eq!(Provider::from_stored(p.as_stored()), p);
+            assert_eq!(Provider::from_key(p.key()), Some(p));
+        }
+        assert_eq!(Provider::Inventaire.as_stored(), 1, "fixed forever");
+        assert_eq!(Provider::ByHand.as_stored(), 2);
+        assert_eq!(Provider::from_stored(99), Provider::OpenLibrary);
+        assert_eq!(Provider::ByHand.pill(), "Added by hand");
+        assert_eq!(Provider::Inventaire.pill(), "From Inventaire");
+        assert!(!Provider::ALL.contains(&Provider::ByHand));
+        assert_eq!(Provider::backups().len(), 5);
+    }
+
+    #[test]
     fn a_refresh_fills_in_but_never_blanks_out() {
         let conn = db::open_in_memory().unwrap();
         let b = find_or_create_book(&conn, &book("/works/OL1W")).unwrap();
@@ -742,7 +1079,6 @@ mod tests {
         let b = get_book(&conn, &b.id).unwrap();
         assert_eq!((b.title.as_str(), b.page_count), ("Dune", Some(412)));
         assert_eq!(b.cover_url.as_deref(), Some("https://c/1.jpg"));
-        // A cover URL the book has is kept.
         let update = BookUpdate {
             cover_url: Some("https://c/2.jpg".into()),
             ..Default::default()
@@ -843,19 +1179,18 @@ mod tests {
         let conn = db::open_in_memory().unwrap();
         let a = create_user(&conn, "Avery", None).unwrap();
         create_user(&conn, "Sam", None).unwrap();
-        assert!(rename_user(&conn, &a.id, "Sam").is_err()); // taken
+        assert!(rename_user(&conn, &a.id, "Sam").is_err());
         let taken = create_user(&conn, "Sam", None).unwrap_err().to_string();
         assert!(taken.contains("already taken"), "{taken}");
         rename_user(&conn, &a.id, "Ave").unwrap();
         assert_eq!(get_user(&conn, &a.id).unwrap().name, "Ave");
         delete_user(&conn, &a.id).unwrap();
         assert!(get_user(&conn, &a.id).is_err());
-        assert!(get_settings(&conn, &a.id).is_err()); // cascaded
+        assert!(get_settings(&conn, &a.id).is_err());
     }
 
     #[test]
     fn a_profile_is_made_whole_or_not_at_all() {
-        // Stands in for a disk that fails between the two inserts.
         let conn = db::open_in_memory().unwrap();
         conn.execute_batch("DROP TABLE user_settings").unwrap();
         assert!(create_user(&conn, "Avery", None).is_err());
@@ -865,7 +1200,6 @@ mod tests {
         );
         assert!(conn.is_autocommit(), "nothing left open");
 
-        // Inside a caller's transaction, that transaction decides.
         let conn = db::open_in_memory().unwrap();
         let tx = conn.unchecked_transaction().unwrap();
         create_user(&tx, "Avery", None).unwrap();

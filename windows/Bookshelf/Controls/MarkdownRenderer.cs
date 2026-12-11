@@ -8,19 +8,8 @@ using Ffi = Bookshelf.Ffi;
 
 namespace Bookshelf.Controls;
 
-/// <summary>
-/// Lays out the core's Markdown blocks (<c>render_markdown</c>) in a
-/// RichTextBlock: the book page's preview, the reading page and the
-/// manual. HTML is never interpreted; it shows as the text that was typed.
-/// </summary>
 internal static class MarkdownRenderer
 {
-    /// <summary>Fills <paramref name="target"/> with <paramref name="blocks"/>.</summary>
-    /// <param name="target">Where the text goes; anything in it is replaced.</param>
-    /// <param name="blocks">From <c>BookshelfFfiMethods.RenderMarkdown</c>.</param>
-    /// <param name="size">Running text size, in pixels.</param>
-    /// <param name="text">Running text font.</param>
-    /// <param name="headings">Headings font.</param>
     public static void Render(RichTextBlock target, IReadOnlyList<Ffi.Block> blocks, double size, FontFamily text, FontFamily headings)
     {
         target.Blocks.Clear();
@@ -93,7 +82,6 @@ internal static class MarkdownRenderer
                     break;
                 }
                 case Ffi.Block.ListEnd end:
-                    // Space after the whole list, as after a paragraph.
                     if (end.Depth == 0 && last is not null)
                     {
                         var m = last.Margin;
@@ -126,7 +114,6 @@ internal static class MarkdownRenderer
         }
     }
 
-    /// <summary>Code (or HTML) as written, in monospace.</summary>
     private static Paragraph Literal(string text, double size, double indent, double gap)
     {
         var p = new Paragraph
@@ -168,7 +155,6 @@ internal static class MarkdownRenderer
         }
     }
 
-    /// <summary>Text with its typed line breaks, each piece styled by <paramref name="style"/>.</summary>
     private static void AddText(InlineCollection inlines, string text, Action<Run>? style)
     {
         var lines = text.Split('\n');

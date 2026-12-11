@@ -1,31 +1,85 @@
-use std::io::Write;
+use std::io::{Read, Write};
+use std::path::Path;
 
-use crate::openlibrary::OpenLibrary;
 use crate::paths::AppPaths;
+use crate::sources::Sources;
 use crate::{Error, Result};
 
-/// The most pixels a cover may have. A small file can still decode to
-/// gigabytes; refusing at download protects every app, not just the one
-/// that checks when it draws (GTK's `load_cover` has the same cap).
 pub const MAX_COVER_PIXELS: u64 = 40_000_000;
 
-/// Downloads a cover into covers_dir as `<book_id>.<ext>`.
-/// Returns the bare filename to store in `books.cover_path`, or None if the
-/// image host had nothing.
+pub const MAX_USER_COVER_BYTES: u64 = 20 * 1024 * 1024;
+
 pub fn download(
-    ol: &OpenLibrary,
+    sources: &Sources,
     paths: &AppPaths,
     book_id: &str,
     cover_url: &str,
 ) -> Result<Option<String>> {
     check_book_id(book_id)?;
-    let Some((bytes, content_type)) = ol.fetch_image(cover_url)? else {
+    let Some((bytes, content_type)) = sources.fetch_image(cover_url)? else {
         return Ok(None);
     };
     store(paths, book_id, &bytes, &content_type).map(Some)
 }
 
-/// The id becomes a filename, so it must not be able to name a path.
+pub fn download_new(
+    sources: &Sources,
+    paths: &AppPaths,
+    book_id: &str,
+    cover_url: &str,
+) -> Result<Option<String>> {
+    check_book_id(book_id)?;
+    let Some((bytes, _)) = sources.fetch_image(cover_url)? else {
+        return Ok(None);
+    };
+    store_new(paths, book_id, &bytes).map(Some)
+}
+
+pub fn store_new(paths: &AppPaths, book_id: &str, bytes: &[u8]) -> Result<String> {
+    check_book_id(book_id)?;
+    if bytes.len() as u64 > MAX_USER_COVER_BYTES {
+        return Err(Error::Invalid("that image file is too large".into()));
+    }
+    let ext = match imagesize::image_type(bytes) {
+        Ok(imagesize::ImageType::Jpeg) => "jpg",
+        Ok(imagesize::ImageType::Png) => "png",
+        Ok(imagesize::ImageType::Gif) => "gif",
+        Ok(imagesize::ImageType::Webp) => "webp",
+        _ => {
+            return Err(Error::Invalid(
+                "the cover must be a JPEG, PNG, GIF or WebP image".into(),
+            ))
+        }
+    };
+    check_size(bytes, MAX_COVER_PIXELS)?;
+    let tag = &uuid::Uuid::new_v4().simple().to_string()[..8];
+    let filename = format!("{book_id}-{tag}.{ext}");
+    write_whole(paths, &filename, bytes)?;
+    Ok(filename)
+}
+
+pub fn read_image_file(path: &Path) -> Result<Vec<u8>> {
+    let file = std::fs::File::open(path)?;
+    if !file.metadata()?.is_file() {
+        return Err(Error::Invalid("that isn't a file".into()));
+    }
+    let mut bytes = Vec::new();
+    file.take(MAX_USER_COVER_BYTES + 1)
+        .read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > MAX_USER_COVER_BYTES {
+        return Err(Error::Invalid("that image file is too large".into()));
+    }
+    Ok(bytes)
+}
+
+pub fn remove(paths: &AppPaths, cover_path: &str) {
+    if let Err(e) = std::fs::remove_file(paths.cover_file(cover_path)) {
+        if e.kind() != std::io::ErrorKind::NotFound {
+            log::warn!("couldn't delete an old cover: {e}");
+        }
+    }
+}
+
 fn check_book_id(book_id: &str) -> Result<()> {
     if book_id.is_empty()
         || !book_id
@@ -37,8 +91,6 @@ fn check_book_id(book_id: &str) -> Result<()> {
     Ok(())
 }
 
-/// Refuses bytes whose header isn't an image's, or shows one of more than
-/// `max_pixels`.
 pub(crate) fn check_size(bytes: &[u8], max_pixels: u64) -> Result<()> {
     let size = imagesize::blob_size(bytes)
         .map_err(|_| Error::Invalid("the cover isn't an image we can read".into()))?;
@@ -51,9 +103,6 @@ pub(crate) fn check_size(bytes: &[u8], max_pixels: u64) -> Result<()> {
     Ok(())
 }
 
-/// Saves downloaded bytes, once their header shows an image of a sane
-/// size. They're written to `<name>.part` and renamed into place, so a
-/// crash or full disk midway never leaves half a cover where the app looks.
 fn store(paths: &AppPaths, book_id: &str, bytes: &[u8], content_type: &str) -> Result<String> {
     check_book_id(book_id)?;
     check_size(bytes, MAX_COVER_PIXELS)?;
@@ -64,7 +113,12 @@ fn store(paths: &AppPaths, book_id: &str, bytes: &[u8], content_type: &str) -> R
         _ => "jpg",
     };
     let filename = format!("{book_id}.{ext}");
-    let target = paths.cover_file(&filename);
+    write_whole(paths, &filename, bytes)?;
+    Ok(filename)
+}
+
+fn write_whole(paths: &AppPaths, filename: &str, bytes: &[u8]) -> Result<()> {
+    let target = paths.cover_file(filename);
     let part = paths.cover_file(&format!("{filename}.part"));
     let written = std::fs::File::create(&part)
         .and_then(|mut file| {
@@ -76,20 +130,18 @@ fn store(paths: &AppPaths, book_id: &str, bytes: &[u8], content_type: &str) -> R
         let _ = std::fs::remove_file(&part);
         return Err(e.into());
     }
-    Ok(filename)
+    Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// Just the start of a PNG: the signature and the header chunk with
-    /// the size, which is all a size check reads.
     fn png(width: u32, height: u32) -> Vec<u8> {
         let mut out = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR".to_vec();
         out.extend(width.to_be_bytes());
         out.extend(height.to_be_bytes());
-        out.extend([8, 6, 0, 0, 0, 0, 0, 0, 0]); // depth, colour..., CRC
+        out.extend([8, 6, 0, 0, 0, 0, 0, 0, 0]);
         out
     }
 
@@ -125,7 +177,6 @@ mod tests {
         assert_eq!(std::fs::read(paths.cover_file(&name)).unwrap(), bytes);
         assert_eq!(files_in(&paths), ["abc-1.png"], "no .part left behind");
 
-        // A new download replaces the old file.
         let again = gif(90, 135);
         let name = store(&paths, "abc-1", &again, "image/gif; x=y").unwrap();
         assert_eq!(name, "abc-1.gif");
@@ -137,7 +188,6 @@ mod tests {
     #[test]
     fn oversized_covers_are_refused() {
         let (_dir, paths) = setup();
-        // 40 megapixels exactly is fine; one row more is not.
         assert!(store(&paths, "a", &png(8_000, 5_000), "image/png").is_ok());
         let err = store(&paths, "b", &png(8_000, 5_001), "image/png").unwrap_err();
         assert!(err.to_string().contains("too large"), "{err}");

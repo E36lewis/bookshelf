@@ -1,14 +1,9 @@
 import AppKit
 import SwiftUI
 
-/// Edit › Spelling and Grammar and Edit › Substitutions for the writing
-/// page, remembered across launches. Smart quotes, smart dashes and text
-/// replacement start off: they quietly turn Markdown's `"`, `--` and
-/// `(c)` into other characters.
 @MainActor
 @Observable
 final class WritingPreferences {
-    /// The settings as one value, to hand to the text view.
     struct Values: Equatable {
         var checkSpelling: Bool
         var checkGrammar: Bool
@@ -34,7 +29,6 @@ final class WritingPreferences {
         values = Values(
             checkSpelling: flag("checkSpelling", true),
             checkGrammar: flag("checkGrammar", false),
-            // Follows System Settings › Keyboard until changed here.
             correctSpelling: flag("correctSpelling", NSSpellChecker.isAutomaticSpellingCorrectionEnabled),
             smartCopyPaste: flag("smartCopyPaste", true),
             smartQuotes: flag("smartQuotes", false),
@@ -52,14 +46,12 @@ final class WritingPreferences {
         for (key, value) in all { defaults.set(value, forKey: Self.prefix + key) }
     }
 
-    /// A menu toggle's binding for one setting.
     func binding(_ key: WritableKeyPath<Values, Bool>) -> Binding<Bool> {
         Binding(get: { self.values[keyPath: key] }, set: { self.values[keyPath: key] = $0 })
     }
 }
 
 extension WritingPreferences.Values {
-    /// What `view` has now (changed from its own menus or panels).
     @MainActor
     init(_ view: NSTextView) {
         self.init(
@@ -72,7 +64,6 @@ extension WritingPreferences.Values {
             textReplacement: view.isAutomaticTextReplacementEnabled)
     }
 
-    /// Sets them on `view`, touching only what differs.
     @MainActor
     func apply(to view: NSTextView) {
         if view.isContinuousSpellCheckingEnabled != checkSpelling { view.isContinuousSpellCheckingEnabled = checkSpelling }

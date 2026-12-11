@@ -2,9 +2,6 @@ import AppKit
 import SwiftUI
 import BookshelfKit
 
-/// The writing page: a quiet, centered column of Markdown in the writing
-/// font, with the marks dimmed, a formatting bar, focus mode, and a line
-/// at the bottom with the word count and whether it's saved.
 struct WriterView: View {
     @Environment(AppModel.self) private var model
 
@@ -30,7 +27,6 @@ private struct WriterPage: View {
                 onEditor: { view, attached in model.attach(view, attached) },
                 onCheckingChanged: { model.writingPreferences.values = $0 },
                 showsStyleProbe: model.options.styleProbe)
-            // A new text view for each summary opened.
             .id(ObjectIdentifier(session))
             Divider()
             WriterStatusLine(session: session)
@@ -45,7 +41,7 @@ private struct WriterPage: View {
                 } label: {
                     Label("Done", systemImage: "chevron.backward")
                 }
-                .help("Save and go back to your shelf")
+                .help("Save and go back to the book")
                 .accessibilityIdentifier("page.back")
             }
             ToolbarItem(placement: .principal) {
@@ -84,9 +80,6 @@ private struct WriterPage: View {
             caretDark: model.palettes?.dark.text)
     }
 
-    /// The status line is read when someone goes to it; only a failed save,
-    /// and saving again after one, are announced. Routine autosaves stay
-    /// quiet, or VoiceOver would interrupt every pause in typing.
     private func announceChange(from old: WritingSession.Status, to new: WritingSession.Status) {
         var wasFailing = false
         if case .failed = old { wasFailing = true }
@@ -101,8 +94,6 @@ private struct WriterPage: View {
     }
 }
 
-/// "65 words · Saved" under the page; "Not saved: …" in red when saving
-/// fails.
 private struct WriterStatusLine: View {
     let session: WritingSession
 
@@ -127,7 +118,6 @@ private struct WriterStatusLine: View {
     }
 }
 
-/// The formatting buttons above the page; the Format menu has the same.
 private struct FormatBar: View {
     let model: AppModel
 
@@ -168,16 +158,12 @@ private struct FormatBar: View {
 }
 
 extension Color {
-    /// Quiet gray text that still reads clearly: system secondary label
-    /// gray falls just short of 4.5:1 on the writing page.
     static let quietText = Color(nsColor: NSColor(name: nil) { appearance in
         appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
             ? NSColor(white: 0.72, alpha: 1)
             : NSColor(white: 0.33, alpha: 1)
     })
 
-    /// Red text that reads clearly on the window: darker than system red
-    /// in light windows, lighter in dark ones (4.5:1 or better on both).
     static let errorText = Color(nsColor: NSColor(name: nil) { appearance in
         appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
             ? NSColor(srgbRed: 1, green: 0.45, blue: 0.42, alpha: 1)

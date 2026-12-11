@@ -1,14 +1,9 @@
 import Foundation
 import BookshelfFFI
 
-// The words and groupings the Mac app shows, kept out of the views so they
-// can be tested. The core lays out the shelves; this is what's left.
-
 extension Shelf {
-    /// The shelves in the order the tabs show them.
     public static let inOrder: [Shelf] = [.reading, .finished, .eventually]
 
-    /// The shelf's name on its tab and in the menus.
     public var title: String {
         switch self {
         case .reading: "Reading"
@@ -17,7 +12,6 @@ extension Shelf {
         }
     }
 
-    /// The heading over the shelf's books, as every Bookshelf has it.
     public var heading: String {
         switch self {
         case .reading: "Reading now"
@@ -26,7 +20,6 @@ extension Shelf {
         }
     }
 
-    /// The name of the shelf a new book goes on ("Someday").
     public var addTitle: String {
         switch self {
         case .reading: "Reading Now"
@@ -35,7 +28,6 @@ extension Shelf {
         }
     }
 
-    /// What an empty shelf says.
     public var emptyMessage: String {
         switch self {
         case .reading: "Books you've started will live here."
@@ -44,7 +36,6 @@ extension Shelf {
         }
     }
 
-    /// The SF Symbol for the shelf.
     public var systemImage: String {
         switch self {
         case .reading: "book"
@@ -55,35 +46,25 @@ extension Shelf {
 }
 
 extension ShelfEntry: Identifiable {
-    /// The entry's id.
     public var id: String { summaryId }
 }
 
 extension ManualEntry: Identifiable {
-    /// The section it leads to.
     public var id: String { anchor }
 }
 
 extension ManualSection: Identifiable {
-    /// The section's anchor.
     public var id: String { anchor }
 }
 
 extension Accent: Identifiable {
-    /// The color itself.
     public var id: String { hex }
 }
 
-/// A run of entries under one heading: a year on the Finished shelf, a
-/// shelf in search results, or a whole shelf with no heading.
 public struct ShelfSection: Identifiable, Equatable, Sendable {
-    /// Stable across refreshes.
     public var id: String
-    /// "2026", "Reading"; `nil` for a shelf without headings.
     public var title: String?
-    /// "12 books", beside the title.
     public var detail: String?
-    /// The entries, in order.
     public var entries: [ShelfEntry]
 
     public init(id: String, title: String?, detail: String?, entries: [ShelfEntry]) {
@@ -95,9 +76,6 @@ public struct ShelfSection: Identifiable, Equatable, Sendable {
 }
 
 public enum ShelfLayout {
-    /// A shelf's rows as sections: one per year heading, and one without a
-    /// heading for any entries before the first (all of them, on the
-    /// shelves that have no headings).
     public static func sections(_ rows: [ShelfRow]) -> [ShelfSection] {
         var sections: [ShelfSection] = []
         for row in rows {
@@ -114,8 +92,6 @@ public enum ShelfLayout {
         return sections.filter { !$0.entries.isEmpty }
     }
 
-    /// The entries of every shelf that match `terms` (from `queryTerms`),
-    /// one section per shelf that has any, in tab order.
     public static func search(_ shelves: [Shelf: ShelfView], terms: [String]) -> [ShelfSection] {
         Shelf.inOrder.compactMap { shelf in
             guard let view = shelves[shelf] else { return nil }
@@ -128,34 +104,24 @@ public enum ShelfLayout {
         }
     }
 
-    /// How many entries `sections` hold.
     public static func count(_ sections: [ShelfSection]) -> Int {
         sections.reduce(0) { $0 + $1.entries.count }
     }
 }
 
-/// The shelf's book grid, laid out as every Bookshelf lays it out: up to
-/// three cards a row in a column of readable width, the same width each,
-/// with a short row centered.
 public enum BookGrid {
-    /// The widest the shelf's column gets, in points: a 720 pt clamp
-    /// less 16 pt either side, as on Linux.
     public static let maxWidth: Double = 688
-    /// Space between cards, across and down.
     public static let gap: Double = 16
 
-    /// Cards in a row, for a column `width` points wide.
     public static func columns(forWidth width: Double) -> Int {
         width >= 600 ? 3 : width >= 400 ? 2 : 1
     }
 
-    /// Each card's width, so that a full row fills the column.
     public static func cardWidth(columns: Int, in width: Double) -> Double {
         let n = Double(max(columns, 1))
         return max(0, ((width - gap * (n - 1)) / n).rounded(.down))
     }
 
-    /// `items` in rows of `columns`; only the last can be short.
     public static func rows<T>(_ items: [T], columns: Int) -> [[T]] {
         let n = max(columns, 1)
         return stride(from: 0, to: items.count, by: n).map { Array(items[$0..<min($0 + n, items.count)]) }
@@ -165,9 +131,6 @@ public enum BookGrid {
 extension JournalDate {
     private static let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
-    /// A `YYYY-MM-DD` date written the way the profile likes, the same way
-    /// the core writes it in meta lines ("Sep 5, 2026"). Anything that
-    /// isn't a date comes back as it was.
     public static func display(_ ymd: String, format: DateFormat) -> String {
         let parts = ymd.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3, (1...12).contains(parts[1]) else { return ymd }
@@ -186,14 +149,12 @@ extension JournalDate {
         return String(repeating: "0", count: max(0, width - digits.count)) + digits
     }
 
-    /// The day `date` falls on, written the way the profile likes.
     public static func display(_ date: Date, format: DateFormat, calendar: Calendar = .current) -> String {
         display(string(from: date, calendar: calendar), format: format)
     }
 }
 
 public enum Wording {
-    /// "Finished in 10 days", once a book has both dates.
     public static func finishedIn(days: Int64?) -> String? {
         switch days {
         case nil: nil
@@ -203,22 +164,18 @@ public enum Wording {
         }
     }
 
-    /// "1 word", "250 words".
     public static func words(_ n: UInt32) -> String {
         n == 1 ? "1 word" : "\(n) words"
     }
 
-    /// "1 summary", "12 summaries".
     public static func summaries(_ n: UInt32) -> String {
         n == 1 ? "1 summary" : "\(n) summaries"
     }
 
-    /// "Frank Herbert · 1965": a search result's second line.
     public static func byline(author: String?, year: String?) -> String {
         [author, year].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " · ")
     }
 
-    /// "Ace · 1965 · 412 pages": the facts under a book's title.
     public static func bookFacts(_ book: BookInfo) -> String {
         var facts: [String] = []
         if let publisher = book.publisher, !publisher.isEmpty { facts.append(publisher) }
@@ -227,7 +184,6 @@ public enum Wording {
         return facts.joined(separator: " · ")
     }
 
-    /// The line under the backup folder in Settings.
     public static func backup(_ status: BackupStatus, format: DateFormat) -> String {
         guard status.available else {
             return "That folder isn't available right now (is the drive plugged in?). Backups are paused "
@@ -238,16 +194,321 @@ public enum Wording {
         return "One copy a day of every profile; the last \(status.keep) are kept. \(when)"
     }
 
-    /// Why a profile can have an email: shown under the field.
+    public static let notSet = "Not set"
+    public static let same = "Same"
+    public static let backupsHint = "Try the backup sources. They’re slower and most have no covers, "
+        + "but they know books the usual two don’t."
+    public static let editNote = "Changes this book for everyone who uses Bookshelf on this computer."
+    public static let updateIntro = "Tick what you want to take. To start, only details you don’t have yet are "
+        + "ticked; edited details (✎) are never ticked for you."
+
+    public static let searchKinds: [SearchBy] = [.anything, .title, .author, .isbn]
+
+    public static func searchByName(_ by: SearchBy) -> String {
+        switch by {
+        case .anything: "Anything"
+        case .title: "Title"
+        case .author: "Author"
+        case .isbn: "ISBN"
+        }
+    }
+
+    public static func searchPrompt(_ by: SearchBy) -> String {
+        switch by {
+        case .anything: "Search by title, author or ISBN"
+        case .title: "A book’s title"
+        case .author: "An author’s name"
+        case .isbn: "An ISBN, 10 or 13 digits"
+        }
+    }
+
+    public static func capitalized(_ text: String) -> String {
+        guard let first = text.first else { return text }
+        return first.uppercased() + text.dropFirst()
+    }
+
+    public static func lowercasedFirst(_ text: String) -> String {
+        guard let first = text.first else { return text }
+        return first.lowercased() + text.dropFirst()
+    }
+
+    public static func joined(_ items: [String], with word: String) -> String {
+        guard let last = items.last else { return "" }
+        guard items.count > 1 else { return last }
+        return items.dropLast().joined(separator: ", ") + " \(word) " + last
+    }
+
+    public static func sourceStatus(_ state: SourceState) -> String {
+        switch state {
+        case .searching: "searching…"
+        case let .found(count): "\(count) found"
+        case .nothingFound: "nothing found"
+        case let .skipped(reason): lowercasedFirst(reason)
+        case .unavailable: "didn’t answer"
+        }
+    }
+
+    public static func spokenStatus(_ name: String, _ state: SourceState) -> String {
+        if case let .unavailable(message) = state { return "\(name): \(message)" }
+        return "\(name): \(sourceStatus(state))"
+    }
+
+    public static func nothingFound(in names: [String]) -> String {
+        names.isEmpty ? "Nothing found" : "Nothing found in " + joined(names, with: "or")
+    }
+
+    public static func didntAnswer(_ failed: [String], answered: [String]) -> String {
+        let who = joined(failed, with: "and")
+        guard !answered.isEmpty else { return "\(who) didn’t answer." }
+        return "\(who) didn’t answer, so these are from \(joined(answered, with: "and")) only."
+    }
+
+    public static func sourcesPicked(_ count: Int, of total: Int) -> String {
+        count == 0 ? "· pick at least one" : "· \(count) of \(total) picked"
+    }
+
+
+    public static func useFrom(_ source: String, _ label: String) -> String {
+        "Use the \(label) from \(source)"
+    }
+
+    public static func found(_ title: String, in source: String) -> String {
+        "\(source) found “\(title)”."
+    }
+
+    public static func noMatch(in source: String) -> String {
+        "\(source) has no match for this book."
+    }
+
+    public static func upToDate(with source: String) -> String {
+        "Already up to date: \(source) has nothing different."
+    }
+
+    public static func looking(in source: String) -> String {
+        "Looking in \(source)…"
+    }
+
     public static let emailWhy = "Optional. Book details and covers come from Open Library, a free public library "
         + "service run by the Internet Archive. If you add an email, it's sent along with your book searches and "
         + "cover downloads so they can contact you if there's ever a problem. It goes nowhere else. Leave it "
         + "blank to send nothing."
 }
 
-/// An sRGB color as `#rrggbb`, as the core stores accents.
+public struct BookWords: Sendable {
+    public static let everySource: [BookSource] = [
+        .openLibrary, .inventaire, .addedByHand, .libraryOfCongress, .germanNationalLibrary,
+        .frenchNationalLibrary, .crossref, .hathiTrust,
+    ]
+    public static let everyField: [BookField] = [
+        .title, .subtitle, .author, .publisher, .publishedDate, .pageCount, .isbn, .description, .cover,
+    ]
+    public static let empty = BookWords(sources: [], names: [:], pills: [:], markers: [:], labels: [:])
+
+    public let sources: [SourceInfo]
+    private let names: [BookSource: String]
+    private let pills: [BookSource: String]
+    private let markers: [BookSource: SourceMarker]
+    private let labels: [BookField: String]
+
+    public init(
+        sources: [SourceInfo], names: [BookSource: String], pills: [BookSource: String],
+        markers: [BookSource: SourceMarker], labels: [BookField: String]
+    ) {
+        self.sources = sources
+        self.names = names
+        self.pills = pills
+        self.markers = markers
+        self.labels = labels
+    }
+
+    public static func fromCore() -> BookWords {
+        BookWords(
+            sources: bookSources(),
+            names: Dictionary(uniqueKeysWithValues: everySource.map { ($0, bookSourceName(source: $0)) }),
+            pills: Dictionary(uniqueKeysWithValues: everySource.map { ($0, bookSourcePill(source: $0)) }),
+            markers: Dictionary(uniqueKeysWithValues: everySource.map { ($0, bookSourceMarker(source: $0)) }),
+            labels: Dictionary(uniqueKeysWithValues: everyField.map { ($0, bookFieldLabel(field: $0)) }))
+    }
+
+    public func name(_ source: BookSource) -> String { names[source] ?? "" }
+    public func pill(_ source: BookSource) -> String { pills[source] ?? "" }
+    public func marker(_ source: BookSource) -> SourceMarker { markers[source] ?? .hidden }
+    public func label(_ field: BookField) -> String { labels[field] ?? "" }
+
+    public func fieldName(_ field: BookField) -> String {
+        field == .description ? "About" : Wording.capitalized(label(field))
+    }
+
+    public func formLabel(_ field: BookField, edited: Bool) -> String {
+        let name = field == .description ? "About this book" : fieldName(field)
+        return edited ? "\(name) · edited" : name
+    }
+
+    public func spokenNames(_ list: [BookSource]) -> [String] {
+        list.map { name($0) }
+    }
+
+    public var usual: [BookSource] { sources.filter(\.usual).map(\.source) }
+    public var backups: [BookSource] { sources.filter { !$0.usual }.map(\.source) }
+
+    public func inOrder(_ picked: Set<BookSource>) -> [BookSource] {
+        sources.map(\.source).filter { picked.contains($0) }
+    }
+}
+
+public struct SearchPicture: Equatable, Sendable {
+    public let search: BookSearch
+
+    public init(_ search: BookSearch) {
+        self.search = search
+    }
+
+    public var asked: [BookSource] { search.sources.map(\.source) }
+    public var failed: [BookSource] { states(where: Self.isUnavailable) }
+    public var emptyHanded: [BookSource] { states(where: { $0 == .nothingFound }) }
+    public var answered: [BookSource] { states(where: Self.isFound) }
+    public var nothingFound: Bool { search.finished && search.results.isEmpty }
+
+    public func backupsLeft(_ words: BookWords) -> [BookSource] {
+        words.backups.filter { !asked.contains($0) }
+    }
+
+    public func headline(_ words: BookWords) -> String {
+        Wording.nothingFound(in: words.spokenNames(emptyHanded))
+    }
+
+    public func failureNote(_ words: BookWords) -> String? {
+        guard !failed.isEmpty else { return nil }
+        return Wording.didntAnswer(words.spokenNames(failed), answered: words.spokenNames(answered))
+    }
+
+    private func states(where test: (SourceState) -> Bool) -> [BookSource] {
+        search.sources.filter { test($0.state) }.map(\.source)
+    }
+
+    private static func isUnavailable(_ state: SourceState) -> Bool {
+        if case .unavailable = state { return true }
+        return false
+    }
+
+    private static func isFound(_ state: SourceState) -> Bool {
+        if case .found = state { return true }
+        return false
+    }
+}
+
+public struct BookForm: Equatable, Sendable {
+    public var title = ""
+    public var subtitle = ""
+    public var author = ""
+    public var publisher = ""
+    public var year = ""
+    public var pages = ""
+    public var isbn = ""
+    public var about = ""
+
+    public init() {}
+
+    public init(book: BookInfo) {
+        title = book.title
+        subtitle = book.subtitle ?? ""
+        author = book.author ?? ""
+        publisher = book.publisher ?? ""
+        year = book.publishedDate ?? ""
+        pages = book.pageCount.map { String($0) } ?? ""
+        isbn = book.isbn ?? ""
+        about = book.description ?? ""
+    }
+
+    public init(query: String, by: SearchBy) {
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch by {
+        case .anything, .title: title = text
+        case .author: author = text
+        case .isbn: isbn = text
+        }
+    }
+
+    public var hasTitle: Bool { Self.filled(title) != nil }
+
+    public func edit(cover: CoverChange) -> BookEdit {
+        BookEdit(
+            title: title, subtitle: Self.filled(subtitle), author: Self.filled(author),
+            publisher: Self.filled(publisher), publishedDate: Self.filled(year), pageCount: Self.pageCount(pages),
+            isbn: Self.filled(isbn), description: Self.filled(about), cover: cover)
+    }
+
+    static func filled(_ text: String) -> String? {
+        text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : text
+    }
+
+    static func pageCount(_ text: String) -> Int64? {
+        let digits = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !digits.isEmpty else { return nil }
+        return Int64(digits) ?? 0
+    }
+}
+
+public struct UpdateTicks: Equatable, Sendable {
+    public let rows: [FieldComparison]
+    public private(set) var ticked: Set<BookField>
+
+    public init(_ comparison: BookComparison) {
+        rows = comparison.fields.filter { $0.offered || ($0.same && !($0.current ?? "").isEmpty) }
+        ticked = Set(comparison.fields.filter { $0.offered && $0.ticked }.map(\.field))
+    }
+
+    public func isTicked(_ field: BookField) -> Bool {
+        ticked.contains(field)
+    }
+
+    public mutating func set(_ field: BookField, on: Bool) {
+        guard rows.contains(where: { $0.field == field && $0.offered }) else { return }
+        if on {
+            ticked.insert(field)
+        } else {
+            ticked.remove(field)
+        }
+    }
+
+    public var fields: [BookField] {
+        rows.map(\.field).filter { ticked.contains($0) }
+    }
+
+    private var replacedRows: [FieldComparison] {
+        rows.filter { $0.edited && ticked.contains($0.field) }
+    }
+
+    public var replacedEdits: [BookField] {
+        replacedRows.map(\.field)
+    }
+
+    public var replacedEditors: [EditedBy] {
+        replacedRows.map(Self.editor)
+    }
+
+    public func warning(_ words: BookWords) -> String? {
+        replaceWarning(edits: replacedRows.map { ReplacedEdit(name: words.fieldName($0.field), who: Self.editor($0)) })
+    }
+
+    public var buttonTitle: String {
+        replaceButton(who: replacedEditors, ticked: UInt32(ticked.count))
+    }
+
+    public func mark(_ row: FieldComparison) -> String {
+        editMark(who: Self.editor(row))
+    }
+
+    public var tail: String {
+        replaceTail(who: replacedEditors)
+    }
+
+    private static func editor(_ row: FieldComparison) -> EditedBy {
+        row.editor ?? .someone
+    }
+}
+
 public struct RGB: Equatable, Sendable {
-    /// 0 to 1.
     public var red, green, blue: Double
 
     public init(red: Double, green: Double, blue: Double) {
@@ -256,7 +517,6 @@ public struct RGB: Equatable, Sendable {
         self.blue = blue
     }
 
-    /// `#rrggbb` (the `#` is optional); `nil` for anything else.
     public init?(hex: String) {
         var digits = Substring(hex.trimmingCharacters(in: .whitespaces))
         if digits.hasPrefix("#") { digits = digits.dropFirst() }
@@ -268,7 +528,6 @@ public struct RGB: Equatable, Sendable {
         blue = Double(value & 0xff) / 255
     }
 
-    /// `#rrggbb`, lowercase.
     public var hex: String {
         func byte(_ c: Double) -> String {
             let hex = String(Int((min(max(c, 0), 1) * 255).rounded()), radix: 16)
@@ -278,8 +537,6 @@ public struct RGB: Equatable, Sendable {
     }
 }
 
-/// The menu commands that take their keys from the core's shortcut table,
-/// by the title the table gives them.
 public enum MenuShortcuts {
     public static let reading = "Reading"
     public static let finished = "Finished"
@@ -297,13 +554,11 @@ public enum MenuShortcuts {
     public static let link = "Link"
     public static let focusMode = "Focus mode"
 
-    /// Every title the Mac app looks up.
     public static let all = [
         reading, finished, eventually, addBook, search, settings, write, read, fullScreen, manual,
         save, bold, italic, link, focusMode,
     ]
 
-    /// The keys for each title in `groups`.
     public static func table(_ groups: [ShortcutGroup]) -> [String: KeyCombo] {
         var table: [String: KeyCombo] = [:]
         for item in groups.flatMap(\.items) {
@@ -312,7 +567,6 @@ public enum MenuShortcuts {
         return table
     }
 
-    /// The menu key for a shelf.
     public static func title(for shelf: Shelf) -> String {
         switch shelf {
         case .reading: reading

@@ -1,7 +1,6 @@
 import SwiftUI
 import BookshelfKit
 
-/// A book's page over the shelf, or a moment's wait while it's read.
 struct BookScreen: View {
     @Environment(AppModel.self) private var model
 
@@ -20,7 +19,6 @@ struct BookScreen: View {
     }
 }
 
-/// Back to the shelf (Esc).
 struct BookBackButton: View {
     @Environment(AppModel.self) private var model
 
@@ -37,9 +35,6 @@ struct BookBackButton: View {
     }
 }
 
-/// A book's page, as on Linux: the book, what it's about, when it was
-/// read, and the summary, in one readable column. The header has back,
-/// the book's title, and a ⋯ menu.
 struct BookPageView: View {
     let entry: EntryDetail
 
@@ -50,18 +45,27 @@ struct BookPageView: View {
     private var book: BookInfo { entry.book }
 
     var body: some View {
+        @Bindable var model = model
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 header
                 if let about = book.description, !about.isEmpty {
                     DisclosureGroup(isExpanded: $aboutOpen) {
-                        Text(about)
-                            .font(Typeface.text(model.headingFont, size: 14))
-                            .foregroundStyle(Palette.ink)
-                            .lineSpacing(3)
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.top, 10)
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(about)
+                                .font(Typeface.text(model.headingFont, size: 14))
+                                .foregroundStyle(Palette.ink)
+                                .lineSpacing(3)
+                                .textSelection(.enabled)
+                            if let credit = book.descriptionCredit {
+                                Text(credit)
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(Color.quietText)
+                                    .accessibilityIdentifier("book.credit")
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 10)
                     } label: {
                         Text("About this book")
                             .font(.system(size: 14, weight: .semibold))
@@ -98,6 +102,12 @@ struct BookPageView: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 Menu {
+                    Button("Edit Details…") { model.bookSheet = .editDetails }
+                    Button("Update from a Source…") { model.bookSheet = .update }
+                    if book.isEdited {
+                        Button("Edit History…") { model.bookSheet = .history }
+                    }
+                    Divider()
                     Button("Read It Again") { model.readAgain() }
                     Divider()
                     Button("Remove from My Shelf", role: .destructive) { model.removeSelected() }
@@ -109,12 +119,19 @@ struct BookPageView: View {
                 .tint(Palette.ink)
                 .fixedSize()
                 .modifier(CircleChrome())
-                .help("Read it again, or remove it from your shelf")
+                .help("Edit or update the book's details, read it again, or remove it from your shelf")
                 .accessibilityLabel("More")
                 .accessibilityIdentifier("book.more")
             }
         }
         .frame(minWidth: 600, minHeight: 480)
+        .sheet(item: $model.bookSheet) { sheet in
+            switch sheet {
+            case .editDetails: EditDetailsSheet(book: book)
+            case .update: UpdateFromSourceSheet(book: book)
+            case .history: EditHistorySheet(book: book)
+            }
+        }
     }
 
     private var header: some View {
@@ -147,6 +164,35 @@ struct BookPageView: View {
                     Text(facts)
                         .font(.system(size: 13))
                         .foregroundStyle(Color.quietText)
+                }
+                HStack(spacing: 8) {
+                    SourcePill(text: model.words.pill(book.source), marker: model.words.marker(book.source))
+                        .accessibilityIdentifier("book.source")
+                    if let pill = model.edited.pill {
+                        if book.editors.count > 1 {
+                            Button {
+                                model.bookSheet = .history
+                            } label: {
+                                EditedPill(text: pill)
+                                    .contentShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .help("Show the edit history")
+                            .accessibilityLabel(pill)
+                            .accessibilityHint("Shows the edit history")
+                            .accessibilityIdentifier("book.edited")
+                        } else {
+                            EditedPill(text: pill)
+                                .accessibilityIdentifier("book.edited")
+                        }
+                    }
+                }
+                .padding(.top, 6)
+                if let line = model.edited.line {
+                    Text(line)
+                        .font(.system(size: 12))
+                        .foregroundStyle(Color.quietText)
+                        .accessibilityIdentifier("book.editNote")
                 }
                 Spacer(minLength: 0)
             }
@@ -202,8 +248,6 @@ struct BookPageView: View {
     }
 }
 
-/// When reading started and finished, each with a calendar, Today and
-/// Clear. Days that would contradict the other date can't be picked.
 struct ReadingDatesView: View {
     let entry: EntryDetail
     @Environment(AppModel.self) private var model
@@ -238,7 +282,6 @@ struct ReadingDatesView: View {
     }
 }
 
-/// One date: the day (a pill that opens a calendar), Today, and Clear.
 struct DateRow: View {
     let title: String
     let date: Date?
@@ -295,8 +338,6 @@ struct DateRow: View {
     }
 }
 
-/// The month calendar for one date, with the week starting on the
-/// profile's day.
 struct CalendarPopover: View {
     let date: Date?
     let range: ClosedRange<Date>

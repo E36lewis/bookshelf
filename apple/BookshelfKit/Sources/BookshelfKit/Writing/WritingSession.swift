@@ -1,40 +1,25 @@
 import AppKit
 import Observation
 
-/// The writing page's text while it's open, and getting it saved: a moment
-/// after typing stops, at once on Save, and on leaving. When the journal
-/// won't take it, the text goes to the recovery folder, and if even that
-/// fails, onto the clipboard: it's never just dropped.
 @MainActor
 @Observable
 public final class WritingSession {
     public enum Status: Equatable {
         case saved
-        /// Typed since the last save; it saves once typing pauses.
         case unsaved
         case saving
-        /// The last save failed, for this reason.
         case failed(String)
     }
 
-    /// How leaving went.
     public enum Outcome: Equatable {
         case saved
-        /// Saving failed (`problem`); the text is in `file` instead.
         case rescued(problem: String, file: URL)
-        /// Saving failed and so did the recovery copy: the text is on the
-        /// clipboard.
         case copied(problem: String, rescueProblem: String)
     }
 
-    /// Where the text goes: the journal, and the recovery folder when the
-    /// journal won't take it.
     public struct Store: Sendable {
-        /// Saves the text; returns its word count.
         public var save: @Sendable (String) async throws -> UInt32
-        /// Writes the text to the recovery folder; returns the file.
         public var rescue: @Sendable (String) async throws -> URL
-        /// Counts the words when a save fails, as saving would have.
         public var count: @Sendable (String) async -> UInt32
 
         public init(
@@ -49,12 +34,10 @@ public final class WritingSession {
     }
 
     public let title: String
-    /// The questions shown while the page is empty.
     public let prompts: String
     public private(set) var words: UInt32
     public private(set) var status: Status = .saved
 
-    /// Not observed: views don't redraw on every keystroke.
     @ObservationIgnored public private(set) var text: String
     @ObservationIgnored private var savedText: String
     @ObservationIgnored private var pending: Task<Void, Never>?
@@ -71,7 +54,6 @@ public final class WritingSession {
         self.store = store
     }
 
-    /// The text changed: save once typing pauses.
     public func update(_ newText: String) {
         text = newText
         if status != .unsaved { status = .unsaved }
@@ -83,8 +65,6 @@ public final class WritingSession {
         }
     }
 
-    /// Saves what's there now. Returns whether it's saved. The word count
-    /// follows the text either way: a failed save still counts it.
     @discardableResult
     public func save() async -> Bool {
         pending?.cancel()
@@ -103,14 +83,11 @@ public final class WritingSession {
         } catch {
             status = .failed(Self.message(for: error))
             let counted = await store.count(snapshot)
-            // Unless a newer attempt has counted newer text meanwhile.
             if text == snapshot { words = counted }
             return false
         }
     }
 
-    /// Leaving the page: one last save. If that fails, a copy in the
-    /// recovery folder; if that fails too, the text goes on `pasteboard`.
     public func finish(pasteboard: NSPasteboard = .general) async -> Outcome {
         if await save() { return .saved }
         let problem = failure ?? "Something went wrong."
@@ -123,13 +100,11 @@ public final class WritingSession {
         }
     }
 
-    /// Why the last save failed, if it did.
     public var failure: String? {
         if case .failed(let message) = status { return message }
         return nil
     }
 
-    /// "Saved", "Saving…", "Not saved: …", for the line under the page.
     public var statusText: String {
         switch status {
         case .saved: "Saved"
@@ -144,14 +119,10 @@ public final class WritingSession {
 }
 
 extension Wording {
-    /// The alert's title when a summary couldn't be saved.
     public static func notSaved(_ title: String) -> String {
         "Your summary of “\(title)” couldn't be saved"
     }
 
-    /// What the alert says happened to the text. The recovery folder is
-    /// deep in the app's sandbox container, so it's named rather than
-    /// spelled out: the alert has a Show in Finder button for it.
     public static func rescue(_ outcome: WritingSession.Outcome) -> String {
         switch outcome {
         case .saved:

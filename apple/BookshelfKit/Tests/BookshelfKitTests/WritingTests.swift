@@ -2,12 +2,8 @@ import AppKit
 import XCTest
 @testable import BookshelfKit
 
-/// The writing page's text engine on an offscreen TextKit 1 text view, as
-/// the app builds it: live highlighting, formatting as one undo step,
-/// focus mode's sentences, and how quickly a long summary is styled.
 @MainActor
 final class WritingTests: XCTestCase {
-    /// A text view with its own undo manager, styled as the app styles it.
     @MainActor
     private final class Page: NSObject, NSTextViewDelegate {
         let textView: NSTextView
@@ -29,13 +25,11 @@ final class WritingTests: XCTestCase {
             storage.delegate = highlighter
             super.init()
             textView.delegate = self
-            // Each step below is its own event, as typing and menu commands are.
             undo.groupsByEvent = false
         }
 
         func undoManager(for view: NSTextView) -> UndoManager? { undo }
 
-        /// Runs `work` as one event's worth of changes.
         func step(_ work: () -> Void) {
             undo.beginUndoGrouping()
             work()
@@ -93,7 +87,6 @@ final class WritingTests: XCTestCase {
         XCTAssertTrue(page.style(at: quoted).contains(.quote))
         XCTAssertTrue(NSFontManager.shared.traits(of: try XCTUnwrap(page.font(at: quoted))).contains(.italicFontMask))
 
-        // Plain text is plain.
         let some = text.range(of: "Some").location
         XCTAssertEqual(page.style(at: some), [])
         XCTAssertEqual(page.font(at: some), NSFont.systemFont(ofSize: 14))
@@ -109,7 +102,6 @@ final class WritingTests: XCTestCase {
     }
 
     func testEmojiAndCRLFKeepTheirOffsets() {
-        // UTF-16 throughout: the emoji is two units, CRLF ends a line.
         let page = Page("📚 **b**\r\n*i* 🧭", styler: styler())
         let text = page.textView.string as NSString
         XCTAssertEqual(page.style(at: text.range(of: "b").location), .bold)
@@ -137,10 +129,6 @@ final class WritingTests: XCTestCase {
         XCTAssertEqual(page.style(at: edited.range(of: "Line 4").location), [])
     }
 
-    /// A blank line is the gap between paragraphs: one line high, with no
-    /// spacing below it or below the line before it. Lines of text that
-    /// follow each other (a list) keep their spacing. Typing on a blank
-    /// line, or emptying one, respaces the line before it.
     func testOnlyLinesFollowedByTextGetSpaceBelow() throws {
         let page = Page("# Title\n\nFirst paragraph.\n  \n- one\n- two", styler: styler())
         func spacing(at location: Int) -> CGFloat? {
@@ -157,18 +145,15 @@ final class WritingTests: XCTestCase {
         XCTAssertEqual(spacing("- one"), 9, "between list items")
         XCTAssertEqual(spacing("- two"), 9, "the last line")
 
-        // Writing on the blank line gives the title its space back.
         page.textView.setSelectedRange(NSRange(location: 8, length: 0))
         page.type("Sub")
         XCTAssertEqual(page.textView.string, "# Title\nSub\nFirst paragraph.\n  \n- one\n- two")
         XCTAssertEqual(spacing("Title"), 9)
         XCTAssertEqual(spacing("Sub"), 9)
-        // Undoing it makes the line blank again.
         page.undo.undo()
         XCTAssertEqual(spacing("Title"), 0)
         XCTAssertEqual(spacing(at: 8), 0)
 
-        // Joining the blank line onto the paragraph before it.
         let text = page.textView.string as NSString
         page.textView.setSelectedRange(NSRange(location: text.range(of: "  \n").location - 1, length: 4))
         page.type(" ")
@@ -182,7 +167,6 @@ final class WritingTests: XCTestCase {
         styler.restyleAll(page.textView.textStorage ?? NSTextStorage())
         XCTAssertFalse(page.undo.canUndo, "styling registered undo")
 
-        // Typing is one step; undoing it brings the old text back, restyled.
         page.textView.setSelectedRange(NSRange(location: 0, length: 0))
         page.type("# ")
         XCTAssertEqual(page.style(at: 2).headingLevel, 1)
@@ -214,7 +198,6 @@ final class WritingTests: XCTestCase {
         XCTAssertFalse(fonts.syntheticItalic)
         XCTAssertTrue(NSFontManager.shared.traits(of: fonts.boldItalic).contains([.boldFontMask, .italicFontMask]))
 
-        // A face whose family has no italic: slanted instead.
         var fake = fonts
         fake.italic = fake.regular
         fake.syntheticItalic = true
@@ -235,7 +218,6 @@ final class WritingTests: XCTestCase {
     func testBoldOnTheWordAtTheCaretIsOneUndoStep() {
         let page = Page("", styler: styler())
         page.type("Hello world")
-        // Caret at the end of "world": Bold takes the word.
         page.step { XCTAssertTrue(page.textView.applyFormat(.bold, undoName: "Bold")) }
         XCTAssertEqual(page.textView.string, "Hello **world**")
         XCTAssertEqual(page.textView.selectedRange(), NSRange(location: 8, length: 5))
@@ -264,7 +246,6 @@ final class WritingTests: XCTestCase {
         page.step { page.textView.applyFormat(.bullets) }
         XCTAssertTrue(page.textView.string.hasPrefix("- "))
 
-        // Caret in the middle of a word.
         page.textView.setSelectedRange(NSRange(location: (page.textView.string as NSString).range(of: "hree").location, length: 0))
         page.step { page.textView.applyFormat(.code) }
         XCTAssertTrue(page.textView.string.hasSuffix("`three`"), page.textView.string)
@@ -287,7 +268,6 @@ final class WritingTests: XCTestCase {
         page.undo.undo()
         XCTAssertEqual(page.textView.string, "- a\n- b", "one step undoes Tab")
 
-        // An empty item ends the list.
         page.textView.setSelectedRange(NSRange(location: 7, length: 0))
         page.step { page.textView.applyListKey(.enter) }
         page.step { page.textView.applyListKey(.enter) }
@@ -295,11 +275,9 @@ final class WritingTests: XCTestCase {
         page.undo.undo()
         XCTAssertEqual(page.textView.string, "- a\n- b\n- ")
 
-        // Not a list: the key does what it always does.
         let plain = Page("plain", styler: styler())
         XCTAssertFalse(plain.textView.applyListKey(.enter))
         XCTAssertFalse(plain.textView.applyListKey(.indent))
-        // Shift-Tab on an outer item: taken, nothing changes, no undo step.
         let outer = Page("- a", styler: styler())
         XCTAssertTrue(outer.textView.applyListKey(.outdent))
         XCTAssertEqual(outer.textView.string, "- a")
@@ -348,9 +326,6 @@ final class WritingTests: XCTestCase {
 
     // MARK: Speed
 
-    /// A guard, not a benchmark: styling a 10,000-word summary in full (as
-    /// opening the page does) and restyling after one keystroke (as typing
-    /// does) must stay well within a frame or two.
     func testHighlightingTenThousandWordsIsQuick() throws {
         let block = """
             ## A heading for this part

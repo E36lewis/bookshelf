@@ -5,8 +5,6 @@
     xmlns:pages="using:Bookshelf.Pages"
     Foreground="{ThemeResource JournalInkBrush}">
 
-    <!-- Shown instead of the app when the journal can't be opened, so the
-         window explains itself rather than closing. -->
     <StackPanel
         MaxWidth="520"
         Margin="32"

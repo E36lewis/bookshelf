@@ -5,11 +5,6 @@ using Microsoft.UI.Xaml;
 
 namespace Bookshelf;
 
-/// <summary>
-/// The app's entry point, used instead of the one XAML generates
-/// (DISABLE_XAML_GENERATED_MAIN) so that every startup step is logged
-/// first, and a second launch hands over to the open window.
-/// </summary>
 public static class Program
 {
     [STAThread]
@@ -33,20 +28,14 @@ public static class Program
         }
         catch (Exception e)
         {
-            // The window still opens and says what went wrong.
             StartupLog.Step($"Rust core failed to load: {e.GetType().Name}: {e.Message}");
         }
 
-        // Tells the installer that Bookshelf is open (AppMutex in
-        // windows/installer/Bookshelf.iss), so it asks for it to be closed
-        // before replacing or removing its files. Held until Main returns.
         using var running = OpenRunningMutex();
 
         StartupLog.Step("Starting the Windows App SDK (COM wrappers)");
         WinRT.ComWrappersSupport.InitializeComWrappers();
 
-        // One window per journal: a second launch brings the first forward.
-        // A demo journal is a new one each time, so it gets its own window.
         if (!options.DemoJournal && SingleInstance.HandOverToRunningApp())
         {
             StartupLog.Step("Closed (handed over to the open window)");
@@ -73,7 +62,6 @@ public static class Program
         }
         catch (Exception e) when (e is UnauthorizedAccessException or IOException or WaitHandleCannotBeOpenedException)
         {
-            // Only the installer's check misses it; never a reason not to start.
             StartupLog.Step($"No running-app mutex: {e.Message}");
             return null;
         }

@@ -2,12 +2,12 @@
     x:Class="Bookshelf.Pages.BookPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Bookshelf.Controls"
     xmlns:pages="using:Bookshelf.Pages"
     Foreground="{ThemeResource JournalInkBrush}">
 
     <pages:BookshelfPage.Resources>
         <ResourceDictionary>
-            <!-- "About this book" folds away in a panel like the others. -->
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
                     <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="#FFFFFF" />
@@ -28,7 +28,6 @@
     </pages:BookshelfPage.Resources>
 
     <Grid>
-        <!-- In a narrow window, Write, Read and More go under the cover. -->
         <VisualStateManager.VisualStateGroups>
             <VisualStateGroup>
                 <VisualState x:Name="Wide">
@@ -64,7 +63,6 @@
                     IsOpen="False"
                     Severity="Error" />
 
-                <!-- The book: cover, title, author, details, and what to do. -->
                 <Grid ColumnSpacing="28">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -74,7 +72,6 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <!-- Decoration: the title is right beside it. -->
                     <Border
                         x:Name="CoverFrame"
                         Grid.RowSpan="2"
@@ -132,6 +129,17 @@
                             Foreground="{ThemeResource JournalMutedBrush}"
                             IsTextSelectionEnabled="True"
                             TextWrapping="Wrap" />
+                        <controls:WrapPanel
+                            x:Name="Pills"
+                            Margin="0,6,0,0"
+                            AutomationProperties.AutomationId="BookPills" />
+                        <TextBlock
+                            x:Name="ChangedLine"
+                            AutomationProperties.AutomationId="BookChanged"
+                            FontSize="12"
+                            Foreground="{ThemeResource JournalMutedBrush}"
+                            TextWrapping="Wrap"
+                            Visibility="Collapsed" />
                     </StackPanel>
 
                     <StackPanel
@@ -173,6 +181,35 @@
                             <FontIcon FontSize="14" Glyph="&#xE712;" />
                             <Button.Flyout>
                                 <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                    <MenuFlyoutItem
+                                        x:Name="EditDetailsItem"
+                                        AutomationProperties.AutomationId="EditDetails"
+                                        Click="OnEditDetails"
+                                        Text="Edit details…">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE70F;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem
+                                        x:Name="UpdateItem"
+                                        AutomationProperties.AutomationId="UpdateFromSource"
+                                        Click="OnUpdateFromSource"
+                                        Text="Update from a source…">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE895;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem
+                                        x:Name="HistoryItem"
+                                        AutomationProperties.AutomationId="EditHistory"
+                                        Click="OnEditHistory"
+                                        Text="Edit history…"
+                                        Visibility="Collapsed">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE81C;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutSeparator />
                                     <MenuFlyoutItem Click="OnReadAgain" Text="Read it again">
                                         <MenuFlyoutItem.Icon>
                                             <FontIcon Glyph="&#xE72C;" />
@@ -201,15 +238,22 @@
                     HorizontalContentAlignment="Left"
                     CornerRadius="16"
                     Header="About this book">
-                    <TextBlock
-                        x:Name="Description"
-                        FontSize="15"
-                        IsTextSelectionEnabled="True"
-                        LineHeight="22"
-                        TextWrapping="Wrap" />
+                    <StackPanel Spacing="10">
+                        <TextBlock
+                            x:Name="Description"
+                            FontSize="15"
+                            IsTextSelectionEnabled="True"
+                            LineHeight="22"
+                            TextWrapping="Wrap" />
+                        <TextBlock
+                            x:Name="DescriptionCredit"
+                            AutomationProperties.AutomationId="DescriptionCredit"
+                            Style="{StaticResource CaptionSecondaryStyle}"
+                            TextWrapping="Wrap"
+                            Visibility="Collapsed" />
+                    </StackPanel>
                 </Expander>
 
-                <!-- When it was read. Saved the moment a date is picked. -->
                 <TextBlock
                     x:Name="DatesHeading"
                     AutomationProperties.HeadingLevel="Level2"
@@ -294,7 +338,6 @@
                     </Grid>
                 </Border>
 
-                <!-- What was written, laid out like a page. Clicking it opens the writer. -->
                 <TextBlock
                     x:Name="SummaryHeading"
                     AutomationProperties.HeadingLevel="Level2"

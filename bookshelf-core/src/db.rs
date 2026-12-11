@@ -4,10 +4,7 @@ use rusqlite::Connection;
 
 use crate::{Error, Result};
 
-/// Ordered migrations. Index + 1 == schema version (stored in PRAGMA user_version).
-/// Never edit an existing entry; append a new one.
 const MIGRATIONS: &[&str] = &[
-    // 1: initial schema (ported from the Rails app; UUIDs stored as TEXT)
     r#"
     CREATE TABLE users (
         id TEXT PRIMARY KEY,
@@ -61,7 +58,6 @@ const MIGRATIONS: &[&str] = &[
     CREATE INDEX idx_summaries_user ON summaries(user_id);
     CREATE INDEX idx_summaries_book ON summaries(book_id);
     "#,
-    // 2: per-profile look & feel
     r#"
     ALTER TABLE user_settings ADD COLUMN theme TEXT NOT NULL DEFAULT 'system';
     ALTER TABLE user_settings ADD COLUMN accent TEXT NOT NULL DEFAULT '#b4532a';
@@ -76,20 +72,46 @@ const MIGRATIONS: &[&str] = &[
     -- The untouched Rails default becomes the journal-style "Sep 20, 2026".
     UPDATE user_settings SET date_format = 'long' WHERE date_format = 'mm_dd_yyyy';
     "#,
-    // 3: the default accent is now the blue from the shared palette
     r#"
     UPDATE user_settings SET accent = '#2d71e5' WHERE accent = '#b4532a';
     "#,
-    // 4: optional contact email, sent to Open Library in the User-Agent
     r#"
     ALTER TABLE users ADD COLUMN email TEXT;
     "#,
-    // 5: settings for the whole app (not per profile), e.g. the backup folder
     r#"
     CREATE TABLE app_settings (
         key TEXT PRIMARY KEY,
         value TEXT NOT NULL
     );
+    "#,
+    r#"
+    ALTER TABLE books ADD COLUMN edited_fields TEXT NOT NULL DEFAULT '';
+    ALTER TABLE books ADD COLUMN edited_at TEXT;
+    "#,
+    r#"
+    ALTER TABLE user_settings ADD COLUMN search_sources TEXT NOT NULL DEFAULT '';
+    "#,
+    r#"
+    ALTER TABLE books ADD COLUMN edited_by TEXT;
+    "#,
+    r#"
+    ALTER TABLE books ADD COLUMN description_from INTEGER;
+    "#,
+    r#"
+    CREATE TABLE book_changes (
+        id INTEGER PRIMARY KEY,
+        book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+        user_id TEXT,
+        kind INTEGER NOT NULL,
+        provider INTEGER,
+        fields TEXT NOT NULL DEFAULT '',
+        at TEXT NOT NULL
+    );
+    CREATE INDEX idx_book_changes_book ON book_changes(book_id);
+    INSERT INTO book_changes (book_id, user_id, kind, fields, at)
+        SELECT id, edited_by, 0, edited_fields, COALESCE(edited_at, updated_at)
+        FROM books WHERE edited_fields != '';
+    ALTER TABLE books DROP COLUMN edited_by;
     "#,
 ];
 
@@ -109,22 +131,15 @@ pub fn open_in_memory() -> Result<Connection> {
     Ok(conn)
 }
 
-/// Folds the write-ahead log back into the main file and empties it. Call
-/// on quit: a leftover log would otherwise be replayed onto whatever file
-/// sits at the same path next time, such as a restored backup.
 pub fn checkpoint(conn: &Connection) -> Result<()> {
     conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?;
     Ok(())
 }
 
 fn migrate(conn: &mut Connection) -> Result<()> {
-    // Read as i64 (rusqlite has no FromSql for usize by default); a
-    // negative version is refused with the error reading a usize gave.
     let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
     let current = usize::try_from(version)
         .map_err(|_| rusqlite::Error::IntegralValueOutOfRange(0, version))?;
-    // A newer Bookshelf made this journal; running on a schema we don't
-    // know could lose whatever the newer version stores.
     if current > MIGRATIONS.len() {
         return Err(Error::NewerJournal {
             found: current,
@@ -163,6 +178,42 @@ mod tests {
             "{err}"
         );
         assert!(err.to_string().contains("newer version"), "{err}");
+    }
+
+    #[test]
+    fn an_edit_from_before_the_history_moves_into_it() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        conn.pragma_update(None, "foreign_keys", "ON").unwrap();
+        for sql in &MIGRATIONS[..9] {
+            conn.execute_batch(sql).unwrap();
+        }
+        conn.pragma_update(None, "user_version", 9).unwrap();
+        conn.execute_batch(
+            "INSERT INTO books (id, title, external_id, created_at, updated_at,
+                                edited_fields, edited_at, edited_by)
+             VALUES ('b1', 'Dune', 'OL1W', '2026-12-01 10:00:00+00:00',
+                     '2026-12-02 10:00:00+00:00', 'title,cover',
+                     '2026-12-02 09:00:00+00:00', 'u1'),
+                    ('b2', 'Emma', 'OL2W', '2026-12-01 10:00:00+00:00',
+                     '2026-12-01 10:00:00+00:00', '', NULL, NULL);",
+        )
+        .unwrap();
+        migrate(&mut conn).unwrap();
+        let b1 = crate::history::changes(&conn, "b1").unwrap();
+        assert_eq!(b1.len(), 1);
+        assert_eq!(b1[0].user_id.as_deref(), Some("u1"));
+        assert_eq!(b1[0].kind, crate::history::ChangeKind::Edited);
+        assert_eq!(
+            b1[0].fields.fields(),
+            [
+                crate::edits::BookField::Title,
+                crate::edits::BookField::Cover
+            ]
+        );
+        assert_eq!(b1[0].at.to_rfc3339(), "2026-12-02T09:00:00+00:00");
+        assert!(crate::history::changes(&conn, "b2").unwrap().is_empty());
+        let book = crate::models::get_book(&conn, "b1").unwrap();
+        assert_eq!(book.edited.fields().len(), 2);
     }
 
     #[test]

@@ -259,6 +259,56 @@ typedef struct UniffiVTableCallbackInterfaceLogger {
 } UniffiVTableCallbackInterfaceLogger;
 
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_CLONE_SEARCHHANDLE
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_CLONE_SEARCHHANDLE
+uint64_t uniffi_bookshelf_ffi_fn_clone_searchhandle(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FREE_SEARCHHANDLE
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FREE_SEARCHHANDLE
+void uniffi_bookshelf_ffi_fn_free_searchhandle(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_SEARCHHANDLE_CANCEL
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_SEARCHHANDLE_CANCEL
+void uniffi_bookshelf_ffi_fn_method_searchhandle_cancel(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_SEARCHHANDLE_IS_FINISHED
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_SEARCHHANDLE_IS_FINISHED
+int8_t uniffi_bookshelf_ffi_fn_method_searchhandle_is_finished(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_SEARCHHANDLE_LATEST
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_SEARCHHANDLE_LATEST
+RustBuffer uniffi_bookshelf_ffi_fn_method_searchhandle_latest(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_SEARCHHANDLE_NEXT_UPDATE
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_SEARCHHANDLE_NEXT_UPDATE
+RustBuffer uniffi_bookshelf_ffi_fn_method_searchhandle_next_update(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_CLONE_SOURCEMATCH
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_CLONE_SOURCEMATCH
+uint64_t uniffi_bookshelf_ffi_fn_clone_sourcematch(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FREE_SOURCEMATCH
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FREE_SOURCEMATCH
+void uniffi_bookshelf_ffi_fn_free_sourcematch(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_SOURCEMATCH_COMPARISON
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_SOURCEMATCH_COMPARISON
+RustBuffer uniffi_bookshelf_ffi_fn_method_sourcematch_comparison(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_SOURCEMATCH_EDITS_AMONG
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_SOURCEMATCH_EDITS_AMONG
+RustBuffer uniffi_bookshelf_ffi_fn_method_sourcematch_edits_among(uint64_t ptr, RustBuffer fields, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_CLONE_JOURNAL
 #define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_CLONE_JOURNAL
 uint64_t uniffi_bookshelf_ffi_fn_clone_journal(uint64_t handle, RustCallStatus *_Nonnull out_status
@@ -279,9 +329,19 @@ uint64_t uniffi_bookshelf_ffi_fn_constructor_journal_open_at(RustBuffer dir, Rus
 uint64_t uniffi_bookshelf_ffi_fn_constructor_journal_open_default(RustBuffer channel, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_ADD_BOOK
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_ADD_BOOK
+RustBuffer uniffi_bookshelf_ffi_fn_method_journal_add_book(uint64_t ptr, RustBuffer user_id, RustBuffer edit, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_ADD_TO_SHELF
 #define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_ADD_TO_SHELF
 RustBuffer uniffi_bookshelf_ffi_fn_method_journal_add_to_shelf(uint64_t ptr, RustBuffer user_id, RustBuffer book_id, RustBuffer shelf, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_APPLY_SOURCE_MATCH
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_APPLY_SOURCE_MATCH
+RustBuffer uniffi_bookshelf_ffi_fn_method_journal_apply_source_match(uint64_t ptr, RustBuffer user_id, uint64_t matched, RustBuffer fields, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_BACK_UP_NOW
@@ -292,6 +352,16 @@ RustBuffer uniffi_bookshelf_ffi_fn_method_journal_back_up_now(uint64_t ptr, Rust
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_BACKUP_STATUS
 #define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_BACKUP_STATUS
 RustBuffer uniffi_bookshelf_ffi_fn_method_journal_backup_status(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_BOOK
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_BOOK
+RustBuffer uniffi_bookshelf_ffi_fn_method_journal_book(uint64_t ptr, RustBuffer book_id, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_BOOK_HISTORY
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_BOOK_HISTORY
+RustBuffer uniffi_bookshelf_ffi_fn_method_journal_book_history(uint64_t ptr, RustBuffer user_id, RustBuffer book_id, RustBuffer date_format, int32_t utc_offset_minutes, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_CHANGE_TOKEN
@@ -319,6 +389,11 @@ RustBuffer uniffi_bookshelf_ffi_fn_method_journal_data_dir(uint64_t ptr, RustCal
 void uniffi_bookshelf_ffi_fn_method_journal_delete_profile(uint64_t ptr, RustBuffer user_id, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_EDIT_BOOK
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_EDIT_BOOK
+RustBuffer uniffi_bookshelf_ffi_fn_method_journal_edit_book(uint64_t ptr, RustBuffer user_id, RustBuffer book_id, RustBuffer edit, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_ENTRY
 #define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_ENTRY
 RustBuffer uniffi_bookshelf_ffi_fn_method_journal_entry(uint64_t ptr, RustBuffer summary_id, RustCallStatus *_Nonnull out_status
@@ -332,6 +407,11 @@ RustBuffer uniffi_bookshelf_ffi_fn_method_journal_existing_entry(uint64_t ptr, R
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_EXPORT_MARKDOWN
 #define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_EXPORT_MARKDOWN
 RustBuffer uniffi_bookshelf_ffi_fn_method_journal_export_markdown(uint64_t ptr, RustBuffer user_id, RustBuffer parent_dir, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_FIND_SOURCE_MATCH
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_FIND_SOURCE_MATCH
+RustBuffer uniffi_bookshelf_ffi_fn_method_journal_find_source_match(uint64_t ptr, RustBuffer user_id, RustBuffer book_id, RustBuffer source, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_PROFILES
@@ -376,12 +456,22 @@ RustBuffer uniffi_bookshelf_ffi_fn_method_journal_save_search_result(uint64_t pt
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_SEARCH_BOOKS
 #define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_SEARCH_BOOKS
-RustBuffer uniffi_bookshelf_ffi_fn_method_journal_search_books(uint64_t ptr, RustBuffer user_id, RustBuffer query, RustCallStatus *_Nonnull out_status
+RustBuffer uniffi_bookshelf_ffi_fn_method_journal_search_books(uint64_t ptr, RustBuffer user_id, RustBuffer query, RustBuffer by, RustBuffer sources, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_SEARCH_COVER_THUMBNAIL
 #define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_SEARCH_COVER_THUMBNAIL
 RustBuffer uniffi_bookshelf_ffi_fn_method_journal_search_cover_thumbnail(uint64_t ptr, RustBuffer user_id, int64_t cover_id, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_SEARCH_SOURCES
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_SEARCH_SOURCES
+RustBuffer uniffi_bookshelf_ffi_fn_method_journal_search_sources(uint64_t ptr, RustBuffer user_id, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_SEARCH_THUMBNAIL
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_SEARCH_THUMBNAIL
+RustBuffer uniffi_bookshelf_ffi_fn_method_journal_search_thumbnail(uint64_t ptr, RustBuffer user_id, RustBuffer url, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_SET_BACKUP_FOLDER
@@ -399,6 +489,11 @@ RustBuffer uniffi_bookshelf_ffi_fn_method_journal_set_dates(uint64_t ptr, RustBu
 RustBuffer uniffi_bookshelf_ffi_fn_method_journal_set_profile_email(uint64_t ptr, RustBuffer user_id, RustBuffer email, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_SET_SEARCH_SOURCES
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_SET_SEARCH_SOURCES
+void uniffi_bookshelf_ffi_fn_method_journal_set_search_sources(uint64_t ptr, RustBuffer user_id, RustBuffer sources, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_SETTINGS
 #define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_SETTINGS
 RustBuffer uniffi_bookshelf_ffi_fn_method_journal_settings(uint64_t ptr, RustBuffer user_id, RustCallStatus *_Nonnull out_status
@@ -407,6 +502,11 @@ RustBuffer uniffi_bookshelf_ffi_fn_method_journal_settings(uint64_t ptr, RustBuf
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_SHELF
 #define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_SHELF
 RustBuffer uniffi_bookshelf_ffi_fn_method_journal_shelf(uint64_t ptr, RustBuffer user_id, RustBuffer shelf, RustBuffer today, int32_t utc_offset_minutes, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_START_SEARCH
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_START_SEARCH
+uint64_t uniffi_bookshelf_ffi_fn_method_journal_start_search(uint64_t ptr, RustBuffer user_id, RustBuffer query, RustBuffer by, RustBuffer sources, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_UPDATE_SETTINGS
@@ -463,6 +563,62 @@ RustBuffer uniffi_bookshelf_ffi_fn_func_query_terms(RustBuffer query, RustCallSt
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_VALIDATE_EMAIL
 #define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_VALIDATE_EMAIL
 RustBuffer uniffi_bookshelf_ffi_fn_func_validate_email(RustBuffer email, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_BOOK_FIELD_LABEL
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_BOOK_FIELD_LABEL
+RustBuffer uniffi_bookshelf_ffi_fn_func_book_field_label(RustBuffer field, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_BOOK_SOURCE_MARKER
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_BOOK_SOURCE_MARKER
+RustBuffer uniffi_bookshelf_ffi_fn_func_book_source_marker(RustBuffer source, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_BOOK_SOURCE_NAME
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_BOOK_SOURCE_NAME
+RustBuffer uniffi_bookshelf_ffi_fn_func_book_source_name(RustBuffer source, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_BOOK_SOURCE_PILL
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_BOOK_SOURCE_PILL
+RustBuffer uniffi_bookshelf_ffi_fn_func_book_source_pill(RustBuffer source, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_BOOK_SOURCES
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_BOOK_SOURCES
+RustBuffer uniffi_bookshelf_ffi_fn_func_book_sources(RustCallStatus *_Nonnull out_status
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_EDIT_MARK
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_EDIT_MARK
+RustBuffer uniffi_bookshelf_ffi_fn_func_edit_mark(RustBuffer who, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_EDITED_LINE
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_EDITED_LINE
+RustBuffer uniffi_bookshelf_ffi_fn_func_edited_line(RustBuffer book, RustBuffer viewer_user_id, RustBuffer date_format, int32_t utc_offset_minutes, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_EDITED_PILL
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_EDITED_PILL
+RustBuffer uniffi_bookshelf_ffi_fn_func_edited_pill(RustBuffer book, RustBuffer viewer_user_id, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_REPLACE_BUTTON
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_REPLACE_BUTTON
+RustBuffer uniffi_bookshelf_ffi_fn_func_replace_button(RustBuffer who, uint32_t ticked, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_REPLACE_TAIL
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_REPLACE_TAIL
+RustBuffer uniffi_bookshelf_ffi_fn_func_replace_tail(RustBuffer who, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_REPLACE_WARNING
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_REPLACE_WARNING
+RustBuffer uniffi_bookshelf_ffi_fn_func_replace_warning(RustBuffer edits, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_MANUAL
@@ -833,6 +989,72 @@ uint16_t uniffi_bookshelf_ffi_checksum_func_validate_email(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_BOOK_FIELD_LABEL
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_BOOK_FIELD_LABEL
+uint16_t uniffi_bookshelf_ffi_checksum_func_book_field_label(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_BOOK_SOURCE_MARKER
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_BOOK_SOURCE_MARKER
+uint16_t uniffi_bookshelf_ffi_checksum_func_book_source_marker(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_BOOK_SOURCE_NAME
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_BOOK_SOURCE_NAME
+uint16_t uniffi_bookshelf_ffi_checksum_func_book_source_name(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_BOOK_SOURCE_PILL
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_BOOK_SOURCE_PILL
+uint16_t uniffi_bookshelf_ffi_checksum_func_book_source_pill(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_BOOK_SOURCES
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_BOOK_SOURCES
+uint16_t uniffi_bookshelf_ffi_checksum_func_book_sources(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_EDIT_MARK
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_EDIT_MARK
+uint16_t uniffi_bookshelf_ffi_checksum_func_edit_mark(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_EDITED_LINE
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_EDITED_LINE
+uint16_t uniffi_bookshelf_ffi_checksum_func_edited_line(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_EDITED_PILL
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_EDITED_PILL
+uint16_t uniffi_bookshelf_ffi_checksum_func_edited_pill(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_REPLACE_BUTTON
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_REPLACE_BUTTON
+uint16_t uniffi_bookshelf_ffi_checksum_func_replace_button(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_REPLACE_TAIL
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_REPLACE_TAIL
+uint16_t uniffi_bookshelf_ffi_checksum_func_replace_tail(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_REPLACE_WARNING
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_REPLACE_WARNING
+uint16_t uniffi_bookshelf_ffi_checksum_func_replace_warning(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_MANUAL
 #define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_MANUAL
 uint16_t uniffi_bookshelf_ffi_checksum_func_manual(void
@@ -923,9 +1145,57 @@ uint16_t uniffi_bookshelf_ffi_checksum_func_render_markdown(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_SEARCHHANDLE_CANCEL
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_SEARCHHANDLE_CANCEL
+uint16_t uniffi_bookshelf_ffi_checksum_method_searchhandle_cancel(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_SEARCHHANDLE_IS_FINISHED
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_SEARCHHANDLE_IS_FINISHED
+uint16_t uniffi_bookshelf_ffi_checksum_method_searchhandle_is_finished(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_SEARCHHANDLE_LATEST
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_SEARCHHANDLE_LATEST
+uint16_t uniffi_bookshelf_ffi_checksum_method_searchhandle_latest(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_SEARCHHANDLE_NEXT_UPDATE
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_SEARCHHANDLE_NEXT_UPDATE
+uint16_t uniffi_bookshelf_ffi_checksum_method_searchhandle_next_update(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_SOURCEMATCH_COMPARISON
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_SOURCEMATCH_COMPARISON
+uint16_t uniffi_bookshelf_ffi_checksum_method_sourcematch_comparison(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_SOURCEMATCH_EDITS_AMONG
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_SOURCEMATCH_EDITS_AMONG
+uint16_t uniffi_bookshelf_ffi_checksum_method_sourcematch_edits_among(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_JOURNAL_ADD_BOOK
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_JOURNAL_ADD_BOOK
+uint16_t uniffi_bookshelf_ffi_checksum_method_journal_add_book(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_JOURNAL_ADD_TO_SHELF
 #define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_JOURNAL_ADD_TO_SHELF
 uint16_t uniffi_bookshelf_ffi_checksum_method_journal_add_to_shelf(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_JOURNAL_APPLY_SOURCE_MATCH
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_JOURNAL_APPLY_SOURCE_MATCH
+uint16_t uniffi_bookshelf_ffi_checksum_method_journal_apply_source_match(void
     
 );
 #endif
@@ -938,6 +1208,18 @@ uint16_t uniffi_bookshelf_ffi_checksum_method_journal_back_up_now(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_JOURNAL_BACKUP_STATUS
 #define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_JOURNAL_BACKUP_STATUS
 uint16_t uniffi_bookshelf_ffi_checksum_method_journal_backup_status(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_JOURNAL_BOOK
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_JOURNAL_BOOK
+uint16_t uniffi_bookshelf_ffi_checksum_method_journal_book(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_JOURNAL_BOOK_HISTORY
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_JOURNAL_BOOK_HISTORY
+uint16_t uniffi_bookshelf_ffi_checksum_method_journal_book_history(void
     
 );
 #endif
@@ -971,6 +1253,12 @@ uint16_t uniffi_bookshelf_ffi_checksum_method_journal_delete_profile(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_JOURNAL_EDIT_BOOK
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_JOURNAL_EDIT_BOOK
+uint16_t uniffi_bookshelf_ffi_checksum_method_journal_edit_book(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_JOURNAL_ENTRY
 #define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_JOURNAL_ENTRY
 uint16_t uniffi_bookshelf_ffi_checksum_method_journal_entry(void
@@ -986,6 +1274,12 @@ uint16_t uniffi_bookshelf_ffi_checksum_method_journal_existing_entry(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_JOURNAL_EXPORT_MARKDOWN
 #define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_JOURNAL_EXPORT_MARKDOWN
 uint16_t uniffi_bookshelf_ffi_checksum_method_journal_export_markdown(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_JOURNAL_FIND_SOURCE_MATCH
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_JOURNAL_FIND_SOURCE_MATCH
+uint16_t uniffi_bookshelf_ffi_checksum_method_journal_find_source_match(void
     
 );
 #endif
@@ -1049,6 +1343,18 @@ uint16_t uniffi_bookshelf_ffi_checksum_method_journal_search_cover_thumbnail(voi
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_JOURNAL_SEARCH_SOURCES
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_JOURNAL_SEARCH_SOURCES
+uint16_t uniffi_bookshelf_ffi_checksum_method_journal_search_sources(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_JOURNAL_SEARCH_THUMBNAIL
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_JOURNAL_SEARCH_THUMBNAIL
+uint16_t uniffi_bookshelf_ffi_checksum_method_journal_search_thumbnail(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_JOURNAL_SET_BACKUP_FOLDER
 #define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_JOURNAL_SET_BACKUP_FOLDER
 uint16_t uniffi_bookshelf_ffi_checksum_method_journal_set_backup_folder(void
@@ -1067,6 +1373,12 @@ uint16_t uniffi_bookshelf_ffi_checksum_method_journal_set_profile_email(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_JOURNAL_SET_SEARCH_SOURCES
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_JOURNAL_SET_SEARCH_SOURCES
+uint16_t uniffi_bookshelf_ffi_checksum_method_journal_set_search_sources(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_JOURNAL_SETTINGS
 #define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_JOURNAL_SETTINGS
 uint16_t uniffi_bookshelf_ffi_checksum_method_journal_settings(void
@@ -1076,6 +1388,12 @@ uint16_t uniffi_bookshelf_ffi_checksum_method_journal_settings(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_JOURNAL_SHELF
 #define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_JOURNAL_SHELF
 uint16_t uniffi_bookshelf_ffi_checksum_method_journal_shelf(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_JOURNAL_START_SEARCH
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_JOURNAL_START_SEARCH
+uint16_t uniffi_bookshelf_ffi_checksum_method_journal_start_search(void
     
 );
 #endif

@@ -26,27 +26,20 @@ using DispatcherQueueTimer = Microsoft.UI.Dispatching.DispatcherQueueTimer;
 
 namespace Bookshelf;
 
-/// <summary>
-/// The app's one window, laid out as the GTK app is: a row across the top
-/// (Back and Add a book, the three shelves as tabs, Search and Settings)
-/// that's also the title bar, the search under it when it's open, pages in
-/// one frame (the profiles, then a shelf, a book, its writing and reading
-/// pages), and notices.
-/// </summary>
 public sealed partial class MainWindow : Window
 {
     private readonly LaunchOptions _options;
     private readonly DispatcherQueueTimer _noticeTimer;
     private Session? _session;
     private OverlappedPresenter? _windowed;
-    private RemovedEntry? _removed; // the last removal, while its Undo is offered
+    private RemovedEntry? _removed;
     private bool _canClose;
     private bool _closing;
-    private bool _syncingTabs; // the tabs are being set from code, not by the person
-    private bool _compactTabs; // icons only: the window is too narrow for the shelves' names
-    private double _tabsFullWidth; // the tabs with their names
+    private bool _syncingTabs;
+    private bool _compactTabs;
+    private double _tabsFullWidth;
     private RectInt32[] _passthrough = [];
-    private string? _titled; // the entry whose title the header shows (or is fetching)
+    private string? _titled;
 
     internal MainWindow(LaunchOptions options)
     {
@@ -54,8 +47,6 @@ public sealed partial class MainWindow : Window
         _options = options;
         StartupLog.Step("Loading MainWindow.xaml");
         InitializeComponent();
-        // The taskbar's name for the window. "Bookshelf" alone is a release;
-        // anything else says it's a preview (in the header too).
         Title = AppFolders.AppName;
         if (AppFolders.BuildChannel == Channel.Preview) AppChannel.Visibility = Visibility.Visible;
         ExtendsContentIntoTitleBar = true;
@@ -84,13 +75,9 @@ public sealed partial class MainWindow : Window
         _ = StartAsync();
     }
 
-    /// <summary>The app's window (there's only one).</summary>
     internal static MainWindow Instance { get; private set; } = null!;
 
-    /// <summary>The open journal. Pages exist only once it's open.</summary>
     internal Session Session => _session ?? throw new InvalidOperationException("The journal isn't open yet.");
-
-    // ---- startup ----------------------------------------------------------------
 
     private async Task StartAsync()
     {
@@ -110,7 +97,6 @@ public sealed partial class MainWindow : Window
                 : (await JournalService.OpenDefaultAsync(AppFolders.BuildChannel), null);
             if (_options.DemoJournal && _options.DemoSaveFails)
             {
-                // After the demo's own notes are in.
                 journal.FailBodySavesForTesting();
                 StartupLog.Step("Demo journal: saving the writing page will fail (--demo-save-fails)");
             }
@@ -119,7 +105,7 @@ public sealed partial class MainWindow : Window
             var profiles = await _session.LoadProfilesAsync();
             var state = await Task.Run(() => AppState.Load(journal.DataDirectory));
             open ??= profiles.FirstOrDefault(p => p.Id == state.LastProfileId) ?? profiles.FirstOrDefault();
-            if (open is null) ShowProfiles(); // the first run: Welcome
+            if (open is null) ShowProfiles();
             else await OpenProfileAsync(open);
 
             Backups.Start(journal, DispatcherQueue);
@@ -134,11 +120,6 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    /// <summary>
-    /// A demo journal (never the real one) and the profile to open: a new one
-    /// in a temporary folder, or in the folder given, where a second run
-    /// finds it again and opens its last-used profile.
-    /// </summary>
     private async Task<(JournalService, Profile?)> OpenDemoAsync()
     {
         var folder = _options.DemoFolder is { } chosen
@@ -164,20 +145,12 @@ public sealed partial class MainWindow : Window
         return (journal, open);
     }
 
-    // ---- window ---------------------------------------------------------------
-
-    /// <summary>
-    /// The app icon on the window (taskbar, Alt+Tab) and beside its name in
-    /// the header, from the copy of Bookshelf.ico unpacked next to
-    /// Bookshelf.dll. If it can't be read, the header shows the name alone.
-    /// </summary>
     private async Task SetIconsAsync()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "Assets", "Bookshelf.ico");
         try
         {
             AppWindow.SetIcon(path);
-            // From a stream: an unpackaged app's ms-appx and file URIs may not reach it.
             var icon = new BitmapImage { DecodePixelType = DecodePixelType.Logical, DecodePixelWidth = 16 };
             using (var file = File.OpenRead(path))
             {
@@ -191,7 +164,6 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    /// <summary>A comfortable size, centered, never bigger than the screen; and a minimum size.</summary>
     private void PlaceWindow()
     {
         var scale = GetDpiForWindow(WindowNative.GetWindowHandle(this)) / 96.0;
@@ -200,7 +172,6 @@ public sealed partial class MainWindow : Window
         var height = (int)(820 * scale);
         if (!_options.DemoJournal)
         {
-            // Demo windows keep their size, so screenshots match on any screen.
             width = Math.Min(width, area.Width);
             height = Math.Min(height, area.Height);
         }
@@ -217,7 +188,6 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    /// <summary>Comes to the front (another launch handed over to this one).</summary>
     internal void BringToFront()
     {
         if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter)
@@ -230,24 +200,14 @@ public sealed partial class MainWindow : Window
 
     private void OnActivated(object sender, WindowActivatedEventArgs args)
     {
-        // Back from another app: the date may have moved on ("day 12").
         if (args.WindowActivationState != WindowActivationState.Deactivated && _session?.Profile is not null)
         {
             _ = _session.RefreshShelvesAsync();
         }
     }
 
-    /// <summary>Applies the open profile's theme, accent and fonts (with none open, the neutral look).</summary>
     internal void ApplyLook() => Look.Apply(_session?.Settings, Root, AppWindow);
 
-    // ---- the header -------------------------------------------------------------
-
-    /// <summary>
-    /// What the header and the window show for the page and the profile:
-    /// the shelf buttons only with a profile open (the app's name without
-    /// one), Back when there's somewhere to go back to, the search when it's
-    /// open, and nothing but the page in full screen.
-    /// </summary>
     private void UpdateChrome()
     {
         var profile = _session?.Profile is not null;
@@ -269,7 +229,6 @@ public sealed partial class MainWindow : Window
     private (ShelfTab Tab, Shelf Shelf)[] TabShelves() =>
         [(ReadingTab, Shelf.Reading), (FinishedTab, Shelf.Finished), (EventuallyTab, Shelf.Eventually)];
 
-    /// <summary>The tab of the shelf the page belongs to: its shelf, or none (Settings, the manual).</summary>
     private void SyncTabs()
     {
         Shelf? open = _session?.Profile is not null && (ContentFrame.Content is ShelfPage or BookPage or ReaderPage or WriterPage)
@@ -286,7 +245,6 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    /// <summary>Tooltips with each button's keys, from the core's Windows table.</summary>
     private void SetTips()
     {
         foreach (var (tab, shelf) in TabShelves()) SetTip(tab, ShelfText.Name(shelf), ShelfText.Name(shelf));
@@ -310,12 +268,6 @@ public sealed partial class MainWindow : Window
         LayOutHeader();
     }
 
-    /// <summary>
-    /// Keeps the window's own buttons clear, and the tabs (or the app's
-    /// name) in the middle of the window when there's room: else in the
-    /// middle of the room there is, and without the shelves' names when
-    /// even that's too narrow.
-    /// </summary>
     private void LayOutHeader()
     {
         if (_canClose || Root.XamlRoot is not { } xamlRoot) return;
@@ -351,10 +303,6 @@ public sealed partial class MainWindow : Window
         foreach (var (tab, _) in TabShelves()) tab.Padding = compact ? new Thickness(9, 0, 9, 1) : new Thickness(15, 0, 16, 1);
     }
 
-    /// <summary>
-    /// The pointer left the header through the part that drags the window,
-    /// where its buttons don't hear it go: they stop looking pointed at.
-    /// </summary>
     private void OnBodyPointerEntered(object sender, PointerRoutedEventArgs e)
     {
         foreach (var control in new Control[] { BackButton, AddButton, SettingsButton, ReadingTab, FinishedTab, EventuallyTab })
@@ -364,11 +312,6 @@ public sealed partial class MainWindow : Window
         VisualStateManager.GoToState(SearchButton, SearchButton.IsChecked == true ? "Checked" : "Normal", true);
     }
 
-    /// <summary>
-    /// The header is the title bar, which drags the window; its buttons
-    /// take clicks instead. Checked after each layout, and only passed on
-    /// to Windows when something moved.
-    /// </summary>
     private void UpdatePassthrough()
     {
         if (_canClose || Root.XamlRoot is not { } xamlRoot || Header.Visibility != Visibility.Visible) return;
@@ -389,12 +332,8 @@ public sealed partial class MainWindow : Window
         InputNonClientPointerSource.GetForWindowId(AppWindow.Id).SetRegionRects(NonClientRegionKind.Passthrough, _passthrough);
     }
 
-    // ---- full screen ------------------------------------------------------------
-
-    /// <summary>Whether the window fills the screen (reading and writing only).</summary>
     internal bool IsFullScreen => AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen;
 
-    /// <summary>Raised when full screen starts or ends.</summary>
     internal event Action? FullScreenChanged;
 
     internal void SetFullScreen(bool on)
@@ -403,17 +342,13 @@ public sealed partial class MainWindow : Window
         if (on) AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
         else if (_windowed is not null) AppWindow.SetPresenter(_windowed);
         else AppWindow.SetPresenter(AppWindowPresenterKind.Overlapped);
-        UpdateChrome(); // nothing but the page in full screen
-        // Every key out, from the core's table: F11 does something else on many laptops.
+        UpdateChrome();
         var keys = ShortcutKeys.Labels(ShortcutKeys.Titles.LeaveFullScreen, ShortcutKeys.Titles.FullScreen);
         if (on) ShowNotice($"Press {keys} to leave full screen", InfoBarSeverity.Informational, seconds: 4);
         else Announce("Left full screen");
         FullScreenChanged?.Invoke();
     }
 
-    // ---- profiles ---------------------------------------------------------------
-
-    /// <summary>Opens a profile on its start shelf, in its own look.</summary>
     internal async Task OpenProfileAsync(Profile profile)
     {
         await Session.OpenAsync(profile);
@@ -422,10 +357,6 @@ public sealed partial class MainWindow : Window
         ShowShelf(Session.CurrentShelf);
     }
 
-    /// <summary>
-    /// Who's reading? The profiles page, in the neutral look: where Back
-    /// from a shelf goes, and the welcome on the first run.
-    /// </summary>
     internal void ShowProfiles()
     {
         ContentFrame.Navigate(typeof(ProfilesPage), null, new EntranceNavigationTransitionInfo());
@@ -434,7 +365,6 @@ public sealed partial class MainWindow : Window
         UpdateChrome();
     }
 
-    /// <summary>Deletes a profile (already confirmed twice), then shows the profiles.</summary>
     internal async Task DeleteProfileAsync(Profile profile)
     {
         try
@@ -451,12 +381,6 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    // ---- navigation -------------------------------------------------------------
-
-    /// <summary>
-    /// Shows a shelf. Shelves are the top of a profile, so Back goes from
-    /// here to the profiles, as in the GTK app.
-    /// </summary>
     internal void ShowShelf(Shelf shelf)
     {
         if (_session?.Profile is null) return;
@@ -464,7 +388,6 @@ public sealed partial class MainWindow : Window
         if (ContentFrame.Content is ShelfPage page)
         {
             page.Show();
-            // A focused card of the last shelf has gone with it.
             DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => SettleFocus(page));
         }
         else
@@ -476,7 +399,6 @@ public sealed partial class MainWindow : Window
         UpdateChrome();
     }
 
-    /// <summary>Opens an entry's page from its shelf.</summary>
     internal void OpenEntry(string summaryId, Shelf shelf)
     {
         ShowShelf(shelf);
@@ -510,10 +432,8 @@ public sealed partial class MainWindow : Window
 
     private void OnSettings(object sender, RoutedEventArgs e) => OpenSettings();
 
-    /// <summary>A tab clicked (or Space, or Enter): its shelf, even from a book of that shelf.</summary>
     private void OnTabClick(object sender, RoutedEventArgs e) => ShowTabShelf(sender);
 
-    /// <summary>A tab selected some other way (Narrator).</summary>
     private void OnTabChecked(object sender, RoutedEventArgs e)
     {
         if (!_syncingTabs) ShowTabShelf(sender);
@@ -530,7 +450,6 @@ public sealed partial class MainWindow : Window
     {
         if (e.Content is ProfilesPage && _session?.Profile is not null)
         {
-            // Back to Who's reading?: nobody's shelves are open, and the look is neutral.
             _session.Close();
             CloseSearch();
             ApplyLook();
@@ -539,7 +458,6 @@ public sealed partial class MainWindow : Window
         ShowPageTitle(e);
         UpdateChrome();
         if (_options.DemoJournal && e.Content is WriterPage writer) WatchPaste(writer);
-        // The writing and reading pages, Settings and the profiles focus what they need themselves.
         if (e.Content is ShelfPage or BookPage or ManualPage)
         {
             var page = (Page)e.Content;
@@ -547,11 +465,6 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    /// <summary>
-    /// A page that's just opened takes the focus (its first card or button),
-    /// which would otherwise be lost with the last page, or fall back to the
-    /// header's Back button. Typing on a shelf then searches it.
-    /// </summary>
     private void SettleFocus(Page page)
     {
         if (ContentFrame.Content != page || Root.XamlRoot is not { } root) return;
@@ -560,7 +473,6 @@ public sealed partial class MainWindow : Window
         if (FocusManager.FindFirstFocusableElement(page) is Control first) first.Focus(FocusState.Programmatic);
     }
 
-    /// <summary>The header's title for a page that isn't a shelf: the book's, or the page's name.</summary>
     private void ShowPageTitle(NavigationEventArgs e)
     {
         _titled = null;
@@ -583,6 +495,11 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    internal void RetitleBook(string id, string title)
+    {
+        if (_titled == id) PageTitle.Text = title;
+    }
+
     private async Task ShowBookTitleAsync(string id)
     {
         try
@@ -592,7 +509,6 @@ public sealed partial class MainWindow : Window
         }
         catch (CoreException)
         {
-            // The page says what went wrong; the header just has no title.
         }
     }
 
@@ -602,12 +518,9 @@ public sealed partial class MainWindow : Window
         e.Handled = true;
     }
 
-    // ---- search -----------------------------------------------------------------
-
     private void OnSearchToggled(object sender, RoutedEventArgs e)
     {
         var open = SearchButton.IsChecked == true;
-        // Closing the search shows everything again.
         if (!open && SearchBox.Text.Length > 0) SearchBox.Text = "";
         UpdateChrome();
         if (open) FocusSearchBox(FocusState.Programmatic);
@@ -632,7 +545,6 @@ public sealed partial class MainWindow : Window
         switch (e.Key)
         {
             case VirtualKey.Escape:
-                // Esc clears the search, then closes it.
                 e.Handled = true;
                 if (SearchBox.Text.Length > 0)
                 {
@@ -645,7 +557,6 @@ public sealed partial class MainWindow : Window
                 }
                 break;
             case VirtualKey.Enter when _session?.Profile is not null && Session.IsSearching:
-                // Nothing here but something on another shelf: go there.
                 e.Handled = true;
                 if (Session.MatchCount(Session.CurrentShelf) == 0
                     && ShelfText.All.FirstOrDefault(s => Session.MatchCount(s) > 0) is var other
@@ -664,13 +575,11 @@ public sealed partial class MainWindow : Window
         FocusSearchBox(FocusState.Keyboard);
     }
 
-    /// <summary>Focuses the search field, once it's laid out if it was only just opened.</summary>
     private void FocusSearchBox(FocusState how)
     {
         if (!SearchBox.Focus(how)) DispatcherQueue.TryEnqueue(() => SearchBox.Focus(how));
     }
 
-    /// <summary>Starts a search with a character typed on the shelf page.</summary>
     internal void StartSearch(char c)
     {
         if (_session?.Profile is null) return;
@@ -680,10 +589,6 @@ public sealed partial class MainWindow : Window
         FocusSearchBox(FocusState.Keyboard);
     }
 
-    /// <summary>
-    /// Gives a search box's own text box the search box's name, if its
-    /// template didn't, so Narrator never lands in a nameless field.
-    /// </summary>
     internal static void NameTextBox(AutoSuggestBox search)
     {
         if (FindChild<TextBox>(search) is { } box && string.IsNullOrEmpty(AutomationProperties.GetName(box)))
@@ -703,12 +608,8 @@ public sealed partial class MainWindow : Window
         return null;
     }
 
-    // ---- keyboard ---------------------------------------------------------------
-
-    /// <summary>The shortcuts that work everywhere, from the core's Windows table.</summary>
     private void AddKeyboardShortcuts()
     {
-        // None of these mean anything to a text box, so they work while typing too.
         Keys.AddGlobal(ShortcutKeys.Titles.Reading, () => ShowShelf(Shelf.Reading));
         Keys.AddGlobal(ShortcutKeys.Titles.Finished, () => ShowShelf(Shelf.Finished));
         Keys.AddGlobal(ShortcutKeys.Titles.Eventually, () => ShowShelf(Shelf.Eventually));
@@ -717,18 +618,11 @@ public sealed partial class MainWindow : Window
         Keys.AddGlobal(ShortcutKeys.Titles.Settings, OpenSettings);
         Keys.AddGlobal(ShortcutKeys.Titles.Manual, OpenManual);
         Keys.AddGlobal(ShortcutKeys.Titles.Shortcuts, () => _ = ShowShortcutsAsync());
-        // Windows' own Back keys.
         Keys.AddGlobal(VirtualKey.Left, VirtualKeyModifiers.Menu, GoBack);
         Keys.AddGlobal(VirtualKey.GoBack, VirtualKeyModifiers.None, GoBack);
         Keys.Attach(Root);
     }
 
-    // ---- notices ----------------------------------------------------------------
-
-    /// <summary>
-    /// A notice at the bottom of the window, which outlives the page that
-    /// raised it. Narrator reads it out when it opens.
-    /// </summary>
     internal void ShowNotice(
         string message,
         InfoBarSeverity severity = InfoBarSeverity.Informational,
@@ -747,7 +641,6 @@ public sealed partial class MainWindow : Window
             var button = new Button { Content = actionLabel, Style = (Style)Application.Current.Resources["PillButtonStyle"] };
             button.Click += async (_, _) =>
             {
-                // Started before the notice closes: closing it forgets a removal's Undo.
                 var running = action();
                 Notice.IsOpen = false;
                 await running;
@@ -770,20 +663,18 @@ public sealed partial class MainWindow : Window
 
     private void OnNoticeClosed(InfoBar sender, InfoBarClosedEventArgs args)
     {
-        if (Notice.IsOpen) return; // a new notice took its place
+        if (Notice.IsOpen) return;
         NoticeHost.Visibility = Visibility.Collapsed;
         _noticeTimer.Stop();
         ForgetRemoved();
     }
 
-    /// <summary>"Removed “Dune”", with Undo for ten seconds (and Ctrl+Z on the shelf).</summary>
     internal void ShowRemoved(RemovedEntry removed)
     {
         ShowNotice($"Removed “{removed.Title()}”", InfoBarSeverity.Informational, "Undo", UndoRemoveAsync);
-        _removed = removed; // after ShowNotice, which forgets the previous one
+        _removed = removed;
     }
 
-    /// <summary>Puts the last removed entry back, if its Undo is still offered.</summary>
     internal async Task UndoRemoveAsync()
     {
         if (_removed is not { } removed) return;
@@ -811,7 +702,6 @@ public sealed partial class MainWindow : Window
         _removed = null;
     }
 
-    /// <summary>Says something to Narrator (and other screen readers) without showing it.</summary>
     internal void Announce(string text)
     {
         var peer = FrameworkElementAutomationPeer.FromElement(Root) ?? FrameworkElementAutomationPeer.CreatePeerForElement(Root);
@@ -822,7 +712,6 @@ public sealed partial class MainWindow : Window
             "BookshelfAnnouncement");
     }
 
-    /// <summary>Opens a folder in File Explorer.</summary>
     internal Task OpenFolder(string folder)
     {
         if (!Directory.Exists(folder))
@@ -841,12 +730,6 @@ public sealed partial class MainWindow : Window
         return Task.CompletedTask;
     }
 
-    // ---- closing ----------------------------------------------------------------
-
-    /// <summary>
-    /// Saves the writing page, if one is open, before closing (asking what
-    /// to do if that fails), then tidies the journal up.
-    /// </summary>
     private async void OnClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
         if (_canClose) return;
@@ -855,7 +738,7 @@ public sealed partial class MainWindow : Window
         _closing = true;
         try
         {
-            if (ContentFrame.Content is IGuardsClose guard && !await guard.CanCloseAsync()) return; // Keep Open
+            if (ContentFrame.Content is IGuardsClose guard && !await guard.CanCloseAsync()) return;
             if (_session is not null) await _session.CloseJournalAsync();
         }
         catch (Exception e)
@@ -870,14 +753,6 @@ public sealed partial class MainWindow : Window
         Close();
     }
 
-    // ---- diagnostics (demo journals only) -----------------------------------------
-
-    /// <summary>
-    /// Notes in startup.log where Ctrl+V goes: the focused element on the
-    /// way down and back up, whether something handled it, and whether the
-    /// window is in front (the clipboard is only read by the app in front).
-    /// For the UI tour's paste; demo journals only, and no text is logged.
-    /// </summary>
     private void WatchPasteKeys()
     {
         Root.AddHandler(UIElement.PreviewKeyDownEvent, new KeyEventHandler((_, e) => NotePasteKey(e, "on its way to")), true);
@@ -892,16 +767,15 @@ public sealed partial class MainWindow : Window
         StartupLog.Step($"Keys: Ctrl+V {where} {focused?.GetType().Name ?? "nothing"} '{focused?.Name}' (handled: {e.Handled}, window in front: {front})");
     }
 
-    /// <summary>Notes whether a paste reaches the writing page's editor, and what the clipboard holds (its size and formats only).</summary>
     private static void WatchPaste(WriterPage page)
     {
         if (page.FindName("Editor") is not RichEditBox editor) return;
         editor.Paste += async (_, e) =>
         {
-            var handled = e.Handled; // before the editor's own handler, if this one runs first
+            var handled = e.Handled;
             try
             {
-                await Task.Delay(1500); // after the editor's own read, so as not to get in its way
+                await Task.Delay(1500);
                 var content = Clipboard.GetContent();
                 var formats = string.Join(", ", content.AvailableFormats);
                 var size = content.Contains(StandardDataFormats.Text) ? $"{(await content.GetTextAsync()).Length:N0} characters of text" : "no text";

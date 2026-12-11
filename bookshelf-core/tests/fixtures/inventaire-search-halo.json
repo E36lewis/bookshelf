@@ -1,0 +1,96 @@
+{
+ "results": [
+  {
+   "id": "Q46887",
+   "type": "work",
+   "uri": "wd:Q46887",
+   "label": "Harry Potter and the Half-Blood Prince",
+   "description": "fantasy novel by J. K. Rowling",
+   "image": "/img/entities/7bc43597af3432241239426b4a33fa7943b35a0e",
+   "claims": {}
+  },
+  {
+   "id": "Q191949",
+   "type": "work",
+   "uri": "wd:Q191949",
+   "label": "Brave New World",
+   "description": "1932 novel by Aldous Huxley",
+   "image": "/img/entities/011219615d306d578ec21f6455900b2dab1a2880",
+   "claims": {}
+  },
+  {
+   "id": "Q2652386",
+   "type": "work",
+   "uri": "wd:Q2652386",
+   "label": "Blood of Elves",
+   "description": "1994 novel by Andrzej Sapkowski",
+   "image": "/img/entities/da1c7fd7423f6b972c1d034fc671d3adfa3bfa0f",
+   "claims": {}
+  },
+  {
+   "id": "Q1142887",
+   "type": "work",
+   "uri": "wd:Q1142887",
+   "label": "In Cold Blood",
+   "description": "1966 non-fiction novel by Truman Capote",
+   "image": "/img/entities/6ed0c84cda45bace67fed4038a3f8621296a05bc",
+   "claims": {}
+  },
+  {
+   "id": "Q581426",
+   "type": "work",
+   "uri": "wd:Q581426",
+   "label": "Blood Meridian",
+   "description": "1985 novel by Cormac McCarthy",
+   "image": "/img/entities/9bbf7289b1b8ab1e63944f91f84ca330ea82bec5",
+   "claims": {}
+  },
+  {
+   "id": "Q886624",
+   "type": "work",
+   "uri": "wd:Q886624",
+   "label": "Blood Wedding",
+   "description": "play by Federico García Lorca",
+   "image": "/img/entities/96d77f8a8850e3a1ac97444dfb9cace17072c53d",
+   "claims": {}
+  },
+  {
+   "id": "Q1573973",
+   "type": "work",
+   "uri": "wd:Q1573973",
+   "label": "Blood Red Rivers",
+   "description": "novel by Jean-Christophe Grangé",
+   "image": "/img/entities/5c6853bb8cc0e9d11268989e8a9449e358cebfba",
+   "claims": {}
+  },
+  {
+   "id": "Q55611675",
+   "type": "work",
+   "uri": "wd:Q55611675",
+   "label": "Fire & Blood",
+   "description": "2018 novel by George R. R. Martin",
+   "image": "/img/entities/3b529078e9f32dff3115af0cfb1e39cf4b7944c0",
+   "claims": {}
+  },
+  {
+   "id": "Q18813",
+   "type": "work",
+   "uri": "wd:Q18813",
+   "label": "New Testament",
+   "description": "second division of the Christian biblical canon",
+   "image": "/img/entities/99a46ea4e03b5115197eeb20720ce3b6a98b9396",
+   "claims": {}
+  },
+  {
+   "id": "Q1088165",
+   "type": "work",
+   "uri": "wd:Q1088165",
+   "label": "Blood Work",
+   "description": "novel by Michael Connelly",
+   "image": "/img/entities/7b1929ad8e0b5d329ddc40bb9eb3f895205dc51a",
+   "claims": {}
+  }
+ ],
+ "total": 10000,
+ "continue": 10
+}

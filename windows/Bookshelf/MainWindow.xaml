@@ -4,12 +4,6 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:Bookshelf.Controls">
 
-    <!-- The shell, as in the GTK app: one row across the top of the window
-         (it's also the title bar: Back and Add a book on the left, the
-         three shelves in the middle on a shelf and the page's title
-         elsewhere, Search and Settings on the right), the
-         search under it when it's open, pages in the frame, and notices
-         (like "Removed · Undo") at the bottom. -->
     <Grid x:Name="Root" Background="{ThemeResource JournalPaperBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -17,14 +11,12 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- The writing and reading pages sit on the page's white, header and all. -->
         <Border
             x:Name="PageBackdrop"
             Grid.RowSpan="3"
             Background="{ThemeResource JournalCardBrush}"
             Visibility="Collapsed" />
 
-        <!-- The title bar: dragged anywhere but its buttons (MainWindow.UpdatePassthrough). -->
         <Grid x:Name="Header" Height="48" Background="Transparent">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="LeftInsetColumn" Width="0" />
@@ -61,7 +53,6 @@
                 </Button>
             </StackPanel>
 
-            <!-- With no profile open: the app's name. -->
             <StackPanel
                 x:Name="AppTitle"
                 Grid.Column="2"
@@ -88,7 +79,6 @@
                     Visibility="Collapsed" />
             </StackPanel>
 
-            <!-- Any other page: its title (the book's, or Settings), as the GTK app's header shows it. -->
             <TextBlock
                 x:Name="PageTitle"
                 Grid.Column="2"
@@ -100,7 +90,6 @@
                 TextTrimming="CharacterEllipsis"
                 Visibility="Collapsed" />
 
-            <!-- The shelves, on a shelf: a tab list to Narrator (Controls/ShelfTabs.cs). -->
             <controls:ShelfTabList
                 x:Name="Tabs"
                 Grid.Column="2"
@@ -191,7 +180,6 @@
             </StackPanel>
         </Grid>
 
-        <!-- The search: a field on the page, in line with the shelf's column. -->
         <Grid
             x:Name="SearchBar"
             Grid.Row="1"
@@ -201,8 +189,6 @@
             Visibility="Collapsed">
             <Grid.Resources>
                 <ResourceDictionary>
-                    <!-- Text fields' edges: medium ink, ink when focused (kept to the
-                         fields here, away from the writing page's editor). -->
                     <ResourceDictionary.ThemeDictionaries>
                         <ResourceDictionary x:Key="Light">
                             <SolidColorBrush x:Key="TextControlElevationBorderBrush" Color="#858A91" />
@@ -246,7 +232,6 @@
             Background="Transparent"
             PointerEntered="OnBodyPointerEntered">
             <Frame x:Name="ContentFrame" Navigated="OnNavigated" NavigationFailed="OnNavigationFailed" />
-            <!-- Floats over the page, so it gets a solid background of its own. -->
             <Border
                 x:Name="NoticeHost"
                 MaxWidth="640"

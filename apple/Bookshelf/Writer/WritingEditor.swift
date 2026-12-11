@@ -2,20 +2,13 @@ import AppKit
 import SwiftUI
 import BookshelfKit
 
-/// The writing page's text, in a `WritingTextView`. The text view owns the
-/// text while the page is open; the session hears about each change and
-/// saves it.
 struct WritingEditor: NSViewRepresentable {
-    /// How the page sets its text: from the profile's settings.
     struct Look: Equatable {
         var font: WritingFont
-        /// Points.
         var size: CGFloat
-        /// The widest the column gets, in points.
         var column: CGFloat
         var lineSpacing: CGFloat
         var paragraphSpacing: CGFloat
-        /// The caret, in the accent color (`#rrggbb`, light and dark).
         var caretLight: String?
         var caretDark: String?
     }
@@ -24,11 +17,8 @@ struct WritingEditor: NSViewRepresentable {
     let look: Look
     let focusMode: Bool
     let checking: WritingPreferences.Values
-    /// The text view arrived (`true`) or left (`false`): menu commands go to it.
     let onEditor: (WritingTextView, Bool) -> Void
-    /// Spelling or substitutions changed from the text view's own menus.
     let onCheckingChanged: (WritingPreferences.Values) -> Void
-    /// UI tests only: an element that says what the styler set.
     var showsStyleProbe = false
 
     func makeCoordinator() -> Coordinator {
@@ -82,10 +72,6 @@ struct WritingEditor: NSViewRepresentable {
             page?.updateStyleProbe()
         }
 
-        /// Return, Tab and Shift-Tab in a list: the next item, nesting and
-        /// un-nesting (the core's rules). Anywhere else, with Shift-Return
-        /// (always a plain line break) and while an input method is
-        /// composing, they do what they always do.
         func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
             let key: ListKey
             switch selector {
@@ -101,8 +87,6 @@ struct WritingEditor: NSViewRepresentable {
     }
 }
 
-/// The scroll view and text view, laid out as one centered column with
-/// half a page of room below the last line.
 final class WritingPageView: NSView {
     let scrollView = NSScrollView()
     let textView: WritingTextView
@@ -113,8 +97,6 @@ final class WritingPageView: NSView {
     private var styleProbe: StyleProbe?
 
     init(text: String, prompts: String, look: WritingEditor.Look, styleProbe: Bool) {
-        // TextKit 1, built by hand: predictable, and what the highlighter,
-        // focus mode and typewriter scrolling are written against.
         let storage = NSTextStorage(string: text)
         let layoutManager = NSLayoutManager()
         storage.addLayoutManager(layoutManager)
@@ -167,7 +149,6 @@ final class WritingPageView: NSView {
         textView.autoresizingMask = [.width]
         textView.drawsBackground = true
         textView.backgroundColor = .textBackgroundColor
-        // Plain text: pasting brings words, not someone else's fonts.
         textView.isRichText = false
         textView.importsGraphics = false
         textView.allowsImageEditing = false
@@ -176,14 +157,11 @@ final class WritingPageView: NSView {
         textView.allowsUndo = true
         textView.usesFindBar = true
         textView.isIncrementalSearchingEnabled = true
-        // Links and data detectors mean nothing in plain text.
         textView.isAutomaticLinkDetectionEnabled = false
         textView.isAutomaticDataDetectionEnabled = false
         textView.setAccessibilityIdentifier("writer.text")
     }
 
-    /// Restyles everything for a new look (a settings change); does nothing
-    /// if it's the same.
     func apply(_ look: WritingEditor.Look) {
         guard look != self.look else { return }
         self.look = look
@@ -205,7 +183,6 @@ final class WritingPageView: NSView {
         updateMargins()
     }
 
-    /// The accent for the caret, following the appearance.
     private static func caret(light: String?, dark: String?) -> NSColor {
         guard let light = light.flatMap(RGB.init(hex:)), let dark = dark.flatMap(RGB.init(hex:)) else {
             return .textColor
@@ -226,12 +203,9 @@ final class WritingPageView: NSView {
         updateMargins()
     }
 
-    /// Centers the column, and leaves half a page below the last line so
-    /// it can be written mid-page rather than at the bottom edge.
     private func updateMargins() {
         let size = scrollView.contentSize
         guard size.width > 0, size.height > 0 else { return }
-        // Exactly as wide as the scroll view: never scrolls sideways.
         if textView.frame.width != size.width {
             textView.setFrameSize(NSSize(width: size.width, height: textView.frame.height))
         }
@@ -253,7 +227,6 @@ final class WritingPageView: NSView {
         }
     }
 
-    /// UI tests: what the styler set, for the probe to report.
     func updateStyleProbe() {
         guard let styleProbe, let storage = textView.textStorage else { return }
         styleProbe.text = MarkdownStyler.describe(storage)
@@ -261,7 +234,6 @@ final class WritingPageView: NSView {
 }
 
 extension WritingEditor.Look {
-    /// The styler's look, with the writing font's faces.
     @MainActor
     var writingLook: WritingLook {
         WritingLook(fonts: Typeface.writingFonts(font, size: size), lineSpacing: lineSpacing,
@@ -269,9 +241,6 @@ extension WritingEditor.Look {
     }
 }
 
-/// For UI tests (`-BookshelfStyleProbe`): an invisible element whose value
-/// is what the styler set (`MarkdownStyler.describe`), since a UI test
-/// can't read a text view's attributes.
 final class StyleProbe: NSView {
     var text = ""
 
@@ -281,8 +250,6 @@ final class StyleProbe: NSView {
     override func accessibilityIdentifier() -> String { "writer.styles" }
 }
 
-/// For UI tests, beside the style probe: how many lines show above and
-/// below the caret's line, measured when asked.
 final class CaretProbe: NSView {
     var measure: (@MainActor () -> String)?
 

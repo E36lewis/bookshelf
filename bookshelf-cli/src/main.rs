@@ -1,16 +1,12 @@
-//! Throwaway terminal front end for exercising bookshelf-core.
-//! Set BOOKSHELF_DIR to use a scratch data directory instead of
-//! ~/.local/share/Bookshelf.
-
 use std::env;
 use std::error::Error;
 
 use bookshelf_core::db;
 use bookshelf_core::models::*;
-use bookshelf_core::openlibrary::OpenLibrary;
 use bookshelf_core::paths::AppPaths;
 use bookshelf_core::rusqlite::Connection;
 use bookshelf_core::service;
+use bookshelf_core::sources::{Query, Sources};
 use chrono::NaiveDate;
 
 type Res<T> = Result<T, Box<dyn Error>>;
@@ -43,7 +39,7 @@ fn run() -> Res<()> {
 
     let paths = AppPaths::from_env()?;
     let conn = db::open(&paths.db_path)?;
-    let ol = OpenLibrary::new()?;
+    let sources = Sources::new()?;
 
     match args.as_slice() {
         ["user", "add", name, email @ ..] if email.len() <= 1 => {
@@ -60,9 +56,9 @@ fn run() -> Res<()> {
             }
         }
         ["search", query @ ..] if !query.is_empty() => {
-            for (i, b) in ol.search(&query.join(" "))?.iter().enumerate() {
+            for (i, b) in search(&sources, &query.join(" "))?.iter().enumerate() {
                 println!(
-                    "{:>2}. {}{} — {} ({}) {}",
+                    "{:>2}. {}{} — {} ({}) [{}] {}",
                     i + 1,
                     b.title,
                     b.subtitle
@@ -71,20 +67,21 @@ fn run() -> Res<()> {
                         .unwrap_or_default(),
                     b.author.as_deref().unwrap_or("?"),
                     b.published_date.as_deref().unwrap_or("?"),
+                    b.provider.name(),
                     if b.cover_url.is_some() { "[cover]" } else { "" }
                 );
             }
         }
         ["add", user, n, query @ ..] if !query.is_empty() => {
             let user = find_user(&conn, user)?;
-            let ol = ol.with_contact(user.email.as_deref());
+            let sources = sources.with_contact(user.email.as_deref());
             let n: usize = n.parse()?;
-            let results = ol.search(&query.join(" "))?;
+            let results = search(&sources, &query.join(" "))?;
             let picked = results
                 .get(n.checked_sub(1).ok_or("n starts at 1")?)
                 .ok_or("no such result")?
                 .clone();
-            let book = service::save_book_from_search(&conn, &ol, &paths, picked)?;
+            let book = service::save_book_from_search(&conn, &sources, &paths, picked)?;
             let s = create_summary(&conn, &user.id, &book.id, &SummaryInput::default())?;
             println!("saved \"{}\"", book.title);
             println!("  book id:    {}", book.id);
@@ -145,7 +142,7 @@ fn run() -> Res<()> {
             println!("deleted");
         }
         ["refresh", book_id] => {
-            let b = service::refresh_book(&conn, &ol, &paths, book_id)?;
+            let b = service::refresh_book(&conn, &sources, &paths, book_id)?;
             println!(
                 "refreshed \"{}\": pages {:?}, description {}",
                 b.title,
@@ -172,9 +169,10 @@ fn run() -> Res<()> {
             println!("next: bookshelf fetch-covers");
         }
         ["fetch-covers"] => {
-            let (ok, missing) = service::fetch_missing_covers(&conn, &ol, &paths, |b, got| {
-                println!("{}  {}", if got { "ok     " } else { "missing" }, b.title);
-            })?;
+            let (ok, missing) =
+                service::fetch_missing_covers(&conn, &sources, &paths, |b, got| {
+                    println!("{}  {}", if got { "ok     " } else { "missing" }, b.title);
+                })?;
             println!("done: {ok} downloaded, {missing} unavailable");
         }
         _ => println!("{USAGE}"),
@@ -187,6 +185,16 @@ const MILESTONES: [(&str, Milestone); 3] = [
     ("reading", Milestone::Reading),
     ("eventually", Milestone::Eventually),
 ];
+
+fn search(sources: &Sources, query: &str) -> Res<Vec<NewBook>> {
+    let search = sources
+        .search(&Query::anything(query), &Provider::usual())
+        .into_result()?;
+    for (source, e) in search.failures() {
+        eprintln!("{} unavailable: {}", source.name(), e.user_message());
+    }
+    Ok(search.results())
+}
 
 fn print_list(conn: &Connection, user_id: &str, label: &str, m: Milestone) -> Res<()> {
     println!("== {label} ==");

@@ -1,7 +1,3 @@
-//! Converts Action Text / Trix HTML into markdown for the migration.
-//! Handles what Trix produces: bold, italic, strike, links, headings,
-//! quotes, code, lists (nested), and div/br line structure.
-
 pub fn html_to_markdown(html: &str) -> String {
     let mut c = Conv::default();
     let mut i = 0;
@@ -15,7 +11,6 @@ pub fn html_to_markdown(html: &str) -> String {
                 continue;
             }
         }
-        // A run of text up to the next '<' (always take at least one char).
         let first = rest.chars().next().map(char::len_utf8).unwrap_or(1);
         let stop = rest[first..]
             .find('<')
@@ -35,7 +30,7 @@ pub fn html_to_markdown(html: &str) -> String {
 #[derive(Default)]
 struct Conv {
     out: String,
-    lists: Vec<(bool, u32)>, // (ordered, next number)
+    lists: Vec<(bool, u32)>,
     links: Vec<Option<String>>,
     in_pre: bool,
     quote: usize,
@@ -218,7 +213,6 @@ fn decode(s: &str) -> String {
         .replace("&amp;", "&")
 }
 
-/// Keep literal asterisks, backticks and backslashes literal in markdown.
 fn escape(s: &str) -> String {
     s.replace('\\', "\\\\")
         .replace('*', "\\*")

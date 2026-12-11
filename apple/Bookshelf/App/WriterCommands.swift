@@ -2,22 +2,6 @@ import AppKit
 import SwiftUI
 import BookshelfKit
 
-// The writing page's menus. They act on the page's text view through the
-// model (`AppModel.editor`), so they work wherever focus is in the window,
-// and are off when the writing page isn't showing.
-
-/// Edit's text group, in the order Mac apps have it:
-///
-/// - **Search Your Shelves** (⌘F on the shelves, the book page and the
-///   reader).
-/// - **Find ▸** for the writing page's text: Find… takes ⌘F while that
-///   page shows (Search Your Shelves can't search anything there), plus
-///   Find and Replace…, Find Next/Previous, Use Selection for Find and
-///   Jump to Selection, through the text view's find bar.
-/// - **Spelling and Grammar ▸**, **Substitutions ▸** (remembered across
-///   launches; smart quotes, smart dashes and text replacement start off,
-///   since they change Markdown's characters), **Transformations ▸** and
-///   **Speech ▸**.
 struct TextMenuItems: View {
     let model: AppModel
 
@@ -26,7 +10,7 @@ struct TextMenuItems: View {
         let prefs = model.writingPreferences
         Button("Search Your Shelves") { model.focusSearch() }
             .keyboardShortcut(writing ? nil : model.shortcut(MenuShortcuts.search))
-            .disabled(model.phase != .ready || writing || model.page == .writer || model.isAddingBook)
+            .disabled(model.phase != .ready || writing || model.page == .writer || model.hasOpenSheet)
         Menu("Find") {
             Button("Find…") { model.find(.showFindInterface) }
                 .keyboardShortcut(writing ? KeyboardShortcut("f", modifiers: .command) : nil)
@@ -78,9 +62,6 @@ struct TextMenuItems: View {
     }
 }
 
-/// The Format menu: Markdown formatting for the writing page, the same as
-/// its toolbar. Bold, Italic and Link take their keys from the core's
-/// table.
 struct FormatMenuItems: View {
     let model: AppModel
 
@@ -96,7 +77,6 @@ struct FormatMenuItems: View {
     }
 }
 
-/// View › Focus Mode (⇧⌘F), also on the writing page's toolbar.
 struct FocusModeMenuItem: View {
     let model: AppModel
 

@@ -5,7 +5,7 @@ edition = "2021"
 license = "GPL-3.0-or-later"
 
 [dependencies]
-rusqlite = { version = "0.40", features = ["bundled", "chrono"] }
+rusqlite = { version = "0.43", features = ["bundled", "chrono"] }
 chrono = { version = "0.4", features = ["serde"] }
 uuid = { version = "1", features = ["v4"] }
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls", "rustls-tls-native-roots"] }
@@ -16,11 +16,11 @@ directories = "6"
 pulldown-cmark = { version = "0.13", default-features = false }
 csv = { version = "1", optional = true }
 log = "0.4.34"
-# Reads a cover's size from its header. Only the formats we accept.
 imagesize = { version = "0.15", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
+roxmltree = "0.21.2"
+icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
 
 [target.'cfg(windows)'.dependencies]
-# Makes backup files private to the current user (winacl.rs).
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
     "Win32_Security",
@@ -30,7 +30,6 @@ windows-sys = { version = "0.61", features = [
 ] }
 
 [features]
-# One-off import of the old Rails app's CSV export. Not part of the app.
 rails-import = ["dep:csv"]
 
 [dev-dependencies]

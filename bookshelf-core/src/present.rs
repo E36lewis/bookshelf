@@ -1,33 +1,23 @@
-//! What the home shelves show: each entry's dated line and excerpt, the
-//! Finished shelf's year headings, the counts, and the shelf search. Plain
-//! strings and numbers, so every app's home page reads the same; drawing
-//! them is left to the app.
-
 use std::collections::HashMap;
 
 use chrono::{DateTime, Datelike, NaiveDate, TimeZone, Utc};
 
-use crate::models::{format_date, Milestone, SummaryWithBook};
+use crate::edits::BookField;
+use crate::history::ChangeKind;
+use crate::models::{format_date, Editor, Editors, Milestone, SummaryWithBook};
 
-/// Shown in place of an excerpt on the Reading and Finished shelves.
-/// Eventually books haven't been started, so an empty page is expected there.
 pub const NOTHING_WRITTEN: &str = "Nothing written yet.";
 
-/// One shelf, ready to draw, in display order.
 #[derive(Debug, Clone)]
 pub struct ShelfView<'a> {
     pub rows: Vec<ShelfRow<'a>>,
-    /// Books on the shelf.
     pub total: usize,
-    /// Books finished this calendar year (only counted on the Finished shelf).
     pub this_year: usize,
-    /// "12 books · 3 this year", under the shelf's heading.
     pub count_line: String,
 }
 
 #[derive(Debug, Clone)]
 pub enum ShelfRow<'a> {
-    /// "2026 · 12 books" between the finished entries.
     Year(YearHeading),
     Entry(ShelfEntry<'a>),
 }
@@ -36,26 +26,18 @@ pub enum ShelfRow<'a> {
 pub struct YearHeading {
     pub year: i32,
     pub count: usize,
-    /// "12 books"
     pub count_label: String,
 }
 
 #[derive(Debug, Clone)]
 pub struct ShelfEntry<'a> {
     pub item: &'a SummaryWithBook,
-    /// "Finished Sep 5, 2026 · 10 days"; empty when there's nothing to say.
     pub meta: String,
-    /// A plain-text taste of what was written; may be empty.
     pub excerpt: String,
-    /// What to show when `excerpt` is empty, if anything.
     pub empty_note: Option<&'static str>,
-    /// What the shelf search looks in (see [`haystack`]).
     pub haystack: String,
 }
 
-/// Lays out one shelf. `entries` come in the order `list_summaries` gives
-/// them. `today` and `tz` are parameters so tests don't depend on the
-/// clock: apps pass today's local date and `&chrono::Local`.
 pub fn shelf_view<'a, Tz: TimeZone>(
     entries: &'a [SummaryWithBook],
     milestone: Milestone,
@@ -75,8 +57,6 @@ pub fn shelf_view<'a, Tz: TimeZone>(
     let mut rows = Vec::with_capacity(entries.len() + per_year.len());
     let mut current = None;
     for item in entries {
-        // A heading wherever the year changes. Entries arrive newest first,
-        // so each year gets one heading; one without a date gets none.
         if by_year && year_of(item) != current {
             current = year_of(item);
             if let Some(year) = current {
@@ -110,7 +90,6 @@ pub fn shelf_view<'a, Tz: TimeZone>(
     }
 }
 
-/// "1 book", "12 books".
 pub fn books(n: usize) -> String {
     if n == 1 {
         "1 book".to_string()
@@ -119,8 +98,6 @@ pub fn books(n: usize) -> String {
     }
 }
 
-/// The line under a shelf's heading: "12 books", or "12 books · 3 this year"
-/// once something has been finished this year.
 pub fn count_line(total: usize, this_year: usize) -> String {
     if this_year > 0 {
         format!("{} · {this_year} this year", books(total))
@@ -129,10 +106,6 @@ pub fn count_line(total: usize, this_year: usize) -> String {
     }
 }
 
-/// The dated line on an entry: when it was finished and how long it took,
-/// which day of reading this is, or when it was added. `milestone` is the
-/// shelf it's shown on. "Added" is the local date the entry was made, as
-/// `tz` sees it, so a late-evening entry isn't dated tomorrow.
 pub fn meta_line<Tz: TimeZone>(
     item: &SummaryWithBook,
     milestone: Milestone,
@@ -158,7 +131,6 @@ pub fn meta_line<Tz: TimeZone>(
         Milestone::Reading => {
             if let Some(d) = s.started_on {
                 parts.push(format!("Started {}", format_date(date_format, d)));
-                // The start day is day 1. A start date still to come gets no day.
                 let day = (today - d).num_days() + 1;
                 if day >= 1 {
                     parts.push(format!("day {day}"));
@@ -177,12 +149,139 @@ fn local_date<Tz: TimeZone>(at: DateTime<Utc>, tz: &Tz) -> NaiveDate {
     at.with_timezone(tz).date_naive()
 }
 
-/// A plain-text taste of the summary for the list: markdown marks removed,
-/// whitespace flattened, trimmed to about two sentences' worth.
-///
-/// Heading lines are skipped, so a summary that opens with "# What stayed
-/// with me" shows what stayed, not the heading. Only when there's nothing
-/// but headings do they stand in, so the entry doesn't look unwritten.
+pub fn edited_line<Tz: TimeZone>(
+    who: &Editors,
+    fields: &[BookField],
+    edited_at: DateTime<Utc>,
+    date_format: &str,
+    tz: &Tz,
+) -> String {
+    if fields.is_empty() {
+        return String::new();
+    }
+    let names: Vec<&str> = fields.iter().map(|f| f.label()).collect();
+    let day = format_date(date_format, local_date(edited_at, tz));
+    let who = match who {
+        Editors::One(Editor::Someone) => "Changed".to_owned(),
+        Editors::One(one) => format!("{} changed", capitalized(&person(one))),
+        Editors::Many(many) => format!("{} changed", capitalized(&people(many))),
+    };
+    format!("{who}: {} · {day}", names.join(", "))
+}
+
+pub fn change_line(who: &Editor, kind: ChangeKind, fields: &[BookField]) -> String {
+    let who = capitalized(&person(who));
+    let names: Vec<&str> = fields.iter().map(|f| f.label()).collect();
+    match kind {
+        ChangeKind::Edited => format!("{who} changed {}", names.join(", ")),
+        ChangeKind::Updated(source) => {
+            format!("{who} took {} from {}", names.join(", "), source.name())
+        }
+        ChangeKind::AddedByHand => format!("{who} added this book by hand"),
+    }
+}
+
+pub fn change_day<Tz: TimeZone>(at: DateTime<Utc>, date_format: &str, tz: &Tz) -> String {
+    format_date(date_format, local_date(at, tz))
+}
+
+fn person(who: &Editor) -> String {
+    match who {
+        Editor::You => "you".to_owned(),
+        Editor::Named(name) => name.clone(),
+        Editor::Someone => "someone".to_owned(),
+    }
+}
+
+fn people(who: &[Editor]) -> String {
+    let names: Vec<String> = distinct(who).into_iter().map(person).collect();
+    match names.as_slice() {
+        [] => String::new(),
+        [one] => one.clone(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+    }
+}
+
+fn capitalized(s: &str) -> String {
+    let mut chars = s.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().chain(chars).collect(),
+        None => String::new(),
+    }
+}
+
+fn distinct(who: &[Editor]) -> Vec<&Editor> {
+    let mut out: Vec<&Editor> = Vec::new();
+    for one in who {
+        if !out.contains(&one) {
+            out.push(one);
+        }
+    }
+    out
+}
+
+fn only_one(who: &[Editor]) -> Option<&Editor> {
+    match distinct(who).as_slice() {
+        [one] => Some(one),
+        _ => None,
+    }
+}
+
+pub fn edit_mark(who: &Editor) -> String {
+    match who {
+        Editor::You => "✎ Your edit".to_owned(),
+        Editor::Named(name) => format!("✎ {name}’s edit"),
+        Editor::Someone => "✎ Edited".to_owned(),
+    }
+}
+
+pub fn replace_warning(edits: &[(String, Editor)]) -> Option<String> {
+    let n = edits.len();
+    let list = edits
+        .iter()
+        .map(|(name, _)| name.as_str())
+        .collect::<Vec<_>>()
+        .join(", ");
+    let who: Vec<Editor> = edits.iter().map(|(_, who)| who.clone()).collect();
+    Some(match (only_one(&who), n) {
+        (_, 0) => return None,
+        (Some(Editor::You), 1) => format!("This replaces your edit: {list}."),
+        (Some(Editor::You), _) => format!("This replaces {n} of your edits: {list}."),
+        (Some(Editor::Named(name)), 1) => format!("This replaces {name}’s edit: {list}."),
+        (Some(Editor::Named(name)), _) => {
+            format!("This replaces {n} of {name}’s edits: {list}.")
+        }
+        (Some(Editor::Someone), 1) => format!("This replaces an edit: {list}."),
+        (Some(Editor::Someone), _) => format!("This replaces {n} edits: {list}."),
+        (None, _) => format!("This replaces {n} edits by {}: {list}.", people(&who)),
+    })
+}
+
+pub fn replace_button(who: &[Editor], ticked: usize) -> String {
+    let replaced = who.len();
+    let whose = match only_one(who) {
+        Some(Editor::You) => "my ".to_owned(),
+        Some(Editor::Named(name)) => format!("{name}’s "),
+        Some(Editor::Someone) => "the ".to_owned(),
+        None => format!("{replaced} "),
+    };
+    match (ticked, replaced) {
+        (0, _) => "Nothing ticked".to_owned(),
+        (n, 0) => format!("Use {n} ticked"),
+        (n, 1) => format!("Replace {whose}edit and use {n}"),
+        (n, _) => format!("Replace {whose}edits and use {n}"),
+    }
+}
+
+pub fn replace_tail(who: &[Editor]) -> String {
+    let what = match only_one(who) {
+        Some(Editor::You) => "What you wrote".to_owned(),
+        Some(Editor::Named(name)) => format!("What {name} wrote"),
+        _ => "What was written".to_owned(),
+    };
+    format!("{what} there will be gone, though you can always edit it again.")
+}
+
 pub fn excerpt(body: &str) -> String {
     let mut text = String::new();
     let mut headings = String::new();
@@ -214,8 +313,6 @@ pub fn excerpt(body: &str) -> String {
     }
 }
 
-/// The text of an ATX heading line ("## Notes"), or `None` if it isn't
-/// one. As in Markdown, "#hashtag" is not a heading.
 fn heading_text(line: &str) -> Option<&str> {
     let level = line.bytes().take_while(|&b| b == b'#').count();
     let rest = &line[level..];
@@ -223,7 +320,6 @@ fn heading_text(line: &str) -> Option<&str> {
         .then(|| rest.trim())
 }
 
-/// A line that's only a rule or a heading underline: "---", "* * *", "===".
 fn is_rule(line: &str) -> bool {
     let mut marks = line.chars().filter(|c| !c.is_whitespace());
     let Some(first) = marks.next() else {
@@ -234,8 +330,6 @@ fn is_rule(line: &str) -> bool {
         && marks.count() >= 2
 }
 
-/// The line without its quote and list markers ("> - ", "1. "), which
-/// would otherwise show up as stray dashes and numbers in the list.
 fn without_block_marks(mut line: &str) -> &str {
     loop {
         let digits = line.bytes().take_while(u8::is_ascii_digit).count();
@@ -258,8 +352,6 @@ fn without_block_marks(mut line: &str) -> &str {
     }
 }
 
-/// The lowercased text an entry can be found by: title, author, and what
-/// was written.
 pub fn haystack(item: &SummaryWithBook) -> String {
     let text = format!(
         "{} {} {}",
@@ -270,7 +362,6 @@ pub fn haystack(item: &SummaryWithBook) -> String {
     text.to_lowercase()
 }
 
-/// The words of a shelf search, lowercased. No words means no search.
 pub fn query_terms(query: &str) -> Vec<String> {
     query
         .to_lowercase()
@@ -279,8 +370,6 @@ pub fn query_terms(query: &str) -> Vec<String> {
         .collect()
 }
 
-/// Whether an entry matches: every word appears somewhere in its haystack,
-/// in any order, even inside a longer word.
 pub fn matches(haystack: &str, terms: &[String]) -> bool {
     terms.iter().all(|word| haystack.contains(word.as_str()))
 }
@@ -329,6 +418,9 @@ mod tests {
                 external_id: "/works/OL1W".into(),
                 created_at: t,
                 updated_at: t,
+                edited: Default::default(),
+                edited_at: None,
+                description_from: None,
             },
         }
     }
@@ -359,7 +451,6 @@ mod tests {
             meta(&finished("a", on, Some(1)), f, "long"),
             "Finished Sep 5, 2026 · 1 day"
         );
-        // Started and finished the same day.
         assert_eq!(
             meta(&finished("a", on, Some(0)), f, "yyyy_mm_dd"),
             "Finished 2026-09-05 · 0 days"
@@ -383,9 +474,7 @@ mod tests {
         assert_eq!(line(d(2026, 9, 20)), "Started Sep 20, 2026 · day 12");
         assert_eq!(line(d(2026, 9, 30)), "Started Sep 30, 2026 · day 2");
         assert_eq!(line(today()), "Started Oct 1, 2026 · day 1");
-        // Across a year end.
         assert_eq!(line(d(2025, 12, 31)), "Started Dec 31, 2025 · day 275");
-        // A start date still to come: no day yet.
         assert_eq!(line(d(2026, 10, 2)), "Started Oct 2, 2026");
         assert_eq!(meta(&entry("a", None, None), r, "long"), "");
     }
@@ -408,6 +497,159 @@ mod tests {
     }
 
     #[test]
+    fn edited_line_names_the_fields_and_the_local_day() {
+        let at = utc(2026, 12, 10, 23, 30);
+        let utc0 = FixedOffset::east_opt(0).unwrap();
+        let fields = [BookField::Title, BookField::PublishedDate, BookField::Cover];
+        let you = Editors::One(Editor::You);
+        assert_eq!(
+            edited_line(&you, &fields, at, "long", &utc0),
+            "You changed: title, year, cover · Dec 10, 2026"
+        );
+        let east = FixedOffset::east_opt(3600).unwrap();
+        assert_eq!(
+            edited_line(&you, &fields[..1], at, "yyyy_mm_dd", &east),
+            "You changed: title · 2026-12-11"
+        );
+        assert_eq!(edited_line(&you, &[], at, "long", &utc0), "");
+        let sam = Editors::One(Editor::Named("Sam".into()));
+        assert_eq!(
+            edited_line(&sam, &fields[..1], at, "long", &utc0),
+            "Sam changed: title · Dec 10, 2026"
+        );
+        assert_eq!(
+            edited_line(
+                &Editors::One(Editor::Someone),
+                &fields[..1],
+                at,
+                "long",
+                &utc0
+            ),
+            "Changed: title · Dec 10, 2026"
+        );
+        let two = Editors::Many(vec![Editor::Named("Sam".into()), Editor::You]);
+        assert_eq!(two.pill(), "Multiple editors");
+        assert_eq!(
+            edited_line(&two, &fields[..2], at, "long", &utc0),
+            "Sam and you changed: title, year · Dec 10, 2026"
+        );
+        let three = Editors::Many(vec![
+            Editor::You,
+            Editor::Named("Ann".into()),
+            Editor::Someone,
+        ]);
+        assert_eq!(
+            edited_line(&three, &fields[..1], at, "long", &utc0),
+            "You, Ann and someone changed: title · Dec 10, 2026"
+        );
+    }
+
+    #[test]
+    fn history_lines_say_who_did_what() {
+        let sam = Editor::Named("Sam".into());
+        let fields = [BookField::Author, BookField::Cover];
+        assert_eq!(
+            change_line(&sam, ChangeKind::Edited, &fields),
+            "Sam changed author, cover"
+        );
+        assert_eq!(
+            change_line(
+                &Editor::You,
+                ChangeKind::Updated(crate::models::Provider::Inventaire),
+                &fields[1..]
+            ),
+            "You took cover from Inventaire"
+        );
+        assert_eq!(
+            change_line(&Editor::Someone, ChangeKind::AddedByHand, &fields),
+            "Someone added this book by hand"
+        );
+        let utc0 = FixedOffset::east_opt(0).unwrap();
+        assert_eq!(
+            change_day(utc(2026, 12, 10, 23, 30), "long", &utc0),
+            "Dec 10, 2026"
+        );
+    }
+
+    #[test]
+    fn update_words_name_whose_edit_it_is() {
+        let sam = Editor::Named("Sam".into());
+        let one = |who: &Editor| vec![("Cover".to_owned(), who.clone())];
+        let two = |who: &Editor| {
+            vec![
+                ("Cover".to_owned(), who.clone()),
+                ("Title".to_owned(), who.clone()),
+            ]
+        };
+
+        assert_eq!(edit_mark(&Editor::You), "✎ Your edit");
+        assert_eq!(edit_mark(&sam), "✎ Sam’s edit");
+        assert_eq!(edit_mark(&Editor::Someone), "✎ Edited");
+
+        assert_eq!(replace_warning(&[]), None);
+        assert_eq!(
+            replace_warning(&one(&Editor::You)).as_deref(),
+            Some("This replaces your edit: Cover.")
+        );
+        assert_eq!(
+            replace_warning(&two(&Editor::You)).as_deref(),
+            Some("This replaces 2 of your edits: Cover, Title.")
+        );
+        assert_eq!(
+            replace_warning(&one(&sam)).as_deref(),
+            Some("This replaces Sam’s edit: Cover.")
+        );
+        assert_eq!(
+            replace_warning(&two(&sam)).as_deref(),
+            Some("This replaces 2 of Sam’s edits: Cover, Title.")
+        );
+        assert_eq!(
+            replace_warning(&two(&Editor::Someone)).as_deref(),
+            Some("This replaces 2 edits: Cover, Title.")
+        );
+        let mixed = vec![
+            ("Title".to_owned(), Editor::Named("Ann".into())),
+            ("Author".to_owned(), sam.clone()),
+        ];
+        assert_eq!(
+            replace_warning(&mixed).as_deref(),
+            Some("This replaces 2 edits by Ann and Sam: Title, Author.")
+        );
+
+        assert_eq!(
+            replace_button(std::slice::from_ref(&sam), 0),
+            "Nothing ticked"
+        );
+        assert_eq!(replace_button(&[], 3), "Use 3 ticked");
+        assert_eq!(
+            replace_button(&[Editor::You], 2),
+            "Replace my edit and use 2"
+        );
+        assert_eq!(
+            replace_button(&[Editor::You, Editor::You], 3),
+            "Replace my edits and use 3"
+        );
+        assert_eq!(
+            replace_button(std::slice::from_ref(&sam), 2),
+            "Replace Sam’s edit and use 2"
+        );
+        assert_eq!(
+            replace_button(&[Editor::Someone, Editor::Someone], 3),
+            "Replace the edits and use 3"
+        );
+        assert_eq!(
+            replace_button(&[Editor::You, sam.clone()], 3),
+            "Replace 2 edits and use 3"
+        );
+
+        assert!(replace_tail(&[Editor::You]).starts_with("What you wrote there will be gone"));
+        assert!(replace_tail(std::slice::from_ref(&sam))
+            .starts_with("What Sam wrote there will be gone"));
+        assert!(replace_tail(&[Editor::Someone]).starts_with("What was written there"));
+        assert!(replace_tail(&[Editor::You, sam]).starts_with("What was written there"));
+    }
+
+    #[test]
     fn line_follows_the_shelf_not_the_dates() {
         let item = finished("a", Some(d(2026, 9, 5)), Some(4));
         assert_eq!(meta(&item, Milestone::Reading, "long"), "");
@@ -425,7 +667,6 @@ mod tests {
             excerpt("**Bold** and `code` > quote\\"),
             "Bold and code quote"
         );
-        // Only those five marks go; the rest of markdown stays as typed.
         assert_eq!(
             excerpt("_under_ [link](url) C# a>b"),
             "_under_ [link](url) C ab"
@@ -442,10 +683,8 @@ mod tests {
             excerpt("Before\n## Middle\n  ###### Deep\nAfter"),
             "Before After"
         );
-        // "#hashtag" and "####### seven" aren't headings in Markdown.
         assert_eq!(excerpt("#hashtag"), "hashtag");
         assert_eq!(excerpt("####### seven"), "seven");
-        // Nothing but headings: they stand in, so it isn't "Nothing written".
         assert_eq!(excerpt("# Dune\n\n## Notes\n"), "Dune Notes");
         assert_eq!(excerpt("#\n##   \n"), "");
     }
@@ -460,7 +699,6 @@ mod tests {
             excerpt("Title\n=====\nText\n\n---\n* * *\nMore"),
             "Title Text More"
         );
-        // Not markers: no space after them, or not at the start.
         assert_eq!(
             excerpt("-5 degrees\n2.5 stars\n1984 - a classic\n**bold** start"),
             "-5 degrees 2.5 stars 1984 - a classic bold start"
@@ -472,11 +710,8 @@ mod tests {
         let a = |n| "a".repeat(n);
         assert_eq!(excerpt(&a(160)), a(160));
         assert_eq!(excerpt(&a(161)), format!("{}…", a(160)));
-        // A cut just after a space doesn't leave the space before the "…".
         assert_eq!(excerpt(&format!("{} bcd", a(159))), format!("{}…", a(159)));
-        // Marks don't count towards the length.
         assert_eq!(excerpt(&format!("**{}**", a(160))), a(160));
-        // Characters, not bytes.
         assert_eq!(excerpt(&"é".repeat(160)), "é".repeat(160));
         assert_eq!(excerpt(&"é".repeat(161)), format!("{}…", "é".repeat(160)));
         assert_eq!(excerpt(&"📚".repeat(200)), format!("{}…", "📚".repeat(160)));
@@ -542,9 +777,6 @@ mod tests {
 
     #[test]
     fn missing_finished_date_gets_no_heading() {
-        // The Finished query never returns one, but the layout copes. The
-        // entry sits without a heading, and the year after it starts again,
-        // counted in full each time.
         let rows = vec![
             finished("a", Some(d(2026, 9, 5)), None),
             finished("b", None, None),
@@ -560,7 +792,6 @@ mod tests {
 
     #[test]
     fn other_shelves_have_no_headings() {
-        // Even with finished dates, which these shelves never have.
         let rows = vec![
             finished("a", Some(d(2026, 9, 5)), None),
             entry("b", Some(d(2026, 9, 1)), None),
@@ -595,7 +826,6 @@ mod tests {
         assert_eq!(e.excerpt, "");
         assert_eq!(e.empty_note, Some("Nothing written yet."));
 
-        // Not yet started: an empty page is expected.
         let view = shelf_view(&rows, Milestone::Eventually, "long", today(), &Utc);
         let ShelfRow::Entry(e) = &view.rows[1] else {
             panic!("expected an entry")
@@ -608,7 +838,6 @@ mod tests {
         let mut item = entry("a", None, None);
         item.book.title = "The Left Hand of Darkness".into();
         item.summary.body = "Genly Ai".into();
-        // A missing author leaves two spaces, which no search can notice.
         assert_eq!(haystack(&item), "the left hand of darkness  genly ai");
     }
 
@@ -632,7 +861,6 @@ mod tests {
         assert!(m("flow."));
         assert!(!m("dune asimov"));
         assert!(!m("dune frank herbert spice must flow. extra"));
-        // Words, not phrases: the space between them isn't required.
         assert!(m("must spice"));
     }
 }

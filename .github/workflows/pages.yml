@@ -1,7 +1,3 @@
-# Publishes the website in site/ to GitHub Pages
-# (https://e36lewis.github.io/bookshelf/). Needs Pages turned on in the
-# repository settings, with "GitHub Actions" as the source.
-# Third-party actions are pinned to exact commits (the comment says which release).
 name: Website
 
 on:
@@ -17,7 +13,6 @@ permissions:
   pages: write
   id-token: write
 
-# One deployment at a time; a newer push waits rather than cancelling one mid-way.
 concurrency:
   group: pages
   cancel-in-progress: false

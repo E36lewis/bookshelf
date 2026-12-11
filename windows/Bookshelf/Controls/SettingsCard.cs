@@ -3,12 +3,6 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace Bookshelf.Controls;
 
-/// <summary>
-/// One row of the settings page, as in the GTK app's settings lists: a
-/// title and a line of explanation on the left, the control on the right.
-/// (A small stand-in for the Community Toolkit's SettingsCard, to keep
-/// the app free of extra packages.) The look is in Themes/Generic.xaml.
-/// </summary>
 public sealed class SettingsCard : ContentControl
 {
     public static readonly DependencyProperty HeaderProperty = DependencyProperty.Register(
@@ -24,14 +18,12 @@ public sealed class SettingsCard : ContentControl
         DefaultStyleKey = typeof(SettingsCard);
     }
 
-    /// <summary>What the setting is ("Theme").</summary>
     public string Header
     {
         get => (string)GetValue(HeaderProperty);
         set => SetValue(HeaderProperty, value);
     }
 
-    /// <summary>A line of explanation under the header; hidden when empty.</summary>
     public string Description
     {
         get => (string)GetValue(DescriptionProperty);

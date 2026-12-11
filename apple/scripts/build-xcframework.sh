@@ -1,12 +1,8 @@
 #!/usr/bin/env bash
-# Builds the Rust core as a universal (Apple silicon + Intel) static library
-# and wraps it in apple/BookshelfKit/Frameworks/bookshelf_ffiFFI.xcframework.
-# macOS only (needs lipo and xcodebuild).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 export MACOSX_DEPLOYMENT_TARGET=14.0
-# Leave symbols in the static library; Xcode strips the final app.
 export CARGO_PROFILE_RELEASE_STRIP=false
 
 targets=(aarch64-apple-darwin x86_64-apple-darwin)

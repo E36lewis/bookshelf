@@ -11,10 +11,6 @@
         <ThemeShadow x:Key="CoverShadow" />
         <controls:CardHeights x:Key="Heights" />
 
-        <!-- A book: its cover (or a stand-in with its initial), title,
-             author, dates and the start of what was written, centered on a
-             card. The whole card is one button, named for Narrator; what's
-             on it is decoration. -->
         <DataTemplate x:Key="CardTemplate" x:DataType="pages:EntryItem">
             <Button
                 AutomationProperties.AutomationId="BookCard"
@@ -24,86 +20,100 @@
                 Click="OnCardClick"
                 Style="{StaticResource BookCardStyle}"
                 Tag="{x:Bind SummaryId}">
-                <StackPanel AutomationProperties.AccessibilityView="Raw" Spacing="2">
-                    <Border
-                        Width="104"
-                        Height="156"
-                        Margin="0,0,0,12"
-                        HorizontalAlignment="Center"
-                        Background="{ThemeResource JournalCoverStandInBrush}"
-                        BorderBrush="{ThemeResource JournalRuleBrush}"
-                        BorderThickness="1"
-                        CornerRadius="4,6,6,4"
-                        Shadow="{StaticResource CoverShadow}"
-                        Translation="0,0,8">
-                        <Grid>
-                            <Grid Visibility="{x:Bind PlaceholderVisibility, Mode=OneWay}">
-                                <Rectangle Width="6" HorizontalAlignment="Left" Fill="{ThemeResource JournalAccentFillBrush}" Opacity="0.8" />
-                                <TextBlock
-                                    HorizontalAlignment="Center"
-                                    VerticalAlignment="Center"
-                                    FontFamily="{x:Bind HeadingFont}"
-                                    FontSize="42"
-                                    Foreground="{ThemeResource JournalMutedBrush}"
-                                    Text="{x:Bind Initial}" />
+                <Grid AutomationProperties.AccessibilityView="Raw">
+                    <StackPanel Spacing="2">
+                        <Border
+                            Width="104"
+                            Height="156"
+                            Margin="0,0,0,12"
+                            HorizontalAlignment="Center"
+                            Background="{ThemeResource JournalCoverStandInBrush}"
+                            BorderBrush="{ThemeResource JournalRuleBrush}"
+                            BorderThickness="1"
+                            CornerRadius="4,6,6,4"
+                            Shadow="{StaticResource CoverShadow}"
+                            Translation="0,0,8">
+                            <Grid>
+                                <Grid Visibility="{x:Bind PlaceholderVisibility, Mode=OneWay}">
+                                    <Rectangle Width="6" HorizontalAlignment="Left" Fill="{ThemeResource JournalAccentFillBrush}" Opacity="0.8" />
+                                    <TextBlock
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        FontFamily="{x:Bind HeadingFont}"
+                                        FontSize="42"
+                                        Foreground="{ThemeResource JournalMutedBrush}"
+                                        Text="{x:Bind Initial}" />
+                                </Grid>
+                                <Image Source="{x:Bind Cover, Mode=OneWay}" Stretch="UniformToFill" />
                             </Grid>
-                            <Image Source="{x:Bind Cover, Mode=OneWay}" Stretch="UniformToFill" />
-                        </Grid>
+                        </Border>
+                        <TextBlock
+                            FontFamily="{x:Bind HeadingFont}"
+                            FontSize="16"
+                            FontWeight="Bold"
+                            LineHeight="20"
+                            MaxLines="2"
+                            Text="{x:Bind Title}"
+                            TextAlignment="Center"
+                            TextTrimming="CharacterEllipsis"
+                            TextWrapping="Wrap" />
+                        <TextBlock
+                            FontSize="14"
+                            Foreground="{ThemeResource JournalMutedBrush}"
+                            MaxLines="1"
+                            Text="{x:Bind Author}"
+                            TextAlignment="Center"
+                            TextTrimming="CharacterEllipsis"
+                            Visibility="{x:Bind AuthorVisibility}" />
+                        <TextBlock
+                            Margin="0,4,0,0"
+                            CharacterSpacing="30"
+                            FontSize="10.7"
+                            FontWeight="Bold"
+                            Foreground="{ThemeResource JournalAccentTextBrush}"
+                            MaxLines="1"
+                            Text="{x:Bind MetaCaps}"
+                            TextAlignment="Center"
+                            TextTrimming="CharacterEllipsis"
+                            Visibility="{x:Bind MetaVisibility}" />
+                        <TextBlock
+                            Margin="0,8,0,0"
+                            FontFamily="{x:Bind HeadingFont}"
+                            FontSize="13.2"
+                            Foreground="{ThemeResource JournalExcerptBrush}"
+                            LineHeight="14.5"
+                            LineStackingStrategy="BlockLineHeight"
+                            MaxLines="3"
+                            Text="{x:Bind Excerpt}"
+                            TextAlignment="Center"
+                            TextTrimming="CharacterEllipsis"
+                            TextWrapping="Wrap"
+                            Visibility="{x:Bind ExcerptVisibility}" />
+                        <TextBlock
+                            Margin="0,8,0,0"
+                            FontSize="13.2"
+                            FontStyle="Italic"
+                            Foreground="{ThemeResource JournalMutedBrush}"
+                            MaxLines="1"
+                            Text="{x:Bind EmptyNote}"
+                            TextAlignment="Center"
+                            TextTrimming="CharacterEllipsis"
+                            TextWrapping="Wrap"
+                            Visibility="{x:Bind EmptyNoteVisibility}" />
+                    </StackPanel>
+                    <Border
+                        Margin="0,-6,-6,0"
+                        AutomationProperties.Name="{x:Bind EditedName}"
+                        Style="{StaticResource EditBadgeStyle}"
+                        ToolTipService.ToolTip="{x:Bind EditedName}"
+                        Visibility="{x:Bind EditedVisibility}">
+                        <FontIcon
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource FilledPillIconStyle}"
+                            Glyph="&#xE70F;" />
                     </Border>
-                    <TextBlock
-                        FontFamily="{x:Bind HeadingFont}"
-                        FontSize="16"
-                        FontWeight="Bold"
-                        LineHeight="20"
-                        MaxLines="2"
-                        Text="{x:Bind Title}"
-                        TextAlignment="Center"
-                        TextTrimming="CharacterEllipsis"
-                        TextWrapping="Wrap" />
-                    <TextBlock
-                        FontSize="14"
-                        Foreground="{ThemeResource JournalMutedBrush}"
-                        MaxLines="1"
-                        Text="{x:Bind Author}"
-                        TextAlignment="Center"
-                        TextTrimming="CharacterEllipsis"
-                        Visibility="{x:Bind AuthorVisibility}" />
-                    <TextBlock
-                        Margin="0,4,0,0"
-                        CharacterSpacing="30"
-                        FontSize="10.7"
-                        FontWeight="Bold"
-                        Foreground="{ThemeResource JournalAccentTextBrush}"
-                        MaxLines="1"
-                        Text="{x:Bind MetaCaps}"
-                        TextAlignment="Center"
-                        TextTrimming="CharacterEllipsis"
-                        Visibility="{x:Bind MetaVisibility}" />
-                    <TextBlock
-                        Margin="0,8,0,0"
-                        FontFamily="{x:Bind HeadingFont}"
-                        FontSize="13.2"
-                        Foreground="{ThemeResource JournalExcerptBrush}"
-                        LineHeight="14.5"
-                        LineStackingStrategy="BlockLineHeight"
-                        MaxLines="3"
-                        Text="{x:Bind Excerpt}"
-                        TextAlignment="Center"
-                        TextTrimming="CharacterEllipsis"
-                        TextWrapping="Wrap"
-                        Visibility="{x:Bind ExcerptVisibility}" />
-                    <TextBlock
-                        Margin="0,8,0,0"
-                        FontSize="13.2"
-                        FontStyle="Italic"
-                        Foreground="{ThemeResource JournalMutedBrush}"
-                        MaxLines="1"
-                        Text="{x:Bind EmptyNote}"
-                        TextAlignment="Center"
-                        TextTrimming="CharacterEllipsis"
-                        TextWrapping="Wrap"
-                        Visibility="{x:Bind EmptyNoteVisibility}" />
-                </StackPanel>
+                </Grid>
             </Button>
         </DataTemplate>
 
@@ -115,7 +125,6 @@
             </ItemsRepeater>
         </DataTemplate>
 
-        <!-- "2026 · 12 books" above the Finished shelf's books of each year. -->
         <DataTemplate x:Key="YearTemplate" x:DataType="pages:YearRow">
             <StackPanel Margin="2,6,0,-4" Orientation="Horizontal" Spacing="10">
                 <TextBlock
@@ -141,7 +150,6 @@
                 MaxWidth="{StaticResource ReadableWidth}"
                 Padding="{StaticResource PagePadding}"
                 HorizontalAlignment="Stretch">
-                <!-- Holds the column at its full width when the shelf is empty. -->
                 <Border Width="688" Height="0" HorizontalAlignment="Left" />
                 <StackPanel Margin="2,0,0,18" Spacing="2">
                     <TextBlock
@@ -156,9 +164,6 @@
                         Style="{StaticResource SecondaryTextStyle}" />
                 </StackPanel>
 
-                <!-- The books, by year on Finished: each row of cards is laid
-                     out by CardRowLayout. Tab reaches the grid once; the arrow
-                     keys move from card to card. -->
                 <ItemsRepeater
                     x:Name="Entries"
                     AutomationProperties.AccessibilityView="Control"

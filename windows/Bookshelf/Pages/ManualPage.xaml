@@ -5,7 +5,6 @@
     xmlns:pages="using:Bookshelf.Pages"
     Foreground="{ThemeResource JournalInkBrush}">
 
-    <!-- The user manual: contents on the left, the text on the right. -->
     <Grid>
         <VisualStateManager.VisualStateGroups>
             <VisualStateGroup>

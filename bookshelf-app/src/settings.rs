@@ -1,5 +1,3 @@
-//! Per-profile settings. Every control saves and applies immediately.
-
 use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
@@ -45,7 +43,6 @@ const START_TABS: Options = &[
     ("eventually", "Eventually"),
 ];
 
-/// Mutate, save, and apply in one go.
 fn change(ctx: &Ctx, state: &State, f: impl FnOnce(&mut UserSettings)) {
     f(&mut state.borrow_mut());
     let s = state.borrow().clone();
@@ -92,7 +89,6 @@ pub fn settings_page(ctx: &Rc<Ctx>, user: &User) -> adw::NavigationPage {
     let page = adw::PreferencesPage::new();
     let overlay = adw::ToastOverlay::new();
 
-    // ---- profile ------------------------------------------------------------
     let profile = adw::PreferencesGroup::builder().title("Profile").build();
     let name_row = adw::EntryRow::builder()
         .title("Name")
@@ -132,7 +128,6 @@ pub fn settings_page(ctx: &Rc<Ctx>, user: &User) -> adw::NavigationPage {
     profile.add(&email);
     page.add(&profile);
 
-    // ---- appearance ---------------------------------------------------------
     let look = adw::PreferencesGroup::builder().title("Appearance").build();
     look.add(&choice(
         ctx,
@@ -153,7 +148,6 @@ pub fn settings_page(ctx: &Rc<Ctx>, user: &User) -> adw::NavigationPage {
     ));
     page.add(&look);
 
-    // ---- writing ------------------------------------------------------------
     let writing = adw::PreferencesGroup::builder().title("Writing").build();
     writing.add(&choice(
         ctx,
@@ -211,7 +205,6 @@ pub fn settings_page(ctx: &Rc<Ctx>, user: &User) -> adw::NavigationPage {
     writing.add(&focus_row);
     page.add(&writing);
 
-    // ---- live preview -------------------------------------------------------
     let preview_group = adw::PreferencesGroup::builder().title("Preview").build();
     let preview = gtk::Label::builder()
         .label("The quiet hours between chapters are where the best thoughts arrive.")
@@ -228,7 +221,6 @@ pub fn settings_page(ctx: &Rc<Ctx>, user: &User) -> adw::NavigationPage {
     preview_group.add(&card);
     page.add(&preview_group);
 
-    // ---- reading log --------------------------------------------------------
     let log = adw::PreferencesGroup::builder()
         .title("Reading log")
         .build();
@@ -258,7 +250,6 @@ pub fn settings_page(ctx: &Rc<Ctx>, user: &User) -> adw::NavigationPage {
     ));
     page.add(&log);
 
-    // ---- your data ------------------------------------------------------------
     let data = adw::PreferencesGroup::builder().title("Your data").build();
     let export_row = adw::ActionRow::builder()
         .title("Export my summaries")
@@ -280,7 +271,6 @@ pub fn settings_page(ctx: &Rc<Ctx>, user: &User) -> adw::NavigationPage {
         export_btn.connect_clicked(move |btn| export_to_folder(&ctx, &user_id, btn, &overlay));
     }
 
-    // ---- help -------------------------------------------------------------------
     let help_group = adw::PreferencesGroup::builder().title("Help").build();
     let help_row = |title: &str, subtitle: &str, key: &str| {
         let row = adw::ActionRow::builder()
@@ -311,7 +301,6 @@ pub fn settings_page(ctx: &Rc<Ctx>, user: &User) -> adw::NavigationPage {
     help_group.add(&manual_row);
     page.add(&help_group);
 
-    // ---- danger zone --------------------------------------------------------
     let danger = adw::PreferencesGroup::new();
     let delete_btn = gtk::Button::builder()
         .child(
@@ -343,7 +332,6 @@ pub fn settings_page(ctx: &Rc<Ctx>, user: &User) -> adw::NavigationPage {
         let name = user.name.clone();
         let anchor = nav_page.clone();
         delete_btn.connect_clicked(move |_| {
-            // The name may have been changed on this page since it opened.
             let name = get_user(&ctx.conn, &id).map(|u| u.name).unwrap_or_else(|_| name.clone());
             let dialog = adw::AlertDialog::builder()
                 .heading(format!("Delete {name}?"))
@@ -374,7 +362,6 @@ pub fn settings_page(ctx: &Rc<Ctx>, user: &User) -> adw::NavigationPage {
     nav_page
 }
 
-/// Marks the row and says what happened, in words.
 fn report(
     overlay: &glib::WeakRef<adw::ToastOverlay>,
     row: &adw::EntryRow,
@@ -396,7 +383,6 @@ fn report(
     }
 }
 
-/// Pick a folder, then write every summary of `user_id` into it as Markdown.
 fn export_to_folder(
     ctx: &Rc<Ctx>,
     user_id: &str,
@@ -439,8 +425,6 @@ fn export_to_folder(
     });
 }
 
-/// Second step of deleting a profile: the name has to be typed, so a stray
-/// click can't delete someone's journal.
 fn confirm_delete_by_name(ctx: &Rc<Ctx>, id: &str, name: &str, near: &adw::NavigationPage) {
     let entry = gtk::Entry::builder().placeholder_text(name).build();
     entry.update_property(&[gtk::accessible::Property::Label("Profile name")]);
@@ -458,7 +442,7 @@ fn confirm_delete_by_name(ctx: &Rc<Ctx>, id: &str, name: &str, near: &adw::Navig
     dialog.set_default_response(Some("cancel"));
     dialog.set_close_response("cancel");
     {
-        let dialog = dialog.downgrade(); // the entry lives inside the dialog
+        let dialog = dialog.downgrade();
         let name = name.trim().to_string();
         entry.connect_changed(move |e| {
             if let Some(dialog) = dialog.upgrade() {
@@ -483,7 +467,6 @@ fn confirm_delete_by_name(ctx: &Rc<Ctx>, id: &str, name: &str, near: &adw::Navig
     entry.grab_focus();
 }
 
-/// Opens a folder in the file manager.
 fn open_folder(dir: &Path) {
     let dir = dir.to_path_buf();
     gtk::FileLauncher::new(Some(&gio::File::for_path(&dir))).launch(
@@ -497,7 +480,6 @@ fn open_folder(dir: &Path) {
     );
 }
 
-/// Where backups go (with a way to change it), and when the last one was made.
 fn backups_row(ctx: &Rc<Ctx>, date_format: &str, overlay: &adw::ToastOverlay) -> adw::ActionRow {
     let row = adw::ActionRow::builder()
         .title("Daily backups")
@@ -626,7 +608,6 @@ fn backups_row(ctx: &Rc<Ctx>, date_format: &str, overlay: &adw::ToastOverlay) ->
     row
 }
 
-/// Makes today's backup in the (new) folder right away, on a worker thread.
 fn back_up_now(
     ctx: &Ctx,
     overlay: glib::WeakRef<adw::ToastOverlay>,
@@ -657,7 +638,6 @@ fn toast(overlay: &glib::WeakRef<adw::ToastOverlay>, message: &str) {
     }
 }
 
-/// A row of color swatches plus a custom color button.
 fn accent_row(ctx: &Rc<Ctx>, state: &State, current: &str) -> adw::ActionRow {
     let row = adw::ActionRow::builder().title("Accent color").build();
     let holder = gtk::Box::builder()
@@ -671,7 +651,6 @@ fn accent_row(ctx: &Rc<Ctx>, state: &State, current: &str) -> adw::ActionRow {
         .iter()
         .position(|(_, hex)| hex.eq_ignore_ascii_case(current));
 
-    // custom color (created first so the swatches can refer to it)
     let dialog = gtk::ColorDialog::new();
     dialog.set_with_alpha(false);
     let custom = gtk::ColorDialogButton::new(Some(dialog));
@@ -700,8 +679,6 @@ fn accent_row(ctx: &Rc<Ctx>, state: &State, current: &str) -> adw::ActionRow {
             for (j, m) in marks.borrow().iter().enumerate() {
                 m.set_opacity(if j == i { 1.0 } else { 0.0 });
             }
-            // Save first: moving the color button below fires its own
-            // handler, which must see this color as already chosen.
             let chosen = hex.clone();
             change(&ctx, &state, |s| s.accent = chosen);
             if let Ok(rgba) = gtk::gdk::RGBA::parse(hex.as_str()) {
@@ -725,7 +702,7 @@ fn accent_row(ctx: &Rc<Ctx>, state: &State, current: &str) -> adw::ActionRow {
             );
             let already = state.borrow().accent.eq_ignore_ascii_case(&hex);
             if already {
-                return; // the swatches set this same color; nothing to do
+                return;
             }
             for m in marks.borrow().iter() {
                 m.set_opacity(0.0);

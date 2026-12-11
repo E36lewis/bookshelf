@@ -13,13 +13,8 @@ using Windows.System;
 
 namespace Bookshelf.Pages;
 
-/// <summary>
-/// The open profile's settings, in panels as in the GTK app. Every change is
-/// saved and applied at once.
-/// </summary>
 public sealed partial class SettingsPage : BookshelfPage
 {
-    /// <summary>Why the email is asked for, as the GTK app and the manual say it.</summary>
     internal const string WhyEmail =
         "Optional. Book details and covers come from Open Library, a free public library service run by the " +
         "Internet Archive. If you add an email, it's sent along with your book searches and cover downloads so " +
@@ -33,7 +28,6 @@ public sealed partial class SettingsPage : BookshelfPage
         InitializeComponent();
         EmailWhy.Text = WhyEmail;
         AutomationProperties.SetHelpText(EmailBox, WhyEmail);
-        // The keys from the core's Windows table, as the shortcuts list and the manual show them.
         ShortcutsKey.Text = ShortcutKeys.Labels(ShortcutKeys.Titles.Shortcuts) ?? "";
         ManualKey.Text = ShortcutKeys.Labels(ShortcutKeys.Titles.Manual) ?? "";
         AutomationProperties.SetAcceleratorKey(ShortcutsButton, ShortcutsKey.Text);
@@ -92,7 +86,6 @@ public sealed partial class SettingsPage : BookshelfPage
         }
     }
 
-    /// <summary>Saves a change to the settings and applies it.</summary>
     private async Task ChangeAsync(Func<ProfileSettings, ProfileSettings> change)
     {
         if (_loading || Session.Settings is not { } current) return;
@@ -126,8 +119,6 @@ public sealed partial class SettingsPage : BookshelfPage
         Problem.Message = message;
         ScreenReader.Open(Problem);
     }
-
-    // ---- profile ----------------------------------------------------------------
 
     private void OnNameChanged(object sender, TextChangedEventArgs e)
     {
@@ -201,7 +192,6 @@ public sealed partial class SettingsPage : BookshelfPage
     {
         if (Session.Profile is not { } profile) return;
         var name = profile.Name;
-        // Two steps, the second needing the name typed, so a stray click can't delete a journal.
         var first = new ContentDialog
         {
             Title = $"Delete {name}?",
@@ -255,8 +245,6 @@ public sealed partial class SettingsPage : BookshelfPage
         await Shell.DeleteProfileAsync(profile);
     }
 
-    // ---- appearance -------------------------------------------------------------
-
     private void OnThemeChanged(object sender, SelectionChangedEventArgs e) =>
         _ = ChangeAsync(s => s with
         {
@@ -266,7 +254,6 @@ public sealed partial class SettingsPage : BookshelfPage
     private void OnHeadingFontChanged(object sender, SelectionChangedEventArgs e) =>
         _ = ChangeAsync(s => s with { HeadingFont = HeadingFontBox.SelectedIndex == 1 ? HeadingFont.Sans : HeadingFont.Serif });
 
-    /// <summary>The eight accents as round swatches, the chosen one ticked.</summary>
     private void ShowSwatches(string current)
     {
         Swatches.Children.Clear();
@@ -313,8 +300,6 @@ public sealed partial class SettingsPage : BookshelfPage
         _ = ChooseAccentAsync(Look.ToHex(AccentPicker.Color));
     }
 
-    // ---- writing ----------------------------------------------------------------
-
     private void OnWritingFontChanged(object sender, SelectionChangedEventArgs e) =>
         _ = ChangeAsync(s => s with
         {
@@ -349,8 +334,6 @@ public sealed partial class SettingsPage : BookshelfPage
     private void OnFocusToggled(object sender, RoutedEventArgs e) =>
         _ = ChangeAsync(s => s with { FocusDefault = FocusSwitch.IsOn });
 
-    // ---- reading log ------------------------------------------------------------
-
     private void OnDateFormatChanged(object sender, SelectionChangedEventArgs e) =>
         _ = ChangeAsync(s => s with
         {
@@ -371,8 +354,6 @@ public sealed partial class SettingsPage : BookshelfPage
         {
             StartShelf = StartShelfBox.SelectedIndex switch { 1 => Shelf.Finished, 2 => Shelf.Eventually, _ => Shelf.Reading },
         });
-
-    // ---- your data --------------------------------------------------------------
 
     private void OnExport(object sender, RoutedEventArgs e) => _ = ExportAsync();
 
@@ -399,7 +380,6 @@ public sealed partial class SettingsPage : BookshelfPage
         }
     }
 
-    /// <summary>Asks for a folder; null if the person cancelled.</summary>
     private static async Task<string?> PickFolderAsync(string commit)
     {
         var picker = new FolderPicker(Shell.AppWindow.Id)
@@ -453,7 +433,6 @@ public sealed partial class SettingsPage : BookshelfPage
     private void OnResetBackups(object sender, RoutedEventArgs e) =>
         _ = MoveBackupsAsync(null, "Backups are back in the default folder");
 
-    /// <summary>Keeps backups in <paramref name="folder"/> (null: the default) and makes one there now.</summary>
     private async Task MoveBackupsAsync(string? folder, string done)
     {
         try
@@ -475,8 +454,6 @@ public sealed partial class SettingsPage : BookshelfPage
     }
 
     private void OnOpenDataFolder(object sender, RoutedEventArgs e) => _ = Shell.OpenFolder(Session.Journal.DataDirectory);
-
-    // ---- help -------------------------------------------------------------------
 
     private void OnShortcuts(object sender, RoutedEventArgs e) => _ = Shell.ShowShortcutsAsync();
 

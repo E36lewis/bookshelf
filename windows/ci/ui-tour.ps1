@@ -1,29 +1,3 @@
-# Drives Bookshelf.exe through its pages on a demo journal (never real
-# data), checking the UI through UI Automation and saving a screenshot of
-# each page. Run by .github/workflows/windows.yml in Windows PowerShell,
-# for its built-in UI Automation client. Keys and clicks are real input
-# (SendInput by scan code, see RealInput.cs), as a person's keyboard and
-# mouse send them; UI Automation only reads, and invokes a button where a
-# step says so.
-#
-#   ui-tour.ps1 -Exe <Bookshelf.exe> -Out <folder for PNGs> [-WindowTitle <title>]
-#
-# The title is "Bookshelf Preview" for a preview build (the default) and
-# "Bookshelf" for a release build.
-#
-# Every step runs even if an earlier one failed (so one run shows as much
-# as it can); the script fails at the end if any step did.
-#
-# The writing page gets a tour of its own: highlighting as you type, the
-# formatting keys (Ctrl+B, I, K) and bar, one-step undo, headings bigger by
-# level, the list keys (Enter, Tab, Shift+Tab), the room kept around the
-# caret, prompts, a 10,000-word speed check (written to writer-speed.txt
-# beside the screenshots), focus mode (checked against the writer's own
-# account of its formatting, and the pixels on screen) and full screen
-# (F11, Ctrl+Shift+Enter, Esc); then saving as the window closes (across a
-# restart, with --demo-journal-in) and the rescue of text that can't be
-# saved (--demo-save-fails).
-
 param(
     [Parameter(Mandatory)] [string] $Exe,
     [Parameter(Mandatory)] [string] $Out,
@@ -48,8 +22,6 @@ public static class Win
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out RECT rect, int size);
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out RECT rect);
 
-    // The window as it's drawn, including DirectComposition content
-    // (PW_RENDERFULLCONTENT), cropped to its visible frame.
     public static void Snap(IntPtr window, string path)
     {
         RECT all, frame;
@@ -68,8 +40,6 @@ public static class Win
         }
     }
 
-    // How many pixels of a part of the screen, as it's shown right now, are
-    // within `tolerance` of a color on every channel.
     public static int CountNear(int x, int y, int width, int height, int r, int g, int b, int tolerance)
     {
         using (var shot = new Bitmap(width, height, PixelFormat.Format32bppArgb))
@@ -93,8 +63,6 @@ public static class Win
     }
 }
 "@
-# Keys and clicks through SendInput, by scan code, as a keyboard sends them
-# (UI Automation and SendKeys can take paths real keys don't).
 Add-Type -Path (Join-Path $PSScriptRoot 'RealInput.cs')
 
 $A = [Windows.Automation.AutomationElement]
@@ -152,14 +120,12 @@ function List-Items([string] $Id) {
     return @($list.FindAll($Scope::Descendants, $isItem))
 }
 
-# The books on the shelf: one card (a button) each, in the grid.
 function Shelf-Cards {
     $grid = Find-Id 'ShelfList'
     $isCard = New-Object Windows.Automation.PropertyCondition($A::AutomationIdProperty, 'BookCard')
     return @($grid.FindAll($Scope::Descendants, $isCard))
 }
 
-# Waits until the grid shows this many cards (it's laid out again as the search changes).
 function Wait-Cards([int] $Count, [int] $Seconds = 5) {
     $clock = [Diagnostics.Stopwatch]::StartNew()
     do {
@@ -170,7 +136,6 @@ function Wait-Cards([int] $Count, [int] $Seconds = 5) {
     throw "$now cards, not $Count"
 }
 
-# Where the cards are on screen, row by row.
 function Card-Boxes {
     return @(Shelf-Cards | ForEach-Object { $_.Current.BoundingRectangle } | Sort-Object { [int]$_.Y }, { [int]$_.X })
 }
@@ -179,13 +144,11 @@ function Is-Selected([string] $Id) {
     (Find-Id $Id).GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected
 }
 
-# Resizes the window (in pixels), as dragging its edge does.
 function Resize-Window([double] $Width, [double] $Height) {
     $script:window.GetCurrentPattern([Windows.Automation.TransformPattern]::Pattern).Resize($Width, $Height)
     Start-Sleep -Seconds 1
 }
 
-# Real key presses (see RealInput.cs), written as for SendKeys: '^b', '{F11}'.
 function Keys([string] $Keys) {
     [Win]::SetForegroundWindow($script:hwnd) | Out-Null
     Start-Sleep -Milliseconds 150
@@ -194,7 +157,7 @@ function Keys([string] $Keys) {
 }
 
 function Snap([string] $Name) {
-    Start-Sleep -Milliseconds 600 # let transitions finish
+    Start-Sleep -Milliseconds 600
     [Win]::Snap($script:hwnd, (Join-Path $Out "$Name.png"))
 }
 
@@ -210,9 +173,6 @@ function Step([string] $Name, [scriptblock] $Body) {
     }
 }
 
-# ---- Writing page helpers -------------------------------------------------------
-
-# Types without the pause Keys adds (to close the window right after, say).
 function Type-Now([string] $Keys) {
     [Win]::SetForegroundWindow($script:hwnd) | Out-Null
     Start-Sleep -Milliseconds 150
@@ -223,13 +183,10 @@ function Editor-Pattern {
     (Find-Id 'Editor').GetCurrentPattern([Windows.Automation.TextPattern]::Pattern)
 }
 
-# The editor's text, with its line breaks as `n.
 function Editor-Text {
     ((Editor-Pattern).DocumentRange.GetText(-1) -replace "`r`n?", "`n").TrimEnd()
 }
 
-# Waits until the editor's text ends with $End (compared exactly, so
-# Markdown's asterisks are just asterisks).
 function Wait-EditorEnd([string] $End, [int] $Seconds = 10) {
     $clock = [Diagnostics.Stopwatch]::StartNew()
     do {
@@ -255,7 +212,6 @@ function Wait-Focused([string] $Id, [int] $Seconds = 5) {
     throw "the focus is on '$now', not '$Id'"
 }
 
-# True once nothing (visible) has the automation id.
 function Wait-Gone([string] $Id, [int] $Seconds = 5) {
     $condition = New-Object Windows.Automation.PropertyCondition($A::AutomationIdProperty, $Id)
     $clock = [Diagnostics.Stopwatch]::StartNew()
@@ -288,7 +244,6 @@ function Invoke-Button([string] $Name, [int] $Seconds = 10) {
     throw "no '$Name' button"
 }
 
-# Some text element inside the element with this id whose name is like the pattern.
 function Find-TextLike([string] $Id, [string] $Like, [int] $Seconds = 10) {
     $isText = New-Object Windows.Automation.PropertyCondition($A::ControlTypeProperty, [Windows.Automation.ControlType]::Text)
     $clock = [Diagnostics.Stopwatch]::StartNew()
@@ -301,7 +256,6 @@ function Find-TextLike([string] $Id, [string] $Like, [int] $Seconds = 10) {
     throw "nothing in '$Id' says '$Like'"
 }
 
-# Closes the window as the X button does (so the app can save first).
 function Close-Window {
     $script:window.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).Close()
 }
@@ -311,7 +265,6 @@ function Wait-Exit([int] $Seconds = 30) {
     if ($script:app.ExitCode -ne 0) { throw "Bookshelf closed with exit code $($script:app.ExitCode)" }
 }
 
-# The demo journal's edit timings: edits, median, p90, max (ms) and more.
 function Writer-Timings {
     $t = @{}
     foreach ($pair in ((Find-Id 'WriterTiming').Current.Name -split ' ')) {
@@ -327,7 +280,6 @@ function Status-Words {
     return [int]($Matches[1] -replace '[^\d]', '')
 }
 
-# How far the caret's line is from the middle of the page, as a share of its height.
 function Caret-Offset {
     $page = (Find-Id 'Editor').Current.BoundingRectangle
     $rects = @()
@@ -344,15 +296,12 @@ function Caret-Offset {
     return ($middle - ($page.Top + $page.Height / 2)) / $page.Height
 }
 
-# Where the line with $Text (once in the text) is on screen.
 function Line-Rect([string] $Text) {
     $rects = @((Editor-Pattern).DocumentRange.FindText($Text, $false, $false).GetBoundingRectangles())
     if ($rects.Count -eq 0) { throw "'$Text' isn't on the page" }
     return $rects[0]
 }
 
-# How many lines of the page show above and below the line with $Text,
-# counted in the distance to it from the line before, with $Before.
 function Line-Room([string] $Text, [string] $Before) {
     $page = (Find-Id 'Editor').Current.BoundingRectangle
     $line = Line-Rect $Text
@@ -361,14 +310,6 @@ function Line-Room([string] $Text, [string] $Before) {
     return @{ Above = ($line.Top - $page.Top) / $pitch; Below = ($page.Bottom - $line.Bottom) / $pitch; Pitch = $pitch }
 }
 
-# The writer's own account of how its text looks (demo journals only, read
-# back from the editor's formatting), as a table: focus, caret, bright (the
-# sentence at full strength, "start-end"), dimInBright (characters of it
-# dimmed: should be 0), litOutside (characters outside it not dimmed:
-# should be 0), dimmed (all dimmed characters), and the text size of the
-# body and of each heading level (body, h1, h2, h3).
-# The writer's look, once $Ready says it has settled (up to 5 s; the probe
-# reads it back every 300 ms).
 function Wait-Room([scriptblock] $Ready) {
     $clock = [Diagnostics.Stopwatch]::StartNew()
     do {
@@ -389,7 +330,6 @@ function Look-Values {
     return $v
 }
 
-# Waits until the look passes $Test (given the table); fails saying what it was.
 function Wait-Look([scriptblock] $Test, [string] $What, [int] $Seconds = 8) {
     $clock = [Diagnostics.Stopwatch]::StartNew()
     do {
@@ -402,10 +342,8 @@ function Wait-Look([scriptblock] $Test, [string] $What, [int] $Seconds = 8) {
 
 function Num([string] $Text) { [double]::Parse($Text, [Globalization.CultureInfo]::InvariantCulture) }
 
-# Focus mode's look is right: a sentence at full strength, all of it, and
-# everything else dimmed.
 function Assert-FocusLook([string] $When) {
-    Start-Sleep -Milliseconds 1200 # the writer looks again twice a second
+    Start-Sleep -Milliseconds 1200
     Wait-Look {
         param($v)
         $span = $v.bright -split '-'
@@ -413,7 +351,6 @@ function Assert-FocusLook([string] $When) {
     } "$When, the caret's sentence isn't the only one at full strength"
 }
 
-# A real click in the middle of the element with this id.
 function Click-Id([string] $Id) {
     $r = (Find-Id $Id).Current.BoundingRectangle
     [Win]::SetForegroundWindow($script:hwnd) | Out-Null
@@ -423,16 +360,13 @@ function Click-Id([string] $Id) {
     Start-Sleep -Milliseconds 700
 }
 
-# How many of the editor's pixels on screen are in the ink color (the text
-# at full strength), so what's checked is what's really shown.
 function Lit-Pixels([switch] $Dark) {
-    Start-Sleep -Milliseconds 800 # let the editor draw
+    Start-Sleep -Milliseconds 800
     $r = (Find-Id 'Editor').Current.BoundingRectangle
     $ink = if ($Dark) { 255 } else { 26 }
     [Win]::CountNear([int]$r.X, [int]$r.Y, [int]$r.Width, [int]$r.Height, $ink, $ink, $ink, 45)
 }
 
-# About 10,000 words of mixed Markdown, as someone's long notes might be.
 function Long-Text {
     $sb = New-Object System.Text.StringBuilder
     for ($n = 1; $n -le 165; $n++) {
@@ -463,12 +397,6 @@ function Open-Writer([string] $Shelf, [string] $Title) {
     Wait-Focused 'Editor'
 }
 
-# ---- Accessibility --------------------------------------------------------------
-
-# Every control Narrator can reach on the page has a name: walks the UI
-# Automation tree for keyboard-focusable controls (text and documents read
-# out their own text, so they're left out) and notes any without one as a
-# failure of its own, so the step it's in still goes on.
 $interactive = 'Button', 'CheckBox', 'ComboBox', 'Edit', 'Hyperlink', 'List', 'ListItem', 'MenuItem',
     'Pane', 'RadioButton', 'Slider', 'Spinner', 'SplitButton', 'TabItem', 'Tree', 'TreeItem'
 function Check-Names([string] $Where) {
@@ -486,7 +414,6 @@ function Check-Names([string] $Where) {
     else { Write-Host "ok    Names on $Where" }
 }
 
-# ---- First run: an empty journal asks for a profile ---------------------------
 Start-Bookshelf @('--demo-empty')
 Step 'First run asks for a profile' {
     Wait-Name 'WelcomeHeading' 'Welcome' | Out-Null
@@ -496,7 +423,6 @@ Step 'First run asks for a profile' {
 }
 Stop-Bookshelf
 
-# ---- Avery: the default look, books everywhere ------------------------------
 Start-Bookshelf @('--demo-journal')
 
 Step 'Reading shelf shows its books as cards' {
@@ -505,7 +431,6 @@ Step 'Reading shelf shows its books as cards' {
     if ($items.Count -lt 2) { throw "only $($items.Count) books on Reading" }
     Write-Host ("      " + (($items | ForEach-Object { $_.Current.Name }) -join ' | '))
     if (-not ($items | Where-Object { $_.Current.Name -like 'The Left Hand of Darkness*' })) { throw 'no Left Hand of Darkness' }
-    # Two books: a short row, in the middle of the column.
     $boxes = Card-Boxes
     $grid = (Find-Id 'ShelfList').Current.BoundingRectangle
     $middle = ($boxes[0].X + $boxes[1].X + $boxes[1].Width) / 2
@@ -520,7 +445,6 @@ Step 'The shelves are tabs, and a click opens one' {
     if ($reading.Current.ControlType -ne [Windows.Automation.ControlType]::TabItem) { throw "Reading is a $($reading.Current.ControlType.ProgrammaticName), not a tab" }
     if (-not (Is-Selected 'ReadingShelf')) { throw 'Reading is not the selected tab' }
     if (Is-Selected 'FinishedShelf') { throw 'Finished is selected too' }
-    # A real click: the header is the title bar, and its buttons still take clicks.
     Click-Id 'FinishedShelf'
     Wait-Name 'ShelfHeading' 'Finished' | Out-Null
     if (-not (Is-Selected 'FinishedShelf')) { throw 'Finished is not selected after clicking it' }
@@ -535,7 +459,6 @@ Step 'Ctrl+2: Finished, by year' {
     Snap '02-finished'
 }
 Step 'Three to a row, all the same width, a short row in the middle' {
-    # Searching drops the year headings: all four finished books in one grid.
     Keys '^f'
     Keys 'e'
     Wait-Name 'ShelfCount' '4 matches' | Out-Null
@@ -587,6 +510,34 @@ Step 'Ctrl+3: Someday' {
     Wait-Name 'ShelfHeading' 'Someday' | Out-Null
     Snap '03-someday'
 }
+Step 'An edited book: its card, its pills and what changed' {
+    Keys '^1'
+    Wait-Name 'ShelfHeading' 'Reading now' | Out-Null
+    $card = Shelf-Cards | Where-Object { $_.Current.Name -like 'Piranesi*' } | Select-Object -First 1
+    if (-not $card) { throw 'no Piranesi on Reading' }
+    if ($card.Current.Name -notlike '*Multiple editors*') { throw "Piranesi's card says '$($card.Current.Name)'" }
+    Open-Book '^1' 'Piranesi'
+    Wait-Name 'BookChanged' 'Sam and you changed: publisher, pages, ISBN*' | Out-Null
+    Wait-Name 'EditorsButton' 'Multiple editors*' | Out-Null
+    Snap '04c-book-edited'
+    Check-Names 'an edited book'
+}
+Step 'The edit history: newest first, then Esc closes it' {
+    Invoke-Id 'EditorsButton'
+    try {
+        $lines = @(List-Items 'EditHistoryList' | ForEach-Object { $_.Current.Name })
+        Write-Host ("      " + ($lines -join ' | '))
+        if ($lines.Count -ne 2 -or $lines[0] -notlike 'Sam changed ISBN, *' -or $lines[1] -notlike 'You changed publisher, pages, *') { throw "the history says '$($lines -join ' | ')'" }
+        Snap '04d-edit-history'
+        Check-Names 'the edit history'
+    }
+    finally {
+        Keys '{ESC}'
+        Keys '%{LEFT}'
+    }
+    Wait-Gone 'EditHistoryList'
+    Wait-Name 'ShelfHeading' 'Reading now' | Out-Null
+}
 Step 'Open a book' {
     Keys '^2'
     Wait-Name 'ShelfHeading' 'Finished' | Out-Null
@@ -601,7 +552,6 @@ Step 'Ctrl+R: read' {
     Keys '^r'
     Find-Id 'ReaderText' | Out-Null
     Snap '05-reader'
-    # Both full-screen keys, from the core's table, on the button.
     $name = (Find-Id 'FullScreenButton').Current.Name
     if ($name -ne 'Full screen (F11 or Ctrl+Shift+Enter)') { throw "the full screen button says '$name'" }
     Check-Names 'the reading page'
@@ -632,7 +582,6 @@ Step 'Alt+Left, then Ctrl+E: write' {
 Step 'Typing saves by itself' {
     $before = (Find-Id 'WriterStatus').Current.Name
     Keys '^{END}{ENTER}{ENTER}Written by the UI tour.'
-    # Saved within a second of the last key (the core's autosave delay), with the new word count.
     $clock = [Diagnostics.Stopwatch]::StartNew()
     do {
         $now = (Find-Id 'WriterStatus').Current.Name
@@ -665,7 +614,6 @@ Step 'F1: the manual' {
     Find-Id 'getting-started' | Out-Null
     Snap '12-manual'
     Check-Names 'the manual'
-    # Windows' own manual: its Full screen section names both keys.
     $item = List-Items 'ManualContents' | Where-Object { $_.Current.Name -eq 'Full screen' } | Select-Object -First 1
     if (-not $item) { throw 'no Full screen in the contents' }
     $item.SetFocus()
@@ -692,16 +640,19 @@ Step 'Ctrl+N: add a book' {
     Find-Id 'BookSearch' | Out-Null
     Snap '14-add-book'
     Check-Names 'Add a book'
-    # A demo journal finds made-up books with made-up covers, offline.
     Keys 'le guin'
     $deadline = (Get-Date).AddSeconds(10)
     while ((List-Items 'SearchResults').Count -lt 4) {
         if ((Get-Date) -gt $deadline) { throw 'no search results' }
         Start-Sleep -Milliseconds 250
     }
-    Start-Sleep -Seconds 1 # the covers
+    Start-Sleep -Seconds 1
     Snap '14b-add-book-results'
     Check-Names 'Add a book, with results'
+    Click-Id 'AdvancedSearch'
+    Find-Id 'EveryTimeSources' | Out-Null
+    Snap '14c-add-book-advanced'
+    Check-Names 'Advanced search'
     Keys '{ESC}'
 }
 Step 'Delete, then Undo' {
@@ -726,7 +677,6 @@ Step 'Type to search' {
     Keys '^f'
     Keys 'earthsea'
     Wait-Name 'ShelfCount' '1 match' | Out-Null
-    # One book: a card on its own, in the middle.
     Wait-Cards 1
     Snap '16-search'
     Keys '{ESC}'
@@ -745,7 +695,6 @@ Step 'Back from a shelf: the profiles' {
     Wait-Gone 'ShelfTabs'
     Snap '17-profiles'
     Check-Names 'the profiles page'
-    # A real click on a profile opens its shelves.
     $avery = $rows.FindFirst($Scope::Descendants, (New-Object Windows.Automation.PropertyCondition($A::NameProperty, 'Avery')))
     $r = $avery.Current.BoundingRectangle
     [Win]::SetForegroundWindow($script:hwnd) | Out-Null
@@ -756,7 +705,6 @@ Step 'Back from a shelf: the profiles' {
 }
 Stop-Bookshelf
 
-# ---- The writing page, in depth (Avery, light) ----------------------------------
 Start-Bookshelf @('--demo-journal')
 
 Step 'Writer: Markdown is highlighted as you type' {
@@ -771,13 +719,11 @@ Step 'Writer: Markdown is highlighted as you type' {
     $plain = $doc.FindText('move', $true, $false)
     $plainWeight = $plain.GetAttributeValue([Windows.Automation.TextPattern]::FontWeightAttribute)
     if ([int]$plainWeight -ge 600) { throw "'move' is bold too ($plainWeight)" }
-    # The marks are dimmed: the span with them has two colors.
     $marked = $doc.FindText('**bold**', $true, $false)
     $color = $marked.GetAttributeValue([Windows.Automation.TextPattern]::ForegroundColorAttribute)
     if ($color -ne [Windows.Automation.TextPattern]::MixedAttributeValue) { throw "'**bold**' is all one color ($color)" }
     $quote = $doc.FindText('Big ideas', $true, $false)
     if (-not $quote.GetAttributeValue([Windows.Automation.TextPattern]::IsItalicAttribute)) { throw 'the quote is not italic' }
-    # One font throughout, the writing font (the bundled iA Writer Duo here).
     $fonts = @($word, $plain, $quote) | ForEach-Object { $_.GetAttributeValue([Windows.Automation.TextPattern]::FontNameAttribute) }
     if (@($fonts | Select-Object -Unique).Count -ne 1 -or $fonts[0] -notlike '*iA Writer Duo*') { throw "fonts: $($fonts -join ', ')" }
     Write-Host "      'bold' weight $weight, 'move' $plainWeight; '**bold**' has mixed colors; all in $($fonts[0])"
@@ -790,7 +736,6 @@ Step 'Writer: Ctrl+B, Ctrl+I and Ctrl+K on a word, each taken back by one Ctrl+Z
         $key, $marked = $case
         Keys $key
         $after = Wait-EditorEnd "`n$marked"
-        # Only the marks: no tab (Ctrl+I) or line break (Ctrl+K) typed too.
         if ($after.Length -ne $before.Length + $marked.Length - 'plain'.Length) {
             throw "$key added $($after.Length - $before.Length) characters, not $($marked.Length - 'plain'.Length)"
         }
@@ -799,7 +744,6 @@ Step 'Writer: Ctrl+B, Ctrl+I and Ctrl+K on a word, each taken back by one Ctrl+Z
         if ($undone -ne $before) { throw "one Ctrl+Z after $key didn't bring back the text as it was" }
         Write-Host "      $key -> '$marked', Ctrl+Z -> 'plain'"
     }
-    # Ctrl held down a while first (repeating, as a held key does), then B.
     [Win]::SetForegroundWindow($script:hwnd) | Out-Null
     [RealInput]::PressHeld([uint16[]]@([RealInput]::Control), 0x42, 900)
     Wait-EditorEnd "`n**plain**" | Out-Null
@@ -811,7 +755,6 @@ Step 'Writer: Ctrl+B, Ctrl+I and Ctrl+K on a word, each taken back by one Ctrl+Z
     Wait-EditorEnd "move.`nplain" | Out-Null
     Keys '^y'
     Wait-EditorEnd "`n**plain**" | Out-Null
-    # The bar's buttons work through UI Automation too, on the same selection.
     Invoke-Id 'FormatItalic'
     Wait-EditorEnd "`n***plain***" | Out-Null
     Keys '^z'
@@ -828,7 +771,6 @@ Step 'Writer: headings are bigger by level' {
     Snap '40b-writer-headings'
 }
 Step 'Writer: focus mode dims all but the caret''s sentence, and follows the caret' {
-    # Into the paragraph under the headings (lines: h1, blank, h2, blank, h3, blank).
     Keys '^{HOME}{DOWN 6}{END}'
     $all = Lit-Pixels
     Keys '^+f'
@@ -839,22 +781,17 @@ Step 'Writer: focus mode dims all but the caret''s sentence, and follows the car
     Write-Host "      bright $($first.bright); ink pixels: $all before, $focused in focus mode"
     if ($focused -lt 150) { throw "only $focused pixels of text at full strength in focus mode" }
     Snap '44a-writer-focus'
-    # Typing keeps it right.
     Keys 'x'
     Assert-FocusLook 'After typing a letter' | Out-Null
     Keys '{BACKSPACE}'
-    # The caret moves into another sentence (the first heading): that one is bright now.
     Keys '^{HOME}'
     $moved = Assert-FocusLook 'After moving the caret to the top'
     if ($moved.bright -eq $first.bright) { throw "the bright sentence stayed at $($first.bright) when the caret moved" }
     Write-Host "      the caret moved up: bright $($first.bright) -> $($moved.bright)"
     Keys '{DOWN 6}{END}'
     Assert-FocusLook 'After moving back' | Out-Null
-    # What else people do while writing; the look must survive each.
     Keys ' Then more words.'
     Assert-FocusLook 'After typing words' | Out-Null
-    # A sentence finished at the end of a line, and a space typed: it stays
-    # bright until the next one starts (as in GTK and on the Mac).
     Keys '^{DOWN}{LEFT} And one more. '
     Assert-FocusLook 'After finishing a sentence at the end of a line' | Out-Null
     $page = (Find-Id 'Editor').Current.BoundingRectangle
@@ -883,13 +820,11 @@ Step 'Writer: focus mode dims all but the caret''s sentence, and follows the car
     Wait-Focused 'Editor'
     Assert-FocusLook 'Back from the other window' | Out-Null
     $focused = Lit-Pixels
-    # Off: everything at full strength again, at once.
     Keys '^+f'
     Wait-Look { param($v) $v.focus -eq 'off' -and [int]$v.dimmed -eq 0 } 'Focus mode off (Ctrl+Shift+F), some text is still dimmed' 3 | Out-Null
     $after = Lit-Pixels
     Write-Host "      ink pixels: $focused in focus mode, $after after"
     if ($after -lt $focused * 1.5) { throw "turning focus mode off left the text dimmed on screen ($focused ink pixels in focus mode, $after after)" }
-    # The same with the button, clicked.
     Click-Id 'FocusModeButton'
     Assert-FocusLook 'Focus mode on (the button)' | Out-Null
     Click-Id 'FocusModeButton'
@@ -897,7 +832,6 @@ Step 'Writer: focus mode dims all but the caret''s sentence, and follows the car
     Wait-Focused 'Editor'
 }
 Step 'Writer: full screen with F11 or Ctrl+Shift+Enter, and Esc' {
-    # Its keys, as its tooltip and Narrator give them.
     $keys = (Find-Id 'WriterFullScreenButton').Current.AcceleratorKey
     $name = (Find-Id 'WriterFullScreenButton').Current.Name
     Write-Host "      the button: '$name', keys '$keys'"
@@ -944,14 +878,14 @@ Step 'Writer: the changes save by themselves' {
     Write-Host "      $words words saved"
 }
 Step 'Writer: lists carry on with Enter, nest with Tab, un-nest with Shift+Tab, each undone by one Ctrl+Z' {
-    Open-Writer '^2' 'Middlemarch' # its notes end with a numbered list, at 3.
+    Open-Writer '^2' 'Middlemarch'
     Keys '^{END}{ENTER}'
     Wait-EditorEnd "perfect.`n4." | Out-Null
     Keys 'Its letters{ENTER}'
     Wait-EditorEnd "`n4. Its letters`n5." | Out-Null
     Keys '{TAB}'
     Wait-EditorEnd "letters`n   5." | Out-Null
-    Wait-Focused 'Editor' # Tab nests the item; it doesn't leave the text
+    Wait-Focused 'Editor'
     Keys '+{TAB}'
     Wait-EditorEnd "letters`n5." | Out-Null
     Wait-Focused 'Editor'
@@ -963,23 +897,18 @@ Step 'Writer: lists carry on with Enter, nest with Tab, un-nest with Shift+Tab, 
     $undone = Wait-EditorEnd "`n4. Its letters"
     if ($undone -match '5\.') { throw 'one Ctrl+Z after Enter left the new item' }
     Write-Host '      Enter -> 5., Tab -> nested, Shift+Tab -> back; Ctrl+Z took back each'
-    # Enter on an empty item ends the list: a blank line, then the caret.
     Keys '{ENTER}{ENTER}after'
     Wait-EditorEnd "Its letters`n`nafter" | Out-Null
-    # ...and what's typed next is in the writing font, at the end of the text too.
     $font = (Editor-Pattern).DocumentRange.FindText('after', $true, $false).GetAttributeValue([Windows.Automation.TextPattern]::FontNameAttribute)
     if ("$font" -notlike '*iA Writer Duo*') { throw "the text typed after the list is in '$font'" }
     Keys '^z'
     Keys '^z'
     Wait-EditorEnd "letters`n5." | Out-Null
-    # Bullets carry on as they are.
     Keys '{ENTER}- apples{ENTER}'
     Wait-EditorEnd "`n`n- apples`n-" | Out-Null
     Snap '41a-writer-lists'
     Keys '^z'
     Wait-EditorEnd "`n`n- apples" | Out-Null
-    # Shift+Enter is a plain line break, never a new item, and never
-    # RichEdit's soft break (U+000B), which would end up in the summary.
     Keys '+{ENTER}'
     Start-Sleep -Milliseconds 300
     $raw = (Editor-Pattern).DocumentRange.GetText(-1)
@@ -991,18 +920,15 @@ Step 'Writer: lists carry on with Enter, nest with Tab, un-nest with Shift+Tab, 
     Wait-EditorEnd "`n`n- apples" | Out-Null
 }
 Step 'Writer: the caret keeps a few lines clear of the bottom and the top' {
-    # Out of the list (Enter on its new, empty item), then line after line.
+    Wait-Focused 'Editor'
     Keys '^{END}{ENTER}{ENTER}'
     Keys ((1..30 | ForEach-Object { 'row{0:D2}{{ENTER}}' -f $_ }) -join '')
     Keys 'the end'
     Wait-EditorEnd "row30`nthe end" | Out-Null
-    # The room as the writer measures it against its own scroller: UI
-    # Automation's rectangles for a RichEditBox's text lag its scrolling.
     $room = Wait-Room { param($v) $v.ContainsKey('roomBelow') }
     Write-Host ("      at the end: {0} lines below the caret's line, {1} above" -f $room.roomBelow, $room.roomAbove)
     if ([double]$room.roomBelow -lt 2) { throw ("only {0} lines below the caret's line" -f $room.roomBelow) }
     Snap '41b-writer-caret-room'
-    # 25 lines up, to row06.
     Keys '{UP 25}'
     $room = Wait-Room { param($v) $v.ContainsKey('roomAbove') -and [double]$v.roomBelow -gt 5 }
     Write-Host ("      25 lines up: {0} lines above the caret's line" -f $room.roomAbove)
@@ -1029,7 +955,6 @@ Step 'Writer: 10,000 words, typing in the middle stays fast' {
         $words = try { Status-Words } catch { 0 }
     } while ($words -lt 10000 -and $clock.Elapsed.TotalSeconds -lt 60)
     if ($words -lt 10000) {
-        # Where Ctrl+V went, from the app's notes (demo journals only; no text).
         $log = Join-Path $env:LOCALAPPDATA "$WindowTitle\logs\startup.log"
         if (Test-Path $log) {
             Select-String -Path $log -Pattern 'Keys: Ctrl\+V|a paste reached' | Select-Object -Last 6 | ForEach-Object { Write-Host "      $($_.Line.Trim())" }
@@ -1042,7 +967,6 @@ Step 'Writer: 10,000 words, typing in the middle stays fast' {
         Start-Sleep -Milliseconds 500
         $pasted = Writer-Timings
     } while ($pasted.background -eq 0 -and $clock.Elapsed.TotalSeconds -lt 30)
-    # Open it again, as someone would the next day: that's the restyle that matters.
     Keys '%{LEFT}'
     Wait-Name 'BookTitle' 'Piranesi' | Out-Null
     $clock = [Diagnostics.Stopwatch]::StartNew()
@@ -1051,7 +975,6 @@ Step 'Writer: 10,000 words, typing in the middle stays fast' {
     Wait-Name 'WriterStatus' '*Saved' | Out-Null
     Wait-Focused 'Editor'
     $opened = $clock.Elapsed.TotalSeconds
-    # Typing in the middle, one key at a time, a little faster than people type.
     Keys '^{HOME}{DOWN 500}{END}'
     [Win]::SetForegroundWindow($script:hwnd) | Out-Null
     foreach ($c in ' Typed in the middle one key at a time'.ToCharArray()) {
@@ -1073,7 +996,6 @@ Step 'Writer: 10,000 words, typing in the middle stays fast' {
     Write-Host "      $line"
     Add-Content (Join-Path $Out 'writer-speed.txt') $line
     if ($t.edits -lt 30) { throw "only $($t.edits) keys were timed" }
-    # Clear regressions only: a frame is 16 ms, and a restyle should be a fraction of it.
     if ($t.median -gt 25 -or $t.p90 -gt 50) { throw "typing got slow: $line" }
     if ($t.bulk -gt 2000) { throw "opening got slow: $line" }
     Snap '43-writer-long'
@@ -1104,13 +1026,11 @@ Step 'Writer: F11 full screen, Esc to leave' {
 }
 Stop-Bookshelf
 
-# ---- Closing the window saves the last words -------------------------------------
 $kept = Join-Path $env:RUNNER_TEMP 'demo-journal-kept'
 Start-Bookshelf @('--demo-journal-in', "`"$kept`"")
 Step 'Writer: closing the window saves what was just typed' {
     Wait-Name 'ShelfHeading' 'Reading now' | Out-Null
     Open-Writer '^2' 'Dune'
-    # Straight to closing, before the autosave pause is over.
     Type-Now '^{END}{ENTER}Saved as the window closed.'
     Close-Window
     Wait-Exit
@@ -1125,7 +1045,6 @@ Step 'Writer: ...and it is there after starting again' {
 }
 Stop-Bookshelf
 
-# ---- A save that fails: the text is rescued to a file -------------------------------
 Start-Bookshelf @('--demo-journal', '--demo-save-fails')
 Step 'Writer: a failed save says so' {
     Wait-Name 'ShelfHeading' 'Reading now' | Out-Null
@@ -1170,11 +1089,9 @@ Step 'Writer: closing asks, after rescuing the text' {
 }
 Stop-Bookshelf
 
-# ---- Sam: dark, teal and sans-serif ------------------------------------------
 Start-Bookshelf @('--demo-journal', '--demo-profile', 'Sam')
 Step 'Dark theme' {
     Wait-Name 'ShelfHeading' 'Reading now' | Out-Null
-    # One book: a card on its own, in the middle.
     Wait-Cards 1
     Snap '20-dark-reading'
     Keys '^2'
@@ -1201,7 +1118,6 @@ Step 'Dark writer: Markdown, focus mode, full screen' {
     if (-not ((Num $v.h1) -gt (Num $v.h2) -and (Num $v.h2) -gt (Num $v.h3) -and (Num $v.h3) -gt (Num $v.body))) { throw "heading sizes: $($v.raw)" }
     Keys '^{HOME}'
     Snap '50-dark-writer'
-    # Into the paragraph's second sentence (lines: h1, blank, h2, blank, h3, blank).
     Keys '{DOWN 7}^+f'
     Assert-FocusLook 'Dark, focus mode on' | Out-Null
     $focused = Lit-Pixels -Dark
@@ -1238,7 +1154,6 @@ Step 'Dark writer: starting in focus mode, and the mouse' {
     $opened = Assert-FocusLook 'Opened in focus mode'
     $toggle = (Find-Id 'FocusModeButton').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern)
     if ($toggle.Current.ToggleState -ne [Windows.Automation.ToggleState]::On) { throw 'Focus is not pressed' }
-    # A click in another sentence brightens that one.
     $word = (Editor-Pattern).DocumentRange.FindText('Mrs Ramsay', $false, $false)
     $rects = @($word.GetBoundingRectangles())
     if ($rects.Count -eq 0) { throw "'Mrs Ramsay' isn't on the screen" }
@@ -1257,7 +1172,6 @@ Step 'Dark writer: starting in focus mode, and the mouse' {
 }
 Stop-Bookshelf
 
-# ---- Jo: nothing yet -----------------------------------------------------------
 Start-Bookshelf @('--demo-journal', '--demo-profile', 'Jo')
 Step 'Empty shelf' {
     Wait-Name 'ShelfHeading' 'Reading now' | Out-Null
@@ -1267,9 +1181,6 @@ Step 'Empty shelf' {
 }
 Stop-Bookshelf
 
-# ---- High Contrast (best effort: shows the writer in Windows' own colors) ---
-# Switched on for the runner's session only, and always back off. A runner
-# that can't switch just skips these screenshots; nothing fails.
 Add-Type -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;
@@ -1282,7 +1193,6 @@ public static class Contrast
     [DllImport("user32.dll", SetLastError = true)]
     static extern bool SystemParametersInfo(uint action, uint param, ref HIGHCONTRAST value, uint flags);
 
-    // SPI_SETHIGHCONTRAST with HCF_HIGHCONTRASTON, telling running apps.
     public static bool Set(bool on)
     {
         var hc = new HIGHCONTRAST { cbSize = Marshal.SizeOf(typeof(HIGHCONTRAST)), dwFlags = on ? 1 : 0 };

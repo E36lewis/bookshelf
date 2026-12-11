@@ -1,5 +1,3 @@
-//! Writes every summary of one profile out as a Markdown file.
-
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
@@ -9,8 +7,6 @@ use crate::models::{self, Milestone, SummaryWithBook};
 use crate::paths::AppPaths;
 use crate::Result;
 
-/// Returns how many files were written. Existing files are never overwritten;
-/// a number is added to the name instead.
 pub fn export_markdown(conn: &Connection, user_id: &str, dir: &Path) -> Result<usize> {
     std::fs::create_dir_all(dir)?;
     let mut count = 0;
@@ -27,8 +23,6 @@ pub fn export_markdown(conn: &Connection, user_id: &str, dir: &Path) -> Result<u
     Ok(count)
 }
 
-/// Last resort when a summary can't be saved to the database: the text goes
-/// to `<data dir>/recovery/<title>-<time>.md` so it isn't lost.
 pub fn save_recovery_copy(paths: &AppPaths, title: &str, body: &str) -> Result<PathBuf> {
     let dir = paths.data_dir.join("recovery");
     std::fs::create_dir_all(&dir)?;
@@ -62,15 +56,9 @@ fn yaml(s: &str) -> String {
     format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
-/// The most characters, and the most bytes, a slug keeps. File names are
-/// capped at 255 bytes on most file systems; 80 characters fit, unless
-/// they're four-byte ones, so the bytes are capped too.
 const SLUG_MAX_CHARS: usize = 80;
 const SLUG_MAX_BYTES: usize = 240;
 
-/// A title as a file name: lowercase letters and digits joined by dashes.
-/// Never one of the names Windows reserves for devices, which can't be
-/// used as a file name there whatever the extension ("con.md").
 pub fn slug(title: &str) -> String {
     let mut out = String::new();
     let mut last_dash = true;
@@ -99,8 +87,6 @@ pub fn slug(title: &str) -> String {
     }
 }
 
-/// CON, PRN, AUX, NUL, COM0-9 and LPT0-9, including the superscript digits
-/// Windows also treats as port numbers. `name` is already lowercase.
 fn is_windows_device_name(name: &str) -> bool {
     if matches!(name, "con" | "prn" | "aux" | "nul") {
         return true;
@@ -117,9 +103,6 @@ fn is_windows_device_name(name: &str) -> bool {
     })
 }
 
-/// Writes `<stem>.md`, or `<stem>-2.md`, ... if taken. `create_new` makes
-/// the "is it free?" check and the create one step, and never follows a
-/// symlink that sits where the file would go.
 fn write_new(dir: &Path, stem: &str, contents: &str) -> Result<PathBuf> {
     for n in 1.. {
         let name = if n == 1 {
@@ -160,12 +143,8 @@ mod tests {
 
     #[test]
     fn slugs_fit_in_a_file_name() {
-        // 80 letters fit; the 81st goes.
         assert_eq!(slug(&"a".repeat(81)), "a".repeat(80));
-        // So do 80 three-byte letters (240 bytes with the ".md" to come).
         assert_eq!(slug(&"書".repeat(80)), "書".repeat(80));
-        // Four-byte letters stop at the byte cap: 80 of them would be 320
-        // bytes, which no file system takes.
         let bold_a = "𝐀";
         let s = slug(&bold_a.repeat(100));
         assert_eq!(s.len(), 240);
@@ -187,7 +166,6 @@ mod tests {
         assert_eq!(slug("LPT9"), "lpt9-book");
         assert_eq!(slug("COM¹"), "com¹-book");
         assert_eq!(slug("lpt³"), "lpt³-book");
-        // Everything else is as it always was.
         assert_eq!(slug("Console"), "console");
         assert_eq!(slug("Con Air"), "con-air");
         assert_eq!(slug("COM10"), "com10");

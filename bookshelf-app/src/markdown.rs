@@ -1,8 +1,3 @@
-//! Markdown -> Pango markup, for the summary preview, the reader and the
-//! manual. bookshelf-core parses the Markdown into blocks (shared with the
-//! Mac and Windows apps); this only turns those into markup. Every bit of
-//! text is escaped, so nothing the writer typed can become markup.
-
 use bookshelf_core::render::{self, Block, Marker, Run, Style};
 use gtk::glib;
 
@@ -52,7 +47,6 @@ pub fn blocks_to_pango(blocks: &[Block]) -> String {
                 if !out.ends_with('\n') {
                     out.push('\n');
                 }
-                // A blank line after the whole list.
                 if *depth == 0 {
                     out.push('\n');
                 }
@@ -62,7 +56,6 @@ pub fn blocks_to_pango(blocks: &[Block]) -> String {
                 out.push_str(&glib::markup_escape_text(text));
                 out.push_str("</tt>\n\n");
             }
-            // HTML you typed shows as you typed it, never as markup.
             Block::Html { text } => out.push_str(&glib::markup_escape_text(text)),
             Block::Rule => out.push_str("──────────\n\n"),
         }
@@ -70,8 +63,6 @@ pub fn blocks_to_pango(blocks: &[Block]) -> String {
     out.trim_end().to_string()
 }
 
-/// Opens and closes tags only where the styles change, so `**a *b* c**`
-/// stays one `<b>` with an `<i>` inside, as written.
 fn push_runs(out: &mut String, runs: &[Run]) {
     let mut open: &[Style] = &[];
     for run in runs {
@@ -116,8 +107,6 @@ fn close_tag(style: Style) -> &'static str {
 mod tests {
     use super::*;
 
-    /// The renderer as it was before the parsing moved to bookshelf-core,
-    /// frozen. The new one must match it byte for byte. Don't edit it.
     fn old_to_pango(src: &str) -> String {
         use pulldown_cmark::{Event, HeadingLevel, Options, Parser, Tag, TagEnd};
 
@@ -177,7 +166,6 @@ mod tests {
                     out.push_str("</tt>");
                 }
                 Event::Text(text) => out.push_str(&glib::markup_escape_text(&text)),
-                // HTML you typed shows as you typed it, never as markup.
                 Event::Html(text) | Event::InlineHtml(text) => {
                     out.push_str(&glib::markup_escape_text(&text))
                 }
@@ -189,24 +177,19 @@ mod tests {
         out.trim_end().to_string()
     }
 
-    /// One fixture per construct, plus a few that mix them.
     const FIXTURES: &[&str] = &[
         "",
         "Just a line.",
-        // headings, every level, ATX and setext
         "# One\n\n## Two\n\n### Three\n\n#### Four\n\n##### Five\n\n###### Six",
         "# **Bold** and *italic* heading\n\nText under it.",
         "Setext one\nover two lines\n===\n\nSetext two\n---",
-        // styles, alone and nested every way
         "**bold** *italic* _also_ __bold__ ~~strike~~ `code`",
         "***bold italic*** and **_bold italic_** and _**italic bold**_",
         "**bold *italic `code` inside* ~~struck **deeper**~~ end**",
         "~~struck *italic **bold `code`***~~ and `<b>` in code",
         "*a **b** c* **a *b* c** ~~a **b** c~~",
-        // spans side by side, which must not merge into one
         "**a**__b__ and *a*_b_ and _**a**_*__b__* and *x **a**__b__ y*",
         "*![](empty.png)* and **[a link](https://example.com)** and ![alt *text*](x.png)",
-        // lists: bullets, numbers, start numbers, nesting, loose
         "- one\n- two\n- three",
         "* star\n+ plus\n- dash",
         "1. one\n2. two\n3. three",
@@ -224,17 +207,13 @@ mod tests {
         "1. one\n\n   ```\n   code\n   ```\n2. two",
         "- item\n\n      indented code\n- next",
         "- **a**\n  > **b**\n- *c*\n  ```\n  x\n  ```\n  *d*",
-        // code blocks
         "```\nfn main() {\n    println!(\"<hi> & bye\");\n}\n```",
         "```rust\nlet x = 1;\n```\n\n    indented\n    code\n\nafter",
         "```\n```",
-        // rules
         "above\n\n---\n\nbelow\n\n***\n\n___",
-        // breaks
         "soft\nbreak\nhere",
         "hard  \nbreak\\\nhere",
         "**bold over\na soft break** and *italic  \nover a hard one*",
-        // raw HTML, inline and block
         "I <3 this & that > those",
         "Some <b>bold</b> HTML and <i>italic</i> and <span style=\"x\">span</span>",
         "<div>\nblock html\n</div>\n\nafter the block",
@@ -242,10 +221,8 @@ mod tests {
         "<!-- a comment -->\n\ntext <br> and <br/>",
         "- <div>\n- html in item",
         "<script>alert('x')</script>",
-        // emoji and other non-ASCII
         "📚 Reading *😀 emoji* **👨‍👩‍👧 family** — “quotes” ‘and’ é ñ 中文",
         "- 📖 one\n- 🎉 two",
-        // escapes and other Pango-special characters
         "Ampersand & less < greater > quote \" apostrophe ' \\*not italic\\*",
         "> quoted\n> lines\n\n> > nested quote",
         "Line with a footnote[^1] and a [ref link][r].\n\n[r]: https://example.com\n[^1]: not enabled",
@@ -279,8 +256,6 @@ mod tests {
         assert_eq!(to_pango(&parsed.intro), old_to_pango(&parsed.intro));
     }
 
-    /// Every pair and triple of the fixtures run together, to shake out
-    /// spacing between constructs that no single fixture shows.
     #[test]
     fn matches_the_old_renderer_on_mixtures() {
         let parts: Vec<&str> = FIXTURES.iter().copied().filter(|f| !f.is_empty()).collect();

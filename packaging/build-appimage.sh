@@ -1,10 +1,4 @@
 #!/usr/bin/env bash
-# Builds dist/Bookshelf-<version>-x86_64.AppImage
-#
-#   bash packaging/build-appimage.sh
-#
-# Build on Ubuntu 24.04 (needs libadwaita 1.5). The result runs on systems with
-# an equal or newer glibc. See packaging/README.md.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -14,7 +8,6 @@ APPDIR="$BUILD/AppDir"
 TOOLS="$BUILD/tools"
 DIST="$PWD/dist"
 
-# --- sanity checks ---------------------------------------------------------
 if [ -n "${CONDA_PREFIX:-}" ]; then
   echo "A conda environment is active. It would leak its libraries into the AppImage." >&2
   echo "Run 'conda deactivate' and try again." >&2
@@ -24,7 +17,7 @@ fi
 for cmd in cargo pkg-config curl file sha256sum; do
   command -v "$cmd" >/dev/null || {
     echo "Missing '$cmd'. Install the build packages first:" >&2
-    echo "  sudo apt install build-essential pkg-config curl file libgtk-4-dev libadwaita-1-dev librsvg2-bin librsvg2-common" >&2
+    echo "  sudo apt install build-essential pkg-config curl file libgtk-4-dev libadwaita-1-dev librsvg2-bin librsvg2-common webp-pixbuf-loader" >&2
     exit 1
   }
 done
@@ -33,18 +26,19 @@ pkg-config --exists gtk4 libadwaita-1 || {
   echo "  sudo apt install libgtk-4-dev libadwaita-1-dev" >&2
   exit 1
 }
+PIXBUF_LOADERS=$(pkg-config --variable=gdk_pixbuf_moduledir gdk-pixbuf-2.0)
+ls "$PIXBUF_LOADERS"/*webp*.so >/dev/null 2>&1 || {
+  echo "The WebP image loader isn't installed, so Inventaire's covers wouldn't show:" >&2
+  echo "  sudo apt install webp-pixbuf-loader" >&2
+  exit 1
+}
 
 VERSION=$(grep -m1 '^version' bookshelf-app/Cargo.toml | cut -d'"' -f2)
 export VERSION
 
-# --- 1. release build -------------------------------------------------------
 echo "==> Building release binary ($VERSION)"
 cargo build --release -p bookshelf-app
 
-# --- 2. build tools (downloaded once, cached) -------------------------------
-# Pinned to exact versions and checked against known sha256 sums, because
-# these get executed. To upgrade: change the version, download the file,
-# run sha256sum on it, and update the sum here.
 LINUXDEPLOY_TAG=1-alpha-20251107-1
 LINUXDEPLOY_SHA256=c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d
 PLUGIN_GTK_COMMIT=7a3fbc31a9e5075073ff8790f26effbac5f84453
@@ -52,7 +46,7 @@ PLUGIN_GTK_SHA256=b0f4cbc684a0103a9651f0955b635eaea0096b3a66c0f5a2c2aa3379603751
 
 echo "==> Getting linuxdeploy (cached in target/appimage/tools)"
 mkdir -p "$TOOLS"
-fetch() { # url dest sha256
+fetch() {
   if ! { [ -f "$2" ] && echo "$3  $2" | sha256sum -c --status; }; then
     curl -fsSL "$1" -o "$2.part"
     if ! echo "$3  $2.part" | sha256sum -c --status; then
@@ -70,7 +64,6 @@ fetch "https://raw.githubusercontent.com/linuxdeploy/linuxdeploy-plugin-gtk/$PLU
       "$TOOLS/linuxdeploy-plugin-gtk.sh" "$PLUGIN_GTK_SHA256"
 export PATH="$TOOLS:$PATH"
 
-# --- 3. assemble the AppDir --------------------------------------------------
 echo "==> Assembling AppDir"
 rm -rf "$APPDIR"
 mkdir -p "$APPDIR/usr/bin" \
@@ -85,17 +78,15 @@ sed "s|@EXEC@|bookshelf-gtk|" "packaging/$ID.desktop.in" > "$APPDIR/usr/share/ap
 cp -r packaging/fonts/. "$APPDIR/usr/share/fonts/bookshelf/"
 install -m755 packaging/apprun-hooks/bookshelf-fonts.sh "$APPDIR/apprun-hooks/bookshelf-fonts.sh"
 
-# linuxdeploy wants a raster icon at the top level; make one if we can.
 ICON="packaging/$ID.svg"
 if command -v rsvg-convert >/dev/null; then
   rsvg-convert -w 256 -h 256 "packaging/$ID.svg" -o "$BUILD/$ID.png"
   ICON="$BUILD/$ID.png"
 fi
 
-# --- 4. bundle libraries and make the AppImage ------------------------------
 echo "==> Bundling GTK4 / libadwaita and creating the AppImage"
 export DEPLOY_GTK_VERSION=4
-export APPIMAGE_EXTRACT_AND_RUN=1   # lets linuxdeploy run without FUSE
+export APPIMAGE_EXTRACT_AND_RUN=1
 mkdir -p "$DIST"
 (
   cd "$BUILD"
@@ -107,6 +98,10 @@ mkdir -p "$DIST"
     --plugin gtk \
     --output appimage
 )
+find "$APPDIR" -name '*pixbufloader*webp*.so' | grep -q . || {
+  echo "The AppImage is missing the WebP image loader." >&2
+  exit 1
+}
 mv "$BUILD"/Bookshelf*.AppImage "$DIST"/
 
 echo

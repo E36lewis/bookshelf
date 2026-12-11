@@ -1,13 +1,7 @@
-//! The writing page's words and numbers, shared by every app: the prompts on
-//! an empty page, the word count, the autosave delay and the page's layout
-//! from the user's settings.
-
 use crate::models::{Milestone, UserSettings};
 
-/// How long typing has to pause before the text is saved.
 pub const AUTOSAVE_MS: u64 = 700;
 
-/// Questions to get you started, depending on where the book is on your shelf.
 pub fn prompts(milestone: Milestone) -> &'static str {
     match milestone {
         Milestone::Eventually => {
@@ -27,26 +21,19 @@ pub fn prompts(milestone: Milestone) -> &'static str {
     }
 }
 
-/// Words are whatever sits between spaces, Markdown marks included.
 pub fn word_count(text: &str) -> usize {
     text.split_whitespace().count()
 }
 
-/// The writing page's measurements, in pixels.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WriterLayout {
-    /// The widest the text column gets (the reading page uses it too).
     pub column_width: i32,
-    /// Space between the wrapped rows of one paragraph line.
     pub wrap_gap: i32,
-    /// Space below each line.
     pub line_gap: i32,
-    /// The writing size, from points at 96 pixels to the inch.
     pub font_px: f64,
 }
 
 impl WriterLayout {
-    /// Unknown setting values get the middle choice.
     pub fn from_settings(s: &UserSettings) -> Self {
         let (wrap_gap, line_gap) = match s.line_spacing.as_str() {
             "tight" => (2, 6),
@@ -62,7 +49,6 @@ impl WriterLayout {
             column_width,
             wrap_gap,
             line_gap,
-            // The same bounds the GTK theme puts on the size.
             font_px: s.writing_size.clamp(10, 28) as f64 * 96.0 / 72.0,
         }
     }

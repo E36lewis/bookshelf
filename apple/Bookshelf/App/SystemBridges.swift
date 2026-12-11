@@ -2,10 +2,8 @@ import AppKit
 import SwiftUI
 import BookshelfKit
 
-/// The app's look: light, dark or the system's, for every window at once.
 @MainActor
 enum Appearance {
-    /// `override` (from a UI test) wins over the profile's setting.
     static func apply(_ theme: Theme, override: Theme? = nil) {
         switch override ?? theme {
         case .system: NSApp.appearance = nil
@@ -15,19 +13,14 @@ enum Appearance {
     }
 }
 
-/// Whether someone is typing: a menu shortcut that's also a text editing
-/// key (⌘⌫) must leave the text alone.
 @MainActor
 enum TextEditing {
-    /// The text view being typed in, if any (a text field's editor counts).
     static var activeTextView: NSTextView? {
         guard let view = NSApp.keyWindow?.firstResponder as? NSTextView, view.isEditable else { return nil }
         return view
     }
 }
 
-/// Picks a folder with the standard open panel. In the sandbox, the folder
-/// picked is readable and writable until the app quits.
 @MainActor
 enum FolderPicker {
     static func choose(message: String, prompt: String, startingIn folder: URL? = nil) async -> URL? {
@@ -45,15 +38,11 @@ enum FolderPicker {
         return response == .OK ? panel.url : nil
     }
 
-    /// Shows `url` in the Finder.
     static func reveal(_ url: URL) {
         NSWorkspace.shared.activateFileViewerSelecting([url])
     }
 }
 
-/// The user's home folder, for showing paths with `~`. In the sandbox
-/// `NSHomeDirectory()` is the app's container, which isn't what people
-/// know as home.
 enum HomeFolder {
     static var path: String? {
         guard let entry = getpwuid(getuid()), let dir = entry.pointee.pw_dir else { return nil }
@@ -61,27 +50,20 @@ enum HomeFolder {
     }
 }
 
-/// Remembers the backup folder someone picked, across launches, with a
-/// security-scoped bookmark: the sandbox forgets the folder when the app
-/// quits, and the bookmark is what lets Bookshelf back up there tomorrow.
 @MainActor
 final class BackupFolderAccess {
     private let key = "backupFolderBookmark"
 
-    /// Keeps a bookmark to `folder` (picked just now, so accessible).
     func remember(_ folder: URL) throws {
         let data = try folder.bookmarkData(
             options: [.withSecurityScope], includingResourceValuesForKeys: nil, relativeTo: nil)
         UserDefaults.standard.set(data, forKey: key)
     }
 
-    /// Backups are back in the default folder: no bookmark needed.
     func forget() {
         UserDefaults.standard.removeObject(forKey: key)
     }
 
-    /// Runs `work` with the remembered folder open to the app, if there is
-    /// one (the folder may be on a drive that isn't plugged in).
     func whileAccessing<T>(_ work: () async throws -> T) async rethrows -> T {
         let folder = resolve()
         let accessing = folder?.startAccessingSecurityScopedResource() ?? false
@@ -99,7 +81,6 @@ final class BackupFolderAccess {
             bookmarkDataIsStale: &stale)
         else { return nil }
         if stale, url.startAccessingSecurityScopedResource() {
-            // Moved or renamed: keep a fresh bookmark.
             try? remember(url)
             url.stopAccessingSecurityScopedResource()
         }
@@ -108,13 +89,11 @@ final class BackupFolderAccess {
 }
 
 extension Color {
-    /// A `#rrggbb` color from the core; `nil` for anything else.
     init?(hex: String) {
         guard let rgb = RGB(hex: hex) else { return nil }
         self.init(.sRGB, red: rgb.red, green: rgb.green, blue: rgb.blue)
     }
 
-    /// The color as `#rrggbb`, for the accent setting.
     var hex: String? {
         guard let srgb = NSColor(self).usingColorSpace(.sRGB) else { return nil }
         return RGB(red: srgb.redComponent, green: srgb.greenComponent, blue: srgb.blueComponent).hex
@@ -122,7 +101,6 @@ extension Color {
 }
 
 extension KeyCombo {
-    /// The combo as a SwiftUI menu shortcut.
     var keyboardShortcut: KeyboardShortcut? {
         let equivalent: KeyEquivalent
         switch key {
@@ -148,13 +126,10 @@ extension KeyCombo {
 }
 
 extension AppModel {
-    /// The menu shortcut the core's table gives `title` (`MenuShortcuts`).
     func shortcut(_ title: String) -> KeyboardShortcut? {
         keys[title]?.keyboardShortcut
     }
 
-    /// A tooltip with the keys the core's table gives `title`: "Add a
-    /// book (⌘N)".
     func help(_ text: String, keys title: String) -> String {
         guard let combo = keys[title] else { return text }
         return "\(text) (\(combo.symbols))"

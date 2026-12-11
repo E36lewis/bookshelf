@@ -4,31 +4,25 @@ using Bookshelf.Ffi;
 
 namespace Bookshelf.Core.Tests;
 
-/// <summary>
-/// The writing page's logic that doesn't need a window: words and sentences
-/// around the caret, the formatting bar's edits, spacing, timings and the
-/// status line. A caret is written ‸ and a selection «…» in the expected
-/// texts, as in the core's own tests.
-/// </summary>
 public class WordBoundsTests
 {
     [Theory]
-    [InlineData("hello world", 2, 0, 5)]   // inside
-    [InlineData("hello world", 0, 0, 5)]   // at the start
-    [InlineData("hello world", 5, 0, 5)]   // just after
+    [InlineData("hello world", 2, 0, 5)]
+    [InlineData("hello world", 0, 0, 5)]
+    [InlineData("hello world", 5, 0, 5)]
     [InlineData("hello world", 6, 6, 11)]
-    [InlineData("hello world", 11, 6, 11)] // the end of the text
-    [InlineData("a  b", 2, 2, 2)]          // between spaces: nothing
+    [InlineData("hello world", 11, 6, 11)]
+    [InlineData("a  b", 2, 2, 2)]
     [InlineData("", 0, 0, 0)]
-    [InlineData("don't stop", 1, 0, 5)]    // an apostrophe between letters
+    [InlineData("don't stop", 1, 0, 5)]
     [InlineData("l’été", 4, 0, 5)]
-    [InlineData("rock 'n' roll", 6, 6, 7)] // quotes around a word aren't part of it
-    [InlineData("**bold** x", 4, 2, 6)]    // marks aren't words
+    [InlineData("rock 'n' roll", 6, 6, 7)]
+    [InlineData("**bold** x", 4, 2, 6)]
     [InlineData("snake_case", 3, 0, 10)]
     [InlineData("3.14", 0, 0, 1)]
     [InlineData("one\ntwo", 3, 0, 3)]
     [InlineData("one\ntwo", 4, 4, 7)]
-    [InlineData("word", 99, 0, 4)]         // past the end counts as the end
+    [InlineData("word", 99, 0, 4)]
     public void FindsTheWordAroundTheCaret(string text, int caret, int start, int end)
     {
         Assert.Equal((start, end), WordBounds.Around(text, caret));
@@ -37,12 +31,10 @@ public class WordBoundsTests
     [Fact]
     public void KeepsCharactersWhole()
     {
-        // "naïve" with a combining diaeresis, and a letter outside the BMP.
         Assert.Equal((0, 6), WordBounds.Around("naïve", 2));
-        const string script = "𝒳y z"; // 𝒳 takes two code units
-        Assert.Equal((0, 3), WordBounds.Around(script, 1)); // inside the pair: the whole word
+        const string script = "𝒳y z";
+        Assert.Equal((0, 3), WordBounds.Around(script, 1));
         Assert.Equal((0, 3), WordBounds.Around(script, 3));
-        // An emoji isn't a word.
         Assert.Equal((2, 2), WordBounds.Around("a 📚 b", 2));
         Assert.Equal((0, 1), WordBounds.Around("a📚", 1));
     }
@@ -52,13 +44,13 @@ public class SentenceBoundsTests
 {
     [Theory]
     [InlineData("One. Two.", 0, 0, 4)]
-    [InlineData("One. Two.", 4, 0, 4)]  // right after the full stop
+    [InlineData("One. Two.", 4, 0, 4)]
     [InlineData("One. Two.", 5, 5, 9)]
-    [InlineData("One. Two.", 9, 5, 9)]  // the end of the text
-    [InlineData("One.  Two", 5, 0, 4)]  // in the spaces after a sentence
-    [InlineData("One. ", 5, 0, 4)]      // about to start the next one: the last stays bright
+    [InlineData("One. Two.", 9, 5, 9)]
+    [InlineData("One.  Two", 5, 0, 4)]
+    [InlineData("One. ", 5, 0, 4)]
     [InlineData("One. Two.  ", 11, 5, 9)]
-    [InlineData("One. T", 6, 5, 6)]     // the next one started
+    [InlineData("One. T", 6, 5, 6)]
     [InlineData("No stop at all", 3, 0, 14)]
     [InlineData("Pi is 3.14 today. Yes", 2, 0, 17)]
     [InlineData("Really?! Yes.", 2, 0, 8)]
@@ -79,7 +71,7 @@ public class SentenceBoundsTests
         Assert.Equal((12, 30), SentenceBounds.Around(text, 15));
         Assert.Equal((31, 38), SentenceBounds.Around(text, 33));
         Assert.Equal((39, 44), SentenceBounds.Around(text, 44));
-        Assert.Equal((4, 4), SentenceBounds.Around("one\n\nthree", 4)); // an empty line
+        Assert.Equal((4, 4), SentenceBounds.Around("one\n\nthree", 4));
     }
 }
 
@@ -88,7 +80,6 @@ public class TextDiffMoreTests
     [Fact]
     public void NeverSplitsATwoUnitCharacter()
     {
-        // 😀 and 😁 share their first code unit; the change must take both.
         Assert.Equal(new TextChange(0, 2, 2), TextDiff.Between("😀", "😁"));
         Assert.Equal(new TextChange(0, 0, 2), TextDiff.Between("😀", "😁😀"));
         Assert.Equal(new TextChange(3, 3, 5), TextDiff.Between("a😀", "a😀😀"));
@@ -98,17 +89,14 @@ public class TextDiffMoreTests
     [Fact]
     public void NarrowsAReplacementToWhatChanges()
     {
-        // Heading 1 on "Title": only "# " goes in.
         var (change, inserted) = TextDiff.Narrow("a\nTitle\nb", 2, 7, "# Title");
         Assert.Equal(new TextChange(2, 2, 4), change);
         Assert.Equal("# ", inserted);
 
-        // Bold around a word changes both ends, so the word goes in again.
         (change, inserted) = TextDiff.Narrow("one word", 4, 8, "**word**");
         Assert.Equal(new TextChange(4, 8, 12), change);
         Assert.Equal("**word**", inserted);
 
-        // Nothing different: an empty change.
         (change, inserted) = TextDiff.Narrow("same", 0, 4, "same");
         Assert.True(change.IsEmpty);
         Assert.Equal("", inserted);
@@ -117,9 +105,9 @@ public class TextDiffMoreTests
     [Fact]
     public void MovesARangeAlongWithAnEdit()
     {
-        var typedBefore = new TextChange(2, 2, 5);     // three characters typed at 2
+        var typedBefore = new TextChange(2, 2, 5);
         Assert.Equal((13, 17), TextDiff.Moved((10, 14), typedBefore));
-        Assert.Equal((0, 1), TextDiff.Moved((0, 1), typedBefore)); // before the edit: unchanged
+        Assert.Equal((0, 1), TextDiff.Moved((0, 1), typedBefore));
         var typedInside = new TextChange(12, 12, 13);
         Assert.Equal((10, 15), TextDiff.Moved((10, 14), typedInside));
         var deletedAcross = new TextChange(8, 12, 8);
@@ -130,13 +118,11 @@ public class TextDiffMoreTests
 
 public class FormattingTests
 {
-    /// <summary>Formats <paramref name="marked"/> (‸ caret, «…» selection) and returns the result marked the same way.</summary>
     private static string Run(string marked, FormatAction action)
     {
         var (text, start, end) = Unmark(marked);
         var result = FormatCommands.Apply(text, start, end, action);
         if (result is null) return "(nothing)";
-        // The change really turns the old text into the new one.
         Assert.Equal(result.Text, string.Concat(text.AsSpan(0, result.Change.Start), result.Inserted, text.AsSpan(result.Change.OldEnd)));
         Assert.Equal(result.Change.NewEnd - result.Change.Start, result.Inserted.Length);
         return Mark(result.Text, result.SelectionStart, result.SelectionEnd);
@@ -162,7 +148,6 @@ public class FormattingTests
         Assert.Equal("~~«don't»~~ go", Run("do‸n't go", new FormatAction.Strike()));
         Assert.Equal("`«x»`", Run("‸x", new FormatAction.Code()));
         Assert.Equal("see [here](‸)", Run("see he‸re", new FormatAction.Link()));
-        // Next to no word: an empty pair, with the caret in it.
         Assert.Equal("a **‸** b", Run("a ‸ b", new FormatAction.Bold()));
     }
 
@@ -177,7 +162,6 @@ public class FormattingTests
     public void ASelectionIsUsedAsItIs()
     {
         Assert.Equal("**«two words»** end", Run("«two words» end", new FormatAction.Bold()));
-        // Stray spaces stay outside the marks.
         Assert.Equal("a **«b»**   c", Run("a« b »  c", new FormatAction.Bold()));
         Assert.Equal("(nothing)", Run("a«   »b", new FormatAction.Italic()));
     }
@@ -219,7 +203,6 @@ public class FormattingTests
 
 public class ListKeyTests
 {
-    /// <summary>Presses <paramref name="key"/> in <paramref name="marked"/> (‸ caret, «…» selection); "(nothing)" if it isn't the list's key.</summary>
     private static string Press(string marked, ListKey key)
     {
         var caret = marked.IndexOf('‸');
@@ -240,7 +223,7 @@ public class ListKeyTests
         Assert.Equal("1. a\n2. ‸", Press("1. a‸", ListKey.Enter));
         Assert.Equal("- [x] a\n- [ ] ‸", Press("- [x] a‸", ListKey.Enter));
         Assert.Equal("- a\n- ‸b", Press("- a‸b", ListKey.Enter));
-        Assert.Equal("- 📚\n- ‸", Press("- 📚‸", ListKey.Enter)); // two UTF-16 units, as C# counts
+        Assert.Equal("- 📚\n- ‸", Press("- 📚‸", ListKey.Enter));
         Assert.Equal("(nothing)", Press("plain‸", ListKey.Enter));
         Assert.Equal("(nothing)", Press("```\n- a‸", ListKey.Enter));
     }
@@ -249,7 +232,7 @@ public class ListKeyTests
     public void EnterOnAnEmptyItemEndsTheList()
     {
         Assert.Equal("- a\n\n‸", Press("- a\n- ‸", ListKey.Enter));
-        Assert.Equal("- a\n  - b\n- ‸", Press("- a\n  - b\n  - ‸", ListKey.Enter)); // nested: one level out
+        Assert.Equal("- a\n  - b\n- ‸", Press("- a\n  - b\n  - ‸", ListKey.Enter));
     }
 
     [Fact]
@@ -260,7 +243,6 @@ public class ListKeyTests
         Assert.Equal("- a\n- b‸", Press("- a\n  - b‸", ListKey.Outdent));
         Assert.Equal("- a\n«  - b\n  - c»", Press("- a\n«- b\n- c»", ListKey.Indent));
         Assert.Equal("(nothing)", Press("plain‸", ListKey.Indent));
-        // Shift+Tab on an outer item: the key is taken, the text stays.
         var outer = ListKeys.Apply("- a", 3, 3, ListKey.Outdent);
         Assert.NotNull(outer);
         Assert.True(ListKeys.ChangesNothing(outer!));
@@ -276,16 +258,15 @@ public class FormattingUndoTests
     public void AFormattingButtonIsOneStepOfItsOwn()
     {
         var h = new UndoHistory();
-        // "plain" typed quickly, then Bold at once, then more typing at once.
         h.Record(new("", 0, 0), "p", T0);
         h.Record(new("p", 1, 1), "l", T0.AddMilliseconds(100));
         h.Record(new("pl", 2, 2), "a", T0.AddMilliseconds(200));
         h.RecordStep(new("pla", 3, 3));
         h.Record(new("**pla**", 5, 5), "x", T0.AddMilliseconds(300));
 
-        Assert.Equal("**pla**", h.Undo(new("**pla**x", 6, 6))!.Text); // the typing after
-        Assert.Equal("pla", h.Undo(new("**pla**", 2, 5))!.Text);      // the button, alone
-        Assert.Equal("", h.Undo(new("pla", 3, 3))!.Text);             // the typing before
+        Assert.Equal("**pla**", h.Undo(new("**pla**x", 6, 6))!.Text);
+        Assert.Equal("pla", h.Undo(new("**pla**", 2, 5))!.Text);
+        Assert.Equal("", h.Undo(new("pla", 3, 3))!.Text);
         Assert.Equal("pla", h.Redo(new("", 0, 0))!.Text);
     }
 
@@ -306,11 +287,10 @@ public class WriterLayoutTests
     [Fact]
     public void RowsAndLinesMatchTheGtkApp()
     {
-        // The default layout: 18.67 px text with rows 24 px high on their own.
         var s = WriterSpacing.For(24, wrapGap: 6, lineGap: 12);
-        Assert.Equal(30.0, s.RowPitch);        // wrapped rows: the font plus the wrap gap
-        Assert.Equal(36.0, s.LinePitch);       // one-row lines: the font plus the line gap
-        Assert.Equal(22.5, s.RowPoints, 3);   // RichEdit counts points
+        Assert.Equal(30.0, s.RowPitch);
+        Assert.Equal(36.0, s.LinePitch);
+        Assert.Equal(22.5, s.RowPoints, 3);
         Assert.Equal(4.5, s.SpaceAfterPoints, 3);
 
         var airy = WriterSpacing.For(24, 12, 20);
@@ -322,7 +302,7 @@ public class WriterLayoutTests
     [Fact]
     public void OddNumbersStaySensible()
     {
-        Assert.Equal(0.0, WriterSpacing.For(20, 8, 4).SpaceAfterPoints); // never negative
+        Assert.Equal(0.0, WriterSpacing.For(20, 8, 4).SpaceAfterPoints);
         Assert.Equal(1.0, WriterSpacing.For(double.NaN, 0, 0).RowPitch);
         Assert.Equal(1.0, WriterSpacing.For(-5, -2, 0).RowPitch);
     }
@@ -359,9 +339,9 @@ public class WriterLayoutTests
             .Select(s => HeadingSizes.Level(text, (int)s.Start, (int)s.End))
             .ToList();
         Assert.Equal(new[] { 1, 2, 6 }, levels.Take(3));
-        Assert.Equal(3, HeadingSizes.Level("ab ### c", 2, 8)); // a span inside a longer text
-        Assert.Equal(1, HeadingSizes.Level("x", 0, 1));        // never below 1
-        Assert.Equal(6, HeadingSizes.Level("#######", 0, 7));  // never above 6
+        Assert.Equal(3, HeadingSizes.Level("ab ### c", 2, 8));
+        Assert.Equal(1, HeadingSizes.Level("x", 0, 1));
+        Assert.Equal(6, HeadingSizes.Level("#######", 0, 7));
     }
 }
 
@@ -374,7 +354,7 @@ public class EditTimingsTests
         Assert.Equal(0.0, t.Percentile(0.5));
         foreach (var ms in new[] { 1.0, 2, 3, 4, 10 }) t.Add(ms, lines: 1, length: 100);
         t.Add(4.5, lines: 2, length: 60_000);
-        t.Add(250, lines: 1000, length: 60_000); // a paste
+        t.Add(250, lines: 1000, length: 60_000);
 
         Assert.Equal(6, t.Count);
         Assert.Equal(3.0, t.Percentile(0.5));
@@ -388,7 +368,6 @@ public class EditTimingsTests
 
 public class PendingLinesTests
 {
-    //                     0 1 2345 678 9
     private const string Text = "a\nbb\nccc\nd";
 
     [Fact]
@@ -397,14 +376,14 @@ public class PendingLinesTests
         var p = new PendingLines();
         Assert.True(p.IsEmpty);
         p.Add(0, Text.Length);
-        Assert.Equal((0, 4), p.Take(Text, 2));   // "a", "bb"
-        Assert.Equal((5, 10), p.Take(Text, 2));  // "ccc", "d"
+        Assert.Equal((0, 4), p.Take(Text, 2));
+        Assert.Equal((5, 10), p.Take(Text, 2));
         Assert.Null(p.Take(Text, 2));
         Assert.True(p.IsEmpty);
 
-        p.Add(6, 7);                             // part of a line: the whole line
+        p.Add(6, 7);
         Assert.Equal((5, 8), p.Take(Text, 5));
-        p.Add(3, 3);                             // nothing
+        p.Add(3, 3);
         Assert.True(p.IsEmpty);
     }
 
@@ -413,11 +392,11 @@ public class PendingLinesTests
     {
         var p = new PendingLines();
         p.Add(5, 10);
-        p.Shift(new TextChange(0, 0, 3), 13);    // three characters typed before
+        p.Shift(new TextChange(0, 0, 3), 13);
         Assert.Equal((8, 13), p.Take("xyz" + Text, 9));
 
         p.Add(5, 10);
-        p.Shift(new TextChange(4, 10, 4), 4);    // all of it deleted
+        p.Shift(new TextChange(4, 10, 4), 4);
         Assert.True(p.IsEmpty);
     }
 
@@ -427,7 +406,7 @@ public class PendingLinesTests
         Assert.Equal((2, 10), PendingLines.Around(Text, 6, 1));
         Assert.Equal((0, 8), PendingLines.Around(Text, 0, 2));
         Assert.Equal((0, 10), PendingLines.Around(Text, 9, 99));
-        Assert.Equal((0, 2), PendingLines.Around("\nx", 1, 1)); // an empty line before
+        Assert.Equal((0, 2), PendingLines.Around("\nx", 1, 1));
         Assert.Equal((0, 0), PendingLines.Around("", 0, 3));
         Assert.Equal(4, PendingLines.LineCount(Text, 0, Text.Length));
         Assert.Equal(1, PendingLines.LineCount(Text, 3, 3));
@@ -475,11 +454,10 @@ public class WriterTextTests
         Assert.Equal("Ctrl+K", ShortcutKeys.Label(ShortcutKeys.Find(ShortcutKeys.Titles.Link)!));
         var focus = ShortcutKeys.Find(ShortcutKeys.Titles.FocusMode)!;
         Assert.Equal("Ctrl+Shift+F", ShortcutKeys.Label(focus));
-        Assert.Equal((0x46, false), ShortcutKeys.VirtualKey(focus.Key)); // VK_F
+        Assert.Equal((0x46, false), ShortcutKeys.VirtualKey(focus.Key));
     }
 }
 
-/// <summary>The test hooks the UI tour uses, and that they can't touch a real journal.</summary>
 public sealed class WriterTestHookTests : IDisposable
 {
     private readonly string _dir =
@@ -529,7 +507,6 @@ public sealed class WriterTestHookTests : IDisposable
         File.WriteAllText(Path.Combine(empty, "bookshelf.db"), "");
         Assert.Equal(DemoJournal.FolderState.Demo, DemoJournal.Check(empty));
 
-        // A folder with anything else in it (a real journal, say) is never used.
         var real = Directory.CreateDirectory(Path.Combine(_dir, "real")).FullName;
         File.WriteAllText(Path.Combine(real, "bookshelf.db"), "");
         Assert.Equal(DemoJournal.FolderState.NotDemo, DemoJournal.Check(real));

@@ -1,16 +1,10 @@
 import SwiftUI
 import BookshelfKit
 
-/// Markdown laid out natively from the core's blocks (`render_markdown`):
-/// the summary on a book page, the reader, and the manual. HTML is never
-/// interpreted; it shows as the text that was typed.
 struct BlocksView: View {
     let blocks: [Block]
-    /// The family for text and headings.
     var font: HeadingFont = .serif
-    /// The body size in points.
     var size: CGFloat = 15
-    /// Extra space between the wrapped rows of a paragraph.
     var lineSpacing: CGFloat = 4
 
     private var paragraphGap: CGFloat { size * 0.75 }
@@ -90,7 +84,6 @@ struct BlocksView: View {
         }
     }
 
-    /// Runs as one `Text`, each with its styles.
     static func text(_ runs: [Run], code: Font) -> Text {
         runs.reduce(Text(verbatim: "")) { line, run in
             var piece = Text(verbatim: run.text)

@@ -1,36 +1,21 @@
-//! The shelf's book cards, laid out in a grid: three to a row when there's
-//! room, then two, then one. Every card is the same size, a row that isn't
-//! full sits centred, and a year heading runs the full width and starts a
-//! new row. GtkFlowBox can't centre a short row, hence this layout.
-//!
-//! The column count follows the width at layout time, so resizing the
-//! window only moves the cards; nothing is rebuilt.
-
 use gtk::glib;
 use gtk::prelude::*;
 use gtk::subclass::prelude::*;
 
-/// Space between cards, across and down.
 pub(crate) const GAP: i32 = 16;
-/// The narrowest content width for three columns, and for two.
 pub(crate) const THREE_COLUMNS: i32 = 600;
 pub(crate) const TWO_COLUMNS: i32 = 400;
 
-/// A box laid out as the shelf grid. Cards are the `gtk::Button`s in it;
-/// anything else (a year heading) is a full-width line of its own.
 pub(crate) fn shelf_grid() -> gtk::Box {
     let grid = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
         .valign(gtk::Align::Start)
         .css_classes(["shelf-grid"])
         .build();
-    // The box's own layout is never used again: nothing here sets its
-    // spacing or orientation.
     grid.set_layout_manager(Some(glib::Object::new::<ShelfLayout>()));
     grid
 }
 
-/// How many cards go in a row at this content width.
 fn columns_for(width: i32) -> usize {
     if width >= THREE_COLUMNS {
         3
@@ -41,15 +26,12 @@ fn columns_for(width: i32) -> usize {
     }
 }
 
-/// One line of the grid, by position among the visible children.
 #[derive(Debug, PartialEq)]
 enum Line {
     Heading(usize),
     Cards(std::ops::Range<usize>),
 }
 
-/// Groups the children into lines: cards fill rows of `columns`, and a
-/// heading ends the row before it.
 fn lines(is_card: &[bool], columns: usize) -> Vec<Line> {
     let mut lines = vec![];
     let mut row_start = None;
@@ -72,13 +54,11 @@ fn lines(is_card: &[bool], columns: usize) -> Vec<Line> {
     lines
 }
 
-/// Where the first of `count` cards goes so the row is centred in `width`.
 fn row_start(width: i32, count: usize, card_width: i32) -> i32 {
     let count = count as i32;
     ((width - count * card_width - (count - 1) * GAP) / 2).max(0)
 }
 
-/// The grid at one width: its children, lines, card size and height.
 struct Plan {
     children: Vec<gtk::Widget>,
     lines: Vec<Line>,
@@ -99,7 +79,6 @@ impl Plan {
         }
         let is_card: Vec<bool> = children.iter().map(|c| c.is::<gtk::Button>()).collect();
 
-        // Fewer columns if the cards wouldn't fit (very large text).
         let narrowest = children
             .iter()
             .zip(&is_card)
@@ -117,7 +96,6 @@ impl Plan {
             columns -= 1;
         };
 
-        // All cards as tall as the tallest, so the rows line up.
         let card_height = children
             .iter()
             .zip(&is_card)
@@ -181,8 +159,6 @@ mod imp {
             for_size: i32,
         ) -> (i32, i32, i32, i32) {
             if orientation == gtk::Orientation::Horizontal {
-                // As narrow as the widest single card or heading; three
-                // columns if there's room.
                 let mut minimum = 0;
                 let mut child = widget.first_child();
                 while let Some(c) = child {
@@ -266,7 +242,7 @@ mod imp {
             let mut child = widget.first_child();
             while let Some(c) = child {
                 if c.should_layout() {
-                    c.measure(gtk::Orientation::Horizontal, -1); // GTK asks for it
+                    c.measure(gtk::Orientation::Horizontal, -1);
                     c.size_allocate(&gtk::Allocation::new(0, 0, width, height), -1);
                 }
                 child = c.next_sibling();
@@ -285,9 +261,6 @@ glib::wrapper! {
         @extends gtk::LayoutManager;
 }
 
-/// `child` held at exactly `width`×`height`. A cover's picture asks for
-/// its image's own size, which is twice the size on screen (decoded that
-/// way to stay sharp on high-density displays).
 pub(crate) fn fixed_size(child: &impl IsA<gtk::Widget>, width: i32, height: i32) -> gtk::Box {
     let layout = glib::Object::new::<FixedLayout>();
     layout.imp().size.set((width, height));
@@ -313,7 +286,6 @@ mod tests {
 
     #[test]
     fn cards_fill_rows_and_headings_start_new_ones() {
-        // A heading, five cards, a heading, one card.
         let shelf = [false, true, true, true, true, true, false, true];
         assert_eq!(
             lines(&shelf, 3),
@@ -342,11 +314,9 @@ mod tests {
 
     #[test]
     fn short_rows_are_centred_and_full_rows_fill() {
-        // 688 wide, three columns of 218 with 16 between.
         assert_eq!(row_start(688, 3, 218), 1);
         assert_eq!(row_start(688, 2, 218), 118);
         assert_eq!(row_start(688, 1, 218), 235);
-        // The centred row's cards sit halfway between the full row's.
         assert_eq!(row_start(688, 2, 218), 1 + (218 + GAP) / 2);
     }
 }

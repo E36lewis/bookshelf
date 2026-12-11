@@ -2,9 +2,6 @@ import AppKit
 import SwiftUI
 import BookshelfKit
 
-/// The main window: one page at a time, as on Linux. The profiles (or
-/// the welcome), a profile's shelves, a book's page, and its reading or
-/// writing page; each page's header is the window's toolbar.
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.undoManager) private var undoManager
@@ -16,7 +13,6 @@ struct RootView: View {
             .sheet(isPresented: $model.isAddingBook) {
                 AddBookSheet()
             }
-            // Outside the sheet, so it has the accent too.
             .tint(model.accent(for: colorScheme))
             .environment(\.journalAccent, model.journalAccent(for: colorScheme))
             .onAppear { model.undoManager = model.undoManager ?? undoManager }
@@ -31,11 +27,8 @@ struct RootView: View {
                 Text(problem.message)
             }
             .background(WindowAccessor { window in
-                // Edit › Undo asks the window for its undo manager: register
-                // removals there, so the menu names them.
                 if let windowUndo = window.undoManager { model.undoManager = windowUndo }
                 model.mainWindow = window
-                // The header is flat, as on Linux: no line under it.
                 window.titlebarSeparatorStyle = .none
                 if let size = model.options.windowSize {
                     window.setContentSize(size)
@@ -69,8 +62,6 @@ struct RootView: View {
     }
 }
 
-/// Shown instead of the shelves when the journal can't be opened, so the
-/// window explains itself.
 struct StartupErrorView: View {
     let message: String
 
@@ -84,7 +75,6 @@ struct StartupErrorView: View {
     }
 }
 
-/// Hands over the hosting `NSWindow` once, when the view lands in it.
 struct WindowAccessor: NSViewRepresentable {
     let configure: @MainActor (NSWindow) -> Void
 
@@ -103,7 +93,6 @@ struct WindowAccessor: NSViewRepresentable {
             super.viewDidMoveToWindow()
             guard let window, let onWindow else { return }
             self.onWindow = nil
-            // After SwiftUI has finished sizing the window itself.
             Task { @MainActor in onWindow(window) }
         }
     }

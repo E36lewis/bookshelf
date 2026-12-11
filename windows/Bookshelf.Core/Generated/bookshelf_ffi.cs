@@ -861,6 +861,64 @@ static class _UniFFILib {
     
     
     
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
 
     static _UniFFILib() {
         _UniFFILib.uniffiCheckContractApiVersion();
@@ -868,6 +926,116 @@ static class _UniFFILib {
         
         UniffiCallbackInterfaceLogger.Register();
         }
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_bookshelf_ffi_fn_clone_searchhandle(ulong @handle,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     void uniffi_bookshelf_ffi_fn_free_searchhandle(ulong @handle,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     void uniffi_bookshelf_ffi_fn_method_searchhandle_cancel(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     sbyte uniffi_bookshelf_ffi_fn_method_searchhandle_is_finished(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_bookshelf_ffi_fn_method_searchhandle_latest(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_bookshelf_ffi_fn_method_searchhandle_next_update(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_bookshelf_ffi_fn_clone_sourcematch(ulong @handle,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     void uniffi_bookshelf_ffi_fn_free_sourcematch(ulong @handle,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_bookshelf_ffi_fn_method_sourcematch_comparison(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_bookshelf_ffi_fn_method_sourcematch_edits_among(ulong @ptr,RustBuffer @fields,ref UniffiRustCallStatus _uniffi_out_err
+    );
 
     #if NET8_0_OR_GREATER
     [LibraryImport("bookshelf_ffi")]
@@ -921,7 +1089,29 @@ static class _UniFFILib {
     [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     RustBuffer uniffi_bookshelf_ffi_fn_method_journal_add_book(ulong @ptr,RustBuffer @userId,RustBuffer @edit,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      RustBuffer uniffi_bookshelf_ffi_fn_method_journal_add_to_shelf(ulong @ptr,RustBuffer @userId,RustBuffer @bookId,RustBuffer @shelf,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_bookshelf_ffi_fn_method_journal_apply_source_match(ulong @ptr,RustBuffer @userId,ulong @matched,RustBuffer @fields,ref UniffiRustCallStatus _uniffi_out_err
     );
 
     #if NET8_0_OR_GREATER
@@ -944,6 +1134,28 @@ static class _UniFFILib {
     public static extern
 #endif
      RustBuffer uniffi_bookshelf_ffi_fn_method_journal_backup_status(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_bookshelf_ffi_fn_method_journal_book(ulong @ptr,RustBuffer @bookId,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_bookshelf_ffi_fn_method_journal_book_history(ulong @ptr,RustBuffer @userId,RustBuffer @bookId,RustBuffer @dateFormat,int @utcOffsetMinutes,ref UniffiRustCallStatus _uniffi_out_err
     );
 
     #if NET8_0_OR_GREATER
@@ -1009,6 +1221,17 @@ static class _UniFFILib {
     [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     RustBuffer uniffi_bookshelf_ffi_fn_method_journal_edit_book(ulong @ptr,RustBuffer @userId,RustBuffer @bookId,RustBuffer @edit,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      RustBuffer uniffi_bookshelf_ffi_fn_method_journal_entry(ulong @ptr,RustBuffer @summaryId,ref UniffiRustCallStatus _uniffi_out_err
     );
 
@@ -1032,6 +1255,17 @@ static class _UniFFILib {
     public static extern
 #endif
      RustBuffer uniffi_bookshelf_ffi_fn_method_journal_export_markdown(ulong @ptr,RustBuffer @userId,RustBuffer @parentDir,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_bookshelf_ffi_fn_method_journal_find_source_match(ulong @ptr,RustBuffer @userId,RustBuffer @bookId,RustBuffer @source,ref UniffiRustCallStatus _uniffi_out_err
     );
 
     #if NET8_0_OR_GREATER
@@ -1130,7 +1364,7 @@ static class _UniFFILib {
     [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
-     RustBuffer uniffi_bookshelf_ffi_fn_method_journal_search_books(ulong @ptr,RustBuffer @userId,RustBuffer @query,ref UniffiRustCallStatus _uniffi_out_err
+     RustBuffer uniffi_bookshelf_ffi_fn_method_journal_search_books(ulong @ptr,RustBuffer @userId,RustBuffer @query,RustBuffer @by,RustBuffer @sources,ref UniffiRustCallStatus _uniffi_out_err
     );
 
     #if NET8_0_OR_GREATER
@@ -1142,6 +1376,28 @@ static class _UniFFILib {
     public static extern
 #endif
      RustBuffer uniffi_bookshelf_ffi_fn_method_journal_search_cover_thumbnail(ulong @ptr,RustBuffer @userId,long @coverId,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_bookshelf_ffi_fn_method_journal_search_sources(ulong @ptr,RustBuffer @userId,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_bookshelf_ffi_fn_method_journal_search_thumbnail(ulong @ptr,RustBuffer @userId,RustBuffer @url,ref UniffiRustCallStatus _uniffi_out_err
     );
 
     #if NET8_0_OR_GREATER
@@ -1185,6 +1441,17 @@ static class _UniFFILib {
     [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     void uniffi_bookshelf_ffi_fn_method_journal_set_search_sources(ulong @ptr,RustBuffer @userId,RustBuffer @sources,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      RustBuffer uniffi_bookshelf_ffi_fn_method_journal_settings(ulong @ptr,RustBuffer @userId,ref UniffiRustCallStatus _uniffi_out_err
     );
 
@@ -1197,6 +1464,17 @@ static class _UniFFILib {
     public static extern
 #endif
      RustBuffer uniffi_bookshelf_ffi_fn_method_journal_shelf(ulong @ptr,RustBuffer @userId,RustBuffer @shelf,RustBuffer @today,int @utcOffsetMinutes,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_bookshelf_ffi_fn_method_journal_start_search(ulong @ptr,RustBuffer @userId,RustBuffer @query,RustBuffer @by,RustBuffer @sources,ref UniffiRustCallStatus _uniffi_out_err
     );
 
     #if NET8_0_OR_GREATER
@@ -1318,6 +1596,127 @@ static class _UniFFILib {
     public static extern
 #endif
      RustBuffer uniffi_bookshelf_ffi_fn_func_validate_email(RustBuffer @email,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_bookshelf_ffi_fn_func_book_field_label(RustBuffer @field,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_bookshelf_ffi_fn_func_book_source_marker(RustBuffer @source,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_bookshelf_ffi_fn_func_book_source_name(RustBuffer @source,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_bookshelf_ffi_fn_func_book_source_pill(RustBuffer @source,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_bookshelf_ffi_fn_func_book_sources(ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_bookshelf_ffi_fn_func_edit_mark(RustBuffer @who,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_bookshelf_ffi_fn_func_edited_line(RustBuffer @book,RustBuffer @viewerUserId,RustBuffer @dateFormat,int @utcOffsetMinutes,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_bookshelf_ffi_fn_func_edited_pill(RustBuffer @book,RustBuffer @viewerUserId,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_bookshelf_ffi_fn_func_replace_button(RustBuffer @who,uint @ticked,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_bookshelf_ffi_fn_func_replace_tail(RustBuffer @who,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_bookshelf_ffi_fn_func_replace_warning(RustBuffer @edits,ref UniffiRustCallStatus _uniffi_out_err
     );
 
     #if NET8_0_OR_GREATER
@@ -2120,6 +2519,127 @@ static class _UniFFILib {
     [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ushort uniffi_bookshelf_ffi_checksum_func_book_field_label(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_bookshelf_ffi_checksum_func_book_source_marker(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_bookshelf_ffi_checksum_func_book_source_name(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_bookshelf_ffi_checksum_func_book_source_pill(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_bookshelf_ffi_checksum_func_book_sources(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_bookshelf_ffi_checksum_func_edit_mark(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_bookshelf_ffi_checksum_func_edited_line(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_bookshelf_ffi_checksum_func_edited_pill(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_bookshelf_ffi_checksum_func_replace_button(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_bookshelf_ffi_checksum_func_replace_tail(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_bookshelf_ffi_checksum_func_replace_warning(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ushort uniffi_bookshelf_ffi_checksum_func_manual(
     );
 
@@ -2285,7 +2805,95 @@ static class _UniFFILib {
     [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ushort uniffi_bookshelf_ffi_checksum_method_searchhandle_cancel(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_bookshelf_ffi_checksum_method_searchhandle_is_finished(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_bookshelf_ffi_checksum_method_searchhandle_latest(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_bookshelf_ffi_checksum_method_searchhandle_next_update(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_bookshelf_ffi_checksum_method_sourcematch_comparison(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_bookshelf_ffi_checksum_method_sourcematch_edits_among(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_bookshelf_ffi_checksum_method_journal_add_book(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ushort uniffi_bookshelf_ffi_checksum_method_journal_add_to_shelf(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_bookshelf_ffi_checksum_method_journal_apply_source_match(
     );
 
     #if NET8_0_OR_GREATER
@@ -2308,6 +2916,28 @@ static class _UniFFILib {
     public static extern
 #endif
      ushort uniffi_bookshelf_ffi_checksum_method_journal_backup_status(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_bookshelf_ffi_checksum_method_journal_book(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_bookshelf_ffi_checksum_method_journal_book_history(
     );
 
     #if NET8_0_OR_GREATER
@@ -2373,6 +3003,17 @@ static class _UniFFILib {
     [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ushort uniffi_bookshelf_ffi_checksum_method_journal_edit_book(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ushort uniffi_bookshelf_ffi_checksum_method_journal_entry(
     );
 
@@ -2396,6 +3037,17 @@ static class _UniFFILib {
     public static extern
 #endif
      ushort uniffi_bookshelf_ffi_checksum_method_journal_export_markdown(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_bookshelf_ffi_checksum_method_journal_find_source_match(
     );
 
     #if NET8_0_OR_GREATER
@@ -2516,6 +3168,28 @@ static class _UniFFILib {
     [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ushort uniffi_bookshelf_ffi_checksum_method_journal_search_sources(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_bookshelf_ffi_checksum_method_journal_search_thumbnail(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ushort uniffi_bookshelf_ffi_checksum_method_journal_set_backup_folder(
     );
 
@@ -2549,6 +3223,17 @@ static class _UniFFILib {
     [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ushort uniffi_bookshelf_ffi_checksum_method_journal_set_search_sources(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ushort uniffi_bookshelf_ffi_checksum_method_journal_settings(
     );
 
@@ -2561,6 +3246,17 @@ static class _UniFFILib {
     public static extern
 #endif
      ushort uniffi_bookshelf_ffi_checksum_method_journal_shelf(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_bookshelf_ffi_checksum_method_journal_start_search(
     );
 
     #if NET8_0_OR_GREATER
@@ -2651,314 +3347,476 @@ static class _UniFFILib {
     static void uniffiCheckApiChecksums() {
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_func_core_version();
-            if (checksum != 48680) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_core_version` checksum `48680`, library returned `{checksum}`");
+            if (checksum != 7368) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_core_version` checksum `7368`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_func_display_path();
-            if (checksum != 8760) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_display_path` checksum `8760`, library returned `{checksum}`");
+            if (checksum != 7307) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_display_path` checksum `7307`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_func_matches();
-            if (checksum != 47768) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_matches` checksum `47768`, library returned `{checksum}`");
+            if (checksum != 19827) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_matches` checksum `19827`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_func_query_terms();
-            if (checksum != 59918) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_query_terms` checksum `59918`, library returned `{checksum}`");
+            if (checksum != 41801) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_query_terms` checksum `41801`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_func_validate_email();
-            if (checksum != 17322) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_validate_email` checksum `17322`, library returned `{checksum}`");
+            if (checksum != 2568) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_validate_email` checksum `2568`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_func_book_field_label();
+            if (checksum != 6794) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_book_field_label` checksum `6794`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_func_book_source_marker();
+            if (checksum != 37710) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_book_source_marker` checksum `37710`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_func_book_source_name();
+            if (checksum != 18590) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_book_source_name` checksum `18590`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_func_book_source_pill();
+            if (checksum != 44358) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_book_source_pill` checksum `44358`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_func_book_sources();
+            if (checksum != 31040) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_book_sources` checksum `31040`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_func_edit_mark();
+            if (checksum != 42653) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_edit_mark` checksum `42653`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_func_edited_line();
+            if (checksum != 65360) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_edited_line` checksum `65360`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_func_edited_pill();
+            if (checksum != 12744) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_edited_pill` checksum `12744`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_func_replace_button();
+            if (checksum != 22368) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_replace_button` checksum `22368`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_func_replace_tail();
+            if (checksum != 11860) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_replace_tail` checksum `11860`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_func_replace_warning();
+            if (checksum != 22625) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_replace_warning` checksum `22625`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_func_manual();
-            if (checksum != 52123) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_manual` checksum `52123`, library returned `{checksum}`");
+            if (checksum != 49124) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_manual` checksum `49124`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_func_manual_for();
-            if (checksum != 55133) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_manual_for` checksum `55133`, library returned `{checksum}`");
+            if (checksum != 29147) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_manual_for` checksum `29147`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_func_shortcuts();
-            if (checksum != 44278) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_shortcuts` checksum `44278`, library returned `{checksum}`");
+            if (checksum != 14455) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_shortcuts` checksum `14455`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_func_set_logger();
-            if (checksum != 34411) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_set_logger` checksum `34411`, library returned `{checksum}`");
+            if (checksum != 40026) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_set_logger` checksum `40026`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_func_accent_colors();
-            if (checksum != 545) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_accent_colors` checksum `545`, library returned `{checksum}`");
+            if (checksum != 63136) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_accent_colors` checksum `63136`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_func_accents();
-            if (checksum != 48702) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_accents` checksum `48702`, library returned `{checksum}`");
+            if (checksum != 45357) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_accents` checksum `45357`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_func_autosave_ms();
-            if (checksum != 31011) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_autosave_ms` checksum `31011`, library returned `{checksum}`");
+            if (checksum != 40270) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_autosave_ms` checksum `40270`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_func_prompts();
-            if (checksum != 32744) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_prompts` checksum `32744`, library returned `{checksum}`");
+            if (checksum != 37645) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_prompts` checksum `37645`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_func_word_count();
-            if (checksum != 58624) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_word_count` checksum `58624`, library returned `{checksum}`");
+            if (checksum != 36019) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_word_count` checksum `36019`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_func_writer_layout();
-            if (checksum != 48246) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_writer_layout` checksum `48246`, library returned `{checksum}`");
+            if (checksum != 42809) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_writer_layout` checksum `42809`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_func_format_edit();
-            if (checksum != 48266) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_format_edit` checksum `48266`, library returned `{checksum}`");
+            if (checksum != 62414) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_format_edit` checksum `62414`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_func_format_expands_to_word();
-            if (checksum != 10693) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_format_expands_to_word` checksum `10693`, library returned `{checksum}`");
+            if (checksum != 33491) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_format_expands_to_word` checksum `33491`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_func_list_key_edit();
-            if (checksum != 61337) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_list_key_edit` checksum `61337`, library returned `{checksum}`");
+            if (checksum != 46345) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_list_key_edit` checksum `46345`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_func_markdown_spans();
-            if (checksum != 60121) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_markdown_spans` checksum `60121`, library returned `{checksum}`");
+            if (checksum != 34916) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_markdown_spans` checksum `34916`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_func_render_markdown();
-            if (checksum != 48977) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_render_markdown` checksum `48977`, library returned `{checksum}`");
+            if (checksum != 2418) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_render_markdown` checksum `2418`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_searchhandle_cancel();
+            if (checksum != 2871) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_searchhandle_cancel` checksum `2871`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_searchhandle_is_finished();
+            if (checksum != 35327) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_searchhandle_is_finished` checksum `35327`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_searchhandle_latest();
+            if (checksum != 7506) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_searchhandle_latest` checksum `7506`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_searchhandle_next_update();
+            if (checksum != 170) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_searchhandle_next_update` checksum `170`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_sourcematch_comparison();
+            if (checksum != 41514) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_sourcematch_comparison` checksum `41514`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_sourcematch_edits_among();
+            if (checksum != 31540) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_sourcematch_edits_among` checksum `31540`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_journal_add_book();
+            if (checksum != 6688) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_add_book` checksum `6688`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_journal_add_to_shelf();
-            if (checksum != 53563) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_add_to_shelf` checksum `53563`, library returned `{checksum}`");
+            if (checksum != 16725) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_add_to_shelf` checksum `16725`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_journal_apply_source_match();
+            if (checksum != 53368) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_apply_source_match` checksum `53368`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_journal_back_up_now();
-            if (checksum != 24850) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_back_up_now` checksum `24850`, library returned `{checksum}`");
+            if (checksum != 14149) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_back_up_now` checksum `14149`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_journal_backup_status();
-            if (checksum != 39250) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_backup_status` checksum `39250`, library returned `{checksum}`");
+            if (checksum != 19817) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_backup_status` checksum `19817`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_journal_book();
+            if (checksum != 25517) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_book` checksum `25517`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_journal_book_history();
+            if (checksum != 35817) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_book_history` checksum `35817`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_journal_change_token();
-            if (checksum != 40647) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_change_token` checksum `40647`, library returned `{checksum}`");
+            if (checksum != 6378) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_change_token` checksum `6378`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_journal_close();
-            if (checksum != 15393) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_close` checksum `15393`, library returned `{checksum}`");
+            if (checksum != 5211) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_close` checksum `5211`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_journal_create_profile();
-            if (checksum != 20320) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_create_profile` checksum `20320`, library returned `{checksum}`");
+            if (checksum != 62533) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_create_profile` checksum `62533`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_journal_data_dir();
-            if (checksum != 10022) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_data_dir` checksum `10022`, library returned `{checksum}`");
+            if (checksum != 60830) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_data_dir` checksum `60830`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_journal_delete_profile();
-            if (checksum != 1051) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_delete_profile` checksum `1051`, library returned `{checksum}`");
+            if (checksum != 22397) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_delete_profile` checksum `22397`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_journal_edit_book();
+            if (checksum != 36524) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_edit_book` checksum `36524`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_journal_entry();
-            if (checksum != 54418) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_entry` checksum `54418`, library returned `{checksum}`");
+            if (checksum != 46006) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_entry` checksum `46006`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_journal_existing_entry();
-            if (checksum != 50861) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_existing_entry` checksum `50861`, library returned `{checksum}`");
+            if (checksum != 6357) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_existing_entry` checksum `6357`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_journal_export_markdown();
-            if (checksum != 41124) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_export_markdown` checksum `41124`, library returned `{checksum}`");
+            if (checksum != 60248) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_export_markdown` checksum `60248`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_journal_find_source_match();
+            if (checksum != 46453) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_find_source_match` checksum `46453`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_journal_profiles();
-            if (checksum != 1246) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_profiles` checksum `1246`, library returned `{checksum}`");
+            if (checksum != 50616) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_profiles` checksum `50616`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_journal_read_again();
-            if (checksum != 24972) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_read_again` checksum `24972`, library returned `{checksum}`");
+            if (checksum != 15011) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_read_again` checksum `15011`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_journal_remove_entry();
-            if (checksum != 60608) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_remove_entry` checksum `60608`, library returned `{checksum}`");
+            if (checksum != 31504) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_remove_entry` checksum `31504`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_journal_rename_profile();
-            if (checksum != 48894) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_rename_profile` checksum `48894`, library returned `{checksum}`");
+            if (checksum != 31703) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_rename_profile` checksum `31703`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_journal_rescue_body();
-            if (checksum != 9603) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_rescue_body` checksum `9603`, library returned `{checksum}`");
+            if (checksum != 33724) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_rescue_body` checksum `33724`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_journal_restore_entry();
-            if (checksum != 10387) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_restore_entry` checksum `10387`, library returned `{checksum}`");
+            if (checksum != 52101) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_restore_entry` checksum `52101`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_journal_save_body();
-            if (checksum != 62163) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_save_body` checksum `62163`, library returned `{checksum}`");
+            if (checksum != 61594) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_save_body` checksum `61594`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_journal_save_search_result();
-            if (checksum != 56379) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_save_search_result` checksum `56379`, library returned `{checksum}`");
+            if (checksum != 20511) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_save_search_result` checksum `20511`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_journal_search_books();
-            if (checksum != 46885) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_search_books` checksum `46885`, library returned `{checksum}`");
+            if (checksum != 22432) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_search_books` checksum `22432`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_journal_search_cover_thumbnail();
-            if (checksum != 44198) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_search_cover_thumbnail` checksum `44198`, library returned `{checksum}`");
+            if (checksum != 31282) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_search_cover_thumbnail` checksum `31282`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_journal_search_sources();
+            if (checksum != 60333) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_search_sources` checksum `60333`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_journal_search_thumbnail();
+            if (checksum != 33414) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_search_thumbnail` checksum `33414`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_journal_set_backup_folder();
-            if (checksum != 1091) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_set_backup_folder` checksum `1091`, library returned `{checksum}`");
+            if (checksum != 30532) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_set_backup_folder` checksum `30532`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_journal_set_dates();
-            if (checksum != 35240) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_set_dates` checksum `35240`, library returned `{checksum}`");
+            if (checksum != 19104) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_set_dates` checksum `19104`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_journal_set_profile_email();
-            if (checksum != 65164) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_set_profile_email` checksum `65164`, library returned `{checksum}`");
+            if (checksum != 46469) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_set_profile_email` checksum `46469`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_journal_set_search_sources();
+            if (checksum != 55976) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_set_search_sources` checksum `55976`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_journal_settings();
-            if (checksum != 43200) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_settings` checksum `43200`, library returned `{checksum}`");
+            if (checksum != 54836) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_settings` checksum `54836`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_journal_shelf();
-            if (checksum != 32868) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_shelf` checksum `32868`, library returned `{checksum}`");
+            if (checksum != 19274) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_shelf` checksum `19274`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_journal_start_search();
+            if (checksum != 59041) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_start_search` checksum `59041`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_journal_update_settings();
-            if (checksum != 59916) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_update_settings` checksum `59916`, library returned `{checksum}`");
+            if (checksum != 43468) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_update_settings` checksum `43468`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_removedentry_summary_id();
-            if (checksum != 34641) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_removedentry_summary_id` checksum `34641`, library returned `{checksum}`");
+            if (checksum != 64462) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_removedentry_summary_id` checksum `64462`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_removedentry_title();
-            if (checksum != 1911) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_removedentry_title` checksum `1911`, library returned `{checksum}`");
+            if (checksum != 11275) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_removedentry_title` checksum `11275`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_constructor_journal_open_at();
-            if (checksum != 48660) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_constructor_journal_open_at` checksum `48660`, library returned `{checksum}`");
+            if (checksum != 4612) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_constructor_journal_open_at` checksum `4612`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_constructor_journal_open_default();
-            if (checksum != 23238) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_constructor_journal_open_default` checksum `23238`, library returned `{checksum}`");
+            if (checksum != 41092) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_constructor_journal_open_default` checksum `41092`, library returned `{checksum}`");
             }
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_logger_log();
-            if (checksum != 19338) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_logger_log` checksum `19338`, library returned `{checksum}`");
+            if (checksum != 49165) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_logger_log` checksum `49165`, library returned `{checksum}`");
             }
         }
     }
@@ -3221,191 +4079,81 @@ class FfiConverterByteArray: FfiConverterRustBuffer<byte[]> {
 
 
 
-/// <summary>
-/// One open journal: the database, its folder and the Open Library client.
-/// </summary>
 public interface IJournal {
-    /// <summary>
-    /// Puts a saved book on one of the profile's shelves, dated today
-    /// (local): Reading starts today, Finished finishes today, Eventually
-    /// has no dates. Returns the new entry's id.
-    /// </summary>
+    /// <exception cref="CoreException"></exception>
+    BookInfo AddBook(string @userId, BookEdit @edit);
     /// <exception cref="CoreException"></exception>
     string AddToShelf(string @userId, string @bookId, Shelf @shelf);
-    /// <summary>
-    /// Makes today's backup if there isn't one yet, and drops all but the
-    /// newest few. Returns the new file, or `None` if today's was already
-    /// made. Uses a connection of its own, never the journal's lock, so
-    /// call it at startup without holding anything up.
-    /// </summary>
+    /// <exception cref="CoreException"></exception>
+    BookInfo ApplySourceMatch(string @userId, SourceMatch @matched, BookField[] @fields);
     /// <exception cref="CoreException"></exception>
     string? BackUpNow();
-    /// <summary>
-    /// Where backups go and the newest one's date. Looks at the backup
-    /// folder without taking the journal's lock: it may be a slow drive.
-    /// </summary>
     /// <exception cref="CoreException"></exception>
     BackupStatus BackupStatus();
-    /// <summary>
-    /// A number that changes whenever the journal does: writes through
-    /// this object and writes by anything else (a backup, another
-    /// process). A home page can skip rebuilding when it's the same as
-    /// last time. Today's date is up to the app (a Reading entry's "day
-    /// 12" changes at midnight).
-    /// </summary>
+    /// <exception cref="CoreException"></exception>
+    BookInfo Book(string @bookId);
+    /// <exception cref="CoreException"></exception>
+    HistoryLine[] BookHistory(string @userId, string @bookId, DateFormat @dateFormat, int @utcOffsetMinutes);
     /// <exception cref="CoreException"></exception>
     ulong ChangeToken();
-    /// <summary>
-    /// Call when the app quits: folds the write-ahead log back into the
-    /// journal file. Safe to call twice, and the journal stays usable, so
-    /// a last autosave after it still lands.
-    /// </summary>
     /// <exception cref="CoreException"></exception>
     void Close();
-    /// <summary>
-    /// Makes a profile. `email` is optional (blank means none). A bad email
-    /// is refused before anything is made.
-    /// </summary>
     /// <exception cref="CoreException"></exception>
     Profile CreateProfile(string @name, string? @email);
-    /// <summary>
-    /// The folder the journal lives in.
-    /// </summary>
     string DataDir();
-    /// <summary>
-    /// Deletes a profile with its settings and entries. Books stay, since
-    /// other profiles may have them. There's no undo: apps ask first.
-    /// </summary>
     /// <exception cref="CoreException"></exception>
     void DeleteProfile(string @userId);
-    /// <summary>
-    /// One entry, with its book: the book page and the writing page.
-    /// </summary>
+    /// <exception cref="CoreException"></exception>
+    BookInfo EditBook(string @userId, string @bookId, BookEdit @edit);
     /// <exception cref="CoreException"></exception>
     EntryDetail Entry(string @summaryId);
-    /// <summary>
-    /// The profile's latest entry for a book, if it has one: after picking
-    /// a search result, "open my entry" or "read it again".
-    /// </summary>
     /// <exception cref="CoreException"></exception>
     string? ExistingEntry(string @userId, string @bookId);
-    /// <summary>
-    /// Writes each of the profile's entries as a Markdown file into a
-    /// "Bookshelf summaries" folder inside `parent_dir` (an absolute path
-    /// to an existing folder). Files already there are never overwritten.
-    /// </summary>
     /// <exception cref="CoreException"></exception>
     ExportResult ExportMarkdown(string @userId, string @parentDir);
-    /// <summary>
-    /// Every profile, by name.
-    /// </summary>
+    /// <exception cref="CoreException"></exception>
+    SourceMatch? FindSourceMatch(string @userId, string @bookId, BookSource @source);
     /// <exception cref="CoreException"></exception>
     Profile[] Profiles();
-    /// <summary>
-    /// Logs another reading of the entry's book: a new entry on the
-    /// Reading shelf, started today (local). Returns its id.
-    /// </summary>
     /// <exception cref="CoreException"></exception>
     string ReadAgain(string @summaryId);
-    /// <summary>
-    /// Removes an entry right away. Keep the result to offer "Undo" with
-    /// `restore_entry`.
-    /// </summary>
     /// <exception cref="CoreException"></exception>
     RemovedEntry RemoveEntry(string @summaryId);
-    /// <summary>
-    /// Renames a profile. Names are unique.
-    /// </summary>
     /// <exception cref="CoreException"></exception>
     Profile RenameProfile(string @userId, string @name);
-    /// <summary>
-    /// The last resort when `save_body` fails: writes the text to
-    /// `<data dir>/recovery/<title>-<time>.md` so it isn't lost, and
-    /// returns that file's path to tell the user.
-    /// </summary>
     /// <exception cref="CoreException"></exception>
     string RescueBody(string @title, string @body);
-    /// <summary>
-    /// Puts a removed entry back exactly as it was. Restoring one that's
-    /// already back does nothing, so a double-clicked Undo is harmless.
-    /// </summary>
     /// <exception cref="CoreException"></exception>
     void RestoreEntry(RemovedEntry @removed);
-    /// <summary>
-    /// Saves the writing page's text (autosave, and Save now). Line ends
-    /// are stored as `\n`, whatever the text view uses (`\r` in WinUI's
-    /// RichEditBox, `\r\n` from a paste).
-    /// </summary>
     /// <exception cref="CoreException"></exception>
     SaveResult SaveBody(string @summaryId, string @body);
-    /// <summary>
-    /// Saves a picked search result as a book (the same book again if it
-    /// was saved before), fetching its description and downloading its
-    /// cover. Neither of those failing fails the save. Add it to a shelf
-    /// with `add_to_shelf`, after `existing_entry`.
-    /// </summary>
     /// <exception cref="CoreException"></exception>
     BookInfo SaveSearchResult(string @userId, SearchResult @result);
-    /// <summary>
-    /// Searches Open Library (a network call; nothing is saved). Requests
-    /// carry the profile's contact email, if it set one.
-    /// </summary>
     /// <exception cref="CoreException"></exception>
-    SearchResult[] SearchBooks(string @userId, string @query);
-    /// <summary>
-    /// A search result's cover (its `cover_id`), small, for the result
-    /// list: the image file's bytes (a JPEG about 180 pixels wide, checked
-    /// to be a picture of a sensible size), or `None` if Open Library has
-    /// no cover. A network call, made without the journal's lock: call it
-    /// off the UI thread, a few at a time (more wait their turn). Answers
-    /// are kept in memory while the journal is open.
-    /// </summary>
+    BookSearch SearchBooks(string @userId, string @query, SearchBy @by, BookSource[] @sources);
     /// <exception cref="CoreException"></exception>
     byte[]? SearchCoverThumbnail(string @userId, long @coverId);
-    /// <summary>
-    /// Keeps backups in `folder` (an absolute path to an existing folder)
-    /// from now on, or in the default folder again with `None`. Follow it
-    /// with `back_up_now` so the new place has a copy right away.
-    /// </summary>
+    /// <exception cref="CoreException"></exception>
+    BookSource[] SearchSources(string @userId);
+    /// <exception cref="CoreException"></exception>
+    byte[]? SearchThumbnail(string @userId, string @url);
     /// <exception cref="CoreException"></exception>
     void SetBackupFolder(string? @folder);
-    /// <summary>
-    /// Sets (or clears, with `None`) when reading started and finished,
-    /// as `YYYY-MM-DD`. Finishing before starting is refused. The entry
-    /// moves shelf to match; the result says where it is now.
-    /// </summary>
     /// <exception cref="CoreException"></exception>
     EntryDetail SetDates(string @summaryId, string? @started, string? @finished);
-    /// <summary>
-    /// Sets or clears (`None` or blank) a profile's contact email.
-    /// </summary>
     /// <exception cref="CoreException"></exception>
     Profile SetProfileEmail(string @userId, string? @email);
-    /// <summary>
-    /// A profile's settings.
-    /// </summary>
+    /// <exception cref="CoreException"></exception>
+    void SetSearchSources(string @userId, BookSource[] @sources);
     /// <exception cref="CoreException"></exception>
     ProfileSettings Settings(string @userId);
-    /// <summary>
-    /// One shelf of the home page, laid out. `today` is the local date
-    /// (`YYYY-MM-DD`) and `utc_offset_minutes` the local offset from UTC
-    /// right now (UTC+2 is 120): the "day 12" of a Reading entry counts
-    /// from `today`, and an Eventually entry's "Added" date is the day it
-    /// was added at that offset. Passing them in keeps the core off the
-    /// system clock, so a shelf drawn just before midnight and its refresh
-    /// agree, and tests can pick the day.
-    /// </summary>
     /// <exception cref="CoreException"></exception>
     ShelfView Shelf(string @userId, Shelf @shelf, string @today, int @utcOffsetMinutes);
-    /// <summary>
-    /// Saves a profile's settings (the profile is `settings.user_id`).
-    /// </summary>
+    /// <exception cref="CoreException"></exception>
+    SearchHandle StartSearch(string @userId, string @query, SearchBy @by, BookSource[] @sources);
     /// <exception cref="CoreException"></exception>
     void UpdateSettings(ProfileSettings @settings);
 }
-/// <summary>
-/// One open journal: the database, its folder and the Open Library client.
-/// </summary>
 public class Journal : IJournal, IDisposable {
     protected ulong pointer;
     private int _wasDestroyed = 0;
@@ -3495,11 +4243,15 @@ public class Journal : IJournal, IDisposable {
     }
 
     
-    /// <summary>
-    /// Puts a saved book on one of the profile's shelves, dated today
-    /// (local): Reading starts today, Finished finishes today, Eventually
-    /// has no dates. Returns the new entry's id.
-    /// </summary>
+    /// <exception cref="CoreException"></exception>
+    public BookInfo AddBook(string @userId, BookEdit @edit) {
+        return CallWithPointer(thisPtr => FfiConverterTypeBookInfo.INSTANCE.Lift(
+    _UniffiHelpers.RustCallWithError(FfiConverterTypeCoreError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_bookshelf_ffi_fn_method_journal_add_book(thisPtr, FfiConverterString.INSTANCE.Lower(@userId), FfiConverterTypeBookEdit.INSTANCE.Lower(@edit), ref _status)
+)));
+    }
+    
+    
     /// <exception cref="CoreException"></exception>
     public string AddToShelf(string @userId, string @bookId, Shelf @shelf) {
         return CallWithPointer(thisPtr => FfiConverterString.INSTANCE.Lift(
@@ -3509,12 +4261,15 @@ public class Journal : IJournal, IDisposable {
     }
     
     
-    /// <summary>
-    /// Makes today's backup if there isn't one yet, and drops all but the
-    /// newest few. Returns the new file, or `None` if today's was already
-    /// made. Uses a connection of its own, never the journal's lock, so
-    /// call it at startup without holding anything up.
-    /// </summary>
+    /// <exception cref="CoreException"></exception>
+    public BookInfo ApplySourceMatch(string @userId, SourceMatch @matched, BookField[] @fields) {
+        return CallWithPointer(thisPtr => FfiConverterTypeBookInfo.INSTANCE.Lift(
+    _UniffiHelpers.RustCallWithError(FfiConverterTypeCoreError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_bookshelf_ffi_fn_method_journal_apply_source_match(thisPtr, FfiConverterString.INSTANCE.Lower(@userId), FfiConverterTypeSourceMatch.INSTANCE.Lower(@matched), FfiConverterSequenceTypeBookField.INSTANCE.Lower(@fields), ref _status)
+)));
+    }
+    
+    
     /// <exception cref="CoreException"></exception>
     public string? BackUpNow() {
         return CallWithPointer(thisPtr => FfiConverterOptionalString.INSTANCE.Lift(
@@ -3524,10 +4279,6 @@ public class Journal : IJournal, IDisposable {
     }
     
     
-    /// <summary>
-    /// Where backups go and the newest one's date. Looks at the backup
-    /// folder without taking the journal's lock: it may be a slow drive.
-    /// </summary>
     /// <exception cref="CoreException"></exception>
     public BackupStatus BackupStatus() {
         return CallWithPointer(thisPtr => FfiConverterTypeBackupStatus.INSTANCE.Lift(
@@ -3537,13 +4288,24 @@ public class Journal : IJournal, IDisposable {
     }
     
     
-    /// <summary>
-    /// A number that changes whenever the journal does: writes through
-    /// this object and writes by anything else (a backup, another
-    /// process). A home page can skip rebuilding when it's the same as
-    /// last time. Today's date is up to the app (a Reading entry's "day
-    /// 12" changes at midnight).
-    /// </summary>
+    /// <exception cref="CoreException"></exception>
+    public BookInfo Book(string @bookId) {
+        return CallWithPointer(thisPtr => FfiConverterTypeBookInfo.INSTANCE.Lift(
+    _UniffiHelpers.RustCallWithError(FfiConverterTypeCoreError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_bookshelf_ffi_fn_method_journal_book(thisPtr, FfiConverterString.INSTANCE.Lower(@bookId), ref _status)
+)));
+    }
+    
+    
+    /// <exception cref="CoreException"></exception>
+    public HistoryLine[] BookHistory(string @userId, string @bookId, DateFormat @dateFormat, int @utcOffsetMinutes) {
+        return CallWithPointer(thisPtr => FfiConverterSequenceTypeHistoryLine.INSTANCE.Lift(
+    _UniffiHelpers.RustCallWithError(FfiConverterTypeCoreError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_bookshelf_ffi_fn_method_journal_book_history(thisPtr, FfiConverterString.INSTANCE.Lower(@userId), FfiConverterString.INSTANCE.Lower(@bookId), FfiConverterTypeDateFormat.INSTANCE.Lower(@dateFormat), FfiConverterInt32.INSTANCE.Lower(@utcOffsetMinutes), ref _status)
+)));
+    }
+    
+    
     /// <exception cref="CoreException"></exception>
     public ulong ChangeToken() {
         return CallWithPointer(thisPtr => FfiConverterUInt64.INSTANCE.Lift(
@@ -3553,11 +4315,6 @@ public class Journal : IJournal, IDisposable {
     }
     
     
-    /// <summary>
-    /// Call when the app quits: folds the write-ahead log back into the
-    /// journal file. Safe to call twice, and the journal stays usable, so
-    /// a last autosave after it still lands.
-    /// </summary>
     /// <exception cref="CoreException"></exception>
     public void Close() {
         CallWithPointer(thisPtr =>
@@ -3568,10 +4325,6 @@ public class Journal : IJournal, IDisposable {
     
     
     
-    /// <summary>
-    /// Makes a profile. `email` is optional (blank means none). A bad email
-    /// is refused before anything is made.
-    /// </summary>
     /// <exception cref="CoreException"></exception>
     public Profile CreateProfile(string @name, string? @email) {
         return CallWithPointer(thisPtr => FfiConverterTypeProfile.INSTANCE.Lift(
@@ -3581,9 +4334,6 @@ public class Journal : IJournal, IDisposable {
     }
     
     
-    /// <summary>
-    /// The folder the journal lives in.
-    /// </summary>
     public string DataDir() {
         return CallWithPointer(thisPtr => FfiConverterString.INSTANCE.Lift(
     _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
@@ -3592,10 +4342,6 @@ public class Journal : IJournal, IDisposable {
     }
     
     
-    /// <summary>
-    /// Deletes a profile with its settings and entries. Books stay, since
-    /// other profiles may have them. There's no undo: apps ask first.
-    /// </summary>
     /// <exception cref="CoreException"></exception>
     public void DeleteProfile(string @userId) {
         CallWithPointer(thisPtr =>
@@ -3606,9 +4352,15 @@ public class Journal : IJournal, IDisposable {
     
     
     
-    /// <summary>
-    /// One entry, with its book: the book page and the writing page.
-    /// </summary>
+    /// <exception cref="CoreException"></exception>
+    public BookInfo EditBook(string @userId, string @bookId, BookEdit @edit) {
+        return CallWithPointer(thisPtr => FfiConverterTypeBookInfo.INSTANCE.Lift(
+    _UniffiHelpers.RustCallWithError(FfiConverterTypeCoreError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_bookshelf_ffi_fn_method_journal_edit_book(thisPtr, FfiConverterString.INSTANCE.Lower(@userId), FfiConverterString.INSTANCE.Lower(@bookId), FfiConverterTypeBookEdit.INSTANCE.Lower(@edit), ref _status)
+)));
+    }
+    
+    
     /// <exception cref="CoreException"></exception>
     public EntryDetail Entry(string @summaryId) {
         return CallWithPointer(thisPtr => FfiConverterTypeEntryDetail.INSTANCE.Lift(
@@ -3618,10 +4370,6 @@ public class Journal : IJournal, IDisposable {
     }
     
     
-    /// <summary>
-    /// The profile's latest entry for a book, if it has one: after picking
-    /// a search result, "open my entry" or "read it again".
-    /// </summary>
     /// <exception cref="CoreException"></exception>
     public string? ExistingEntry(string @userId, string @bookId) {
         return CallWithPointer(thisPtr => FfiConverterOptionalString.INSTANCE.Lift(
@@ -3631,11 +4379,6 @@ public class Journal : IJournal, IDisposable {
     }
     
     
-    /// <summary>
-    /// Writes each of the profile's entries as a Markdown file into a
-    /// "Bookshelf summaries" folder inside `parent_dir` (an absolute path
-    /// to an existing folder). Files already there are never overwritten.
-    /// </summary>
     /// <exception cref="CoreException"></exception>
     public ExportResult ExportMarkdown(string @userId, string @parentDir) {
         return CallWithPointer(thisPtr => FfiConverterTypeExportResult.INSTANCE.Lift(
@@ -3645,9 +4388,15 @@ public class Journal : IJournal, IDisposable {
     }
     
     
-    /// <summary>
-    /// Every profile, by name.
-    /// </summary>
+    /// <exception cref="CoreException"></exception>
+    public SourceMatch? FindSourceMatch(string @userId, string @bookId, BookSource @source) {
+        return CallWithPointer(thisPtr => FfiConverterOptionalTypeSourceMatch.INSTANCE.Lift(
+    _UniffiHelpers.RustCallWithError(FfiConverterTypeCoreError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_bookshelf_ffi_fn_method_journal_find_source_match(thisPtr, FfiConverterString.INSTANCE.Lower(@userId), FfiConverterString.INSTANCE.Lower(@bookId), FfiConverterTypeBookSource.INSTANCE.Lower(@source), ref _status)
+)));
+    }
+    
+    
     /// <exception cref="CoreException"></exception>
     public Profile[] Profiles() {
         return CallWithPointer(thisPtr => FfiConverterSequenceTypeProfile.INSTANCE.Lift(
@@ -3657,10 +4406,6 @@ public class Journal : IJournal, IDisposable {
     }
     
     
-    /// <summary>
-    /// Logs another reading of the entry's book: a new entry on the
-    /// Reading shelf, started today (local). Returns its id.
-    /// </summary>
     /// <exception cref="CoreException"></exception>
     public string ReadAgain(string @summaryId) {
         return CallWithPointer(thisPtr => FfiConverterString.INSTANCE.Lift(
@@ -3670,10 +4415,6 @@ public class Journal : IJournal, IDisposable {
     }
     
     
-    /// <summary>
-    /// Removes an entry right away. Keep the result to offer "Undo" with
-    /// `restore_entry`.
-    /// </summary>
     /// <exception cref="CoreException"></exception>
     public RemovedEntry RemoveEntry(string @summaryId) {
         return CallWithPointer(thisPtr => FfiConverterTypeRemovedEntry.INSTANCE.Lift(
@@ -3683,9 +4424,6 @@ public class Journal : IJournal, IDisposable {
     }
     
     
-    /// <summary>
-    /// Renames a profile. Names are unique.
-    /// </summary>
     /// <exception cref="CoreException"></exception>
     public Profile RenameProfile(string @userId, string @name) {
         return CallWithPointer(thisPtr => FfiConverterTypeProfile.INSTANCE.Lift(
@@ -3695,11 +4433,6 @@ public class Journal : IJournal, IDisposable {
     }
     
     
-    /// <summary>
-    /// The last resort when `save_body` fails: writes the text to
-    /// `<data dir>/recovery/<title>-<time>.md` so it isn't lost, and
-    /// returns that file's path to tell the user.
-    /// </summary>
     /// <exception cref="CoreException"></exception>
     public string RescueBody(string @title, string @body) {
         return CallWithPointer(thisPtr => FfiConverterString.INSTANCE.Lift(
@@ -3709,10 +4442,6 @@ public class Journal : IJournal, IDisposable {
     }
     
     
-    /// <summary>
-    /// Puts a removed entry back exactly as it was. Restoring one that's
-    /// already back does nothing, so a double-clicked Undo is harmless.
-    /// </summary>
     /// <exception cref="CoreException"></exception>
     public void RestoreEntry(RemovedEntry @removed) {
         CallWithPointer(thisPtr =>
@@ -3723,11 +4452,6 @@ public class Journal : IJournal, IDisposable {
     
     
     
-    /// <summary>
-    /// Saves the writing page's text (autosave, and Save now). Line ends
-    /// are stored as `\n`, whatever the text view uses (`\r` in WinUI's
-    /// RichEditBox, `\r\n` from a paste).
-    /// </summary>
     /// <exception cref="CoreException"></exception>
     public SaveResult SaveBody(string @summaryId, string @body) {
         return CallWithPointer(thisPtr => FfiConverterTypeSaveResult.INSTANCE.Lift(
@@ -3737,12 +4461,6 @@ public class Journal : IJournal, IDisposable {
     }
     
     
-    /// <summary>
-    /// Saves a picked search result as a book (the same book again if it
-    /// was saved before), fetching its description and downloading its
-    /// cover. Neither of those failing fails the save. Add it to a shelf
-    /// with `add_to_shelf`, after `existing_entry`.
-    /// </summary>
     /// <exception cref="CoreException"></exception>
     public BookInfo SaveSearchResult(string @userId, SearchResult @result) {
         return CallWithPointer(thisPtr => FfiConverterTypeBookInfo.INSTANCE.Lift(
@@ -3752,27 +4470,15 @@ public class Journal : IJournal, IDisposable {
     }
     
     
-    /// <summary>
-    /// Searches Open Library (a network call; nothing is saved). Requests
-    /// carry the profile's contact email, if it set one.
-    /// </summary>
     /// <exception cref="CoreException"></exception>
-    public SearchResult[] SearchBooks(string @userId, string @query) {
-        return CallWithPointer(thisPtr => FfiConverterSequenceTypeSearchResult.INSTANCE.Lift(
+    public BookSearch SearchBooks(string @userId, string @query, SearchBy @by, BookSource[] @sources) {
+        return CallWithPointer(thisPtr => FfiConverterTypeBookSearch.INSTANCE.Lift(
     _UniffiHelpers.RustCallWithError(FfiConverterTypeCoreError.INSTANCE, (ref UniffiRustCallStatus _status) =>
-    _UniFFILib.uniffi_bookshelf_ffi_fn_method_journal_search_books(thisPtr, FfiConverterString.INSTANCE.Lower(@userId), FfiConverterString.INSTANCE.Lower(@query), ref _status)
+    _UniFFILib.uniffi_bookshelf_ffi_fn_method_journal_search_books(thisPtr, FfiConverterString.INSTANCE.Lower(@userId), FfiConverterString.INSTANCE.Lower(@query), FfiConverterTypeSearchBy.INSTANCE.Lower(@by), FfiConverterSequenceTypeBookSource.INSTANCE.Lower(@sources), ref _status)
 )));
     }
     
     
-    /// <summary>
-    /// A search result's cover (its `cover_id`), small, for the result
-    /// list: the image file's bytes (a JPEG about 180 pixels wide, checked
-    /// to be a picture of a sensible size), or `None` if Open Library has
-    /// no cover. A network call, made without the journal's lock: call it
-    /// off the UI thread, a few at a time (more wait their turn). Answers
-    /// are kept in memory while the journal is open.
-    /// </summary>
     /// <exception cref="CoreException"></exception>
     public byte[]? SearchCoverThumbnail(string @userId, long @coverId) {
         return CallWithPointer(thisPtr => FfiConverterOptionalByteArray.INSTANCE.Lift(
@@ -3782,11 +4488,24 @@ public class Journal : IJournal, IDisposable {
     }
     
     
-    /// <summary>
-    /// Keeps backups in `folder` (an absolute path to an existing folder)
-    /// from now on, or in the default folder again with `None`. Follow it
-    /// with `back_up_now` so the new place has a copy right away.
-    /// </summary>
+    /// <exception cref="CoreException"></exception>
+    public BookSource[] SearchSources(string @userId) {
+        return CallWithPointer(thisPtr => FfiConverterSequenceTypeBookSource.INSTANCE.Lift(
+    _UniffiHelpers.RustCallWithError(FfiConverterTypeCoreError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_bookshelf_ffi_fn_method_journal_search_sources(thisPtr, FfiConverterString.INSTANCE.Lower(@userId), ref _status)
+)));
+    }
+    
+    
+    /// <exception cref="CoreException"></exception>
+    public byte[]? SearchThumbnail(string @userId, string @url) {
+        return CallWithPointer(thisPtr => FfiConverterOptionalByteArray.INSTANCE.Lift(
+    _UniffiHelpers.RustCallWithError(FfiConverterTypeCoreError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_bookshelf_ffi_fn_method_journal_search_thumbnail(thisPtr, FfiConverterString.INSTANCE.Lower(@userId), FfiConverterString.INSTANCE.Lower(@url), ref _status)
+)));
+    }
+    
+    
     /// <exception cref="CoreException"></exception>
     public void SetBackupFolder(string? @folder) {
         CallWithPointer(thisPtr =>
@@ -3797,11 +4516,6 @@ public class Journal : IJournal, IDisposable {
     
     
     
-    /// <summary>
-    /// Sets (or clears, with `None`) when reading started and finished,
-    /// as `YYYY-MM-DD`. Finishing before starting is refused. The entry
-    /// moves shelf to match; the result says where it is now.
-    /// </summary>
     /// <exception cref="CoreException"></exception>
     public EntryDetail SetDates(string @summaryId, string? @started, string? @finished) {
         return CallWithPointer(thisPtr => FfiConverterTypeEntryDetail.INSTANCE.Lift(
@@ -3811,9 +4525,6 @@ public class Journal : IJournal, IDisposable {
     }
     
     
-    /// <summary>
-    /// Sets or clears (`None` or blank) a profile's contact email.
-    /// </summary>
     /// <exception cref="CoreException"></exception>
     public Profile SetProfileEmail(string @userId, string? @email) {
         return CallWithPointer(thisPtr => FfiConverterTypeProfile.INSTANCE.Lift(
@@ -3823,9 +4534,16 @@ public class Journal : IJournal, IDisposable {
     }
     
     
-    /// <summary>
-    /// A profile's settings.
-    /// </summary>
+    /// <exception cref="CoreException"></exception>
+    public void SetSearchSources(string @userId, BookSource[] @sources) {
+        CallWithPointer(thisPtr =>
+    _UniffiHelpers.RustCallWithError(FfiConverterTypeCoreError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_bookshelf_ffi_fn_method_journal_set_search_sources(thisPtr, FfiConverterString.INSTANCE.Lower(@userId), FfiConverterSequenceTypeBookSource.INSTANCE.Lower(@sources), ref _status)
+));
+    }
+    
+    
+    
     /// <exception cref="CoreException"></exception>
     public ProfileSettings Settings(string @userId) {
         return CallWithPointer(thisPtr => FfiConverterTypeProfileSettings.INSTANCE.Lift(
@@ -3835,15 +4553,6 @@ public class Journal : IJournal, IDisposable {
     }
     
     
-    /// <summary>
-    /// One shelf of the home page, laid out. `today` is the local date
-    /// (`YYYY-MM-DD`) and `utc_offset_minutes` the local offset from UTC
-    /// right now (UTC+2 is 120): the "day 12" of a Reading entry counts
-    /// from `today`, and an Eventually entry's "Added" date is the day it
-    /// was added at that offset. Passing them in keeps the core off the
-    /// system clock, so a shelf drawn just before midnight and its refresh
-    /// agree, and tests can pick the day.
-    /// </summary>
     /// <exception cref="CoreException"></exception>
     public ShelfView Shelf(string @userId, Shelf @shelf, string @today, int @utcOffsetMinutes) {
         return CallWithPointer(thisPtr => FfiConverterTypeShelfView.INSTANCE.Lift(
@@ -3853,9 +4562,15 @@ public class Journal : IJournal, IDisposable {
     }
     
     
-    /// <summary>
-    /// Saves a profile's settings (the profile is `settings.user_id`).
-    /// </summary>
+    /// <exception cref="CoreException"></exception>
+    public SearchHandle StartSearch(string @userId, string @query, SearchBy @by, BookSource[] @sources) {
+        return CallWithPointer(thisPtr => FfiConverterTypeSearchHandle.INSTANCE.Lift(
+    _UniffiHelpers.RustCallWithError(FfiConverterTypeCoreError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_bookshelf_ffi_fn_method_journal_start_search(thisPtr, FfiConverterString.INSTANCE.Lower(@userId), FfiConverterString.INSTANCE.Lower(@query), FfiConverterTypeSearchBy.INSTANCE.Lower(@by), FfiConverterSequenceTypeBookSource.INSTANCE.Lower(@sources), ref _status)
+)));
+    }
+    
+    
     /// <exception cref="CoreException"></exception>
     public void UpdateSettings(ProfileSettings @settings) {
         CallWithPointer(thisPtr =>
@@ -3868,10 +4583,6 @@ public class Journal : IJournal, IDisposable {
     
 
     
-    /// <summary>
-    /// Opens (or creates) the journal in `dir`, an absolute path. Tests
-    /// and previews use this with a folder of their own.
-    /// </summary>
     /// <exception cref="CoreException"></exception>
     public static Journal OpenAt(string @dir) {
         return new Journal(
@@ -3880,10 +4591,6 @@ public class Journal : IJournal, IDisposable {
 ));
     }
     
-    /// <summary>
-    /// Opens (or creates) this platform's journal: Application Support on
-    /// macOS, `%LOCALAPPDATA%` on Windows. A preview build has its own.
-    /// </summary>
     /// <exception cref="CoreException"></exception>
     public static Journal OpenDefault(Channel @channel) {
         return new Journal(
@@ -3921,28 +4628,10 @@ class FfiConverterTypeJournal: FfiConverter<Journal, ulong> {
 
 
 
-/// <summary>
-/// An entry that was just removed, kept whole (same id, dates and text) so
-/// `Journal::restore_entry` can put it back: the "Undo" on the removal
-/// notice. Opaque, so what was written stays inside the core. (No `Debug`,
-/// so the text can't end up in a log by accident.)
-/// </summary>
 public interface IRemovedEntry {
-    /// <summary>
-    /// The removed entry's id.
-    /// </summary>
     string SummaryId();
-    /// <summary>
-    /// The book's title, for "Removed “Dune”".
-    /// </summary>
     string Title();
 }
-/// <summary>
-/// An entry that was just removed, kept whole (same id, dates and text) so
-/// `Journal::restore_entry` can put it back: the "Undo" on the removal
-/// notice. Opaque, so what was written stays inside the core. (No `Debug`,
-/// so the text can't end up in a log by accident.)
-/// </summary>
 public class RemovedEntry : IRemovedEntry, IDisposable {
     protected ulong pointer;
     private int _wasDestroyed = 0;
@@ -4032,9 +4721,6 @@ public class RemovedEntry : IRemovedEntry, IDisposable {
     }
 
     
-    /// <summary>
-    /// The removed entry's id.
-    /// </summary>
     public string SummaryId() {
         return CallWithPointer(thisPtr => FfiConverterString.INSTANCE.Lift(
     _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
@@ -4043,9 +4729,6 @@ public class RemovedEntry : IRemovedEntry, IDisposable {
     }
     
     
-    /// <summary>
-    /// The book's title, for "Removed “Dune”".
-    /// </summary>
     public string Title() {
         return CallWithPointer(thisPtr => FfiConverterString.INSTANCE.Lift(
     _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
@@ -4084,23 +4767,305 @@ class FfiConverterTypeRemovedEntry: FfiConverter<RemovedEntry, ulong> {
 
 
 
-/// <summary>
-/// One of the accent colors offered in Settings.
-/// </summary>
-/// <param name="Name">
-/// Its name ("Teal"), for accessibility labels.
-/// </param>
-/// <param name="Hex">
-/// `#rrggbb`.
-/// </param>
+public interface ISearchHandle {
+    void Cancel();
+    bool IsFinished();
+    BookSearch Latest();
+    BookSearch? NextUpdate();
+}
+public class SearchHandle : ISearchHandle, IDisposable {
+    protected ulong pointer;
+    private int _wasDestroyed = 0;
+    private long _callCounter = 1;
+
+    public SearchHandle(ulong pointer) {
+        this.pointer = pointer;
+    }
+
+    ~SearchHandle() {
+        Destroy();
+    }
+
+    protected void FreeRustArcPtr() {
+        _UniffiHelpers.RustCall((ref UniffiRustCallStatus status) => {
+            _UniFFILib.uniffi_bookshelf_ffi_fn_free_searchhandle(this.pointer, ref status);
+        });
+    }
+
+    protected ulong CloneRustArcPtr() {
+        return _UniffiHelpers.RustCall((ref UniffiRustCallStatus status) => {
+            return _UniFFILib.uniffi_bookshelf_ffi_fn_clone_searchhandle(this.pointer, ref status);
+        });
+    }
+
+    public void Destroy()
+    {
+        // Only allow a single call to this method.
+        if (Interlocked.CompareExchange(ref _wasDestroyed, 1, 0) == 0)
+        {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (Interlocked.Decrement(ref _callCounter) == 0)
+            {
+                FreeRustArcPtr();
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        Destroy();
+        GC.SuppressFinalize(this); // Suppress finalization to avoid unnecessary GC overhead.
+    }
+
+    private void IncrementCallCounter() 
+    {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        long count;
+        do
+        {
+            count = Interlocked.Read(ref _callCounter);
+            if (count == 0L) throw new System.ObjectDisposedException(String.Format("'{0}' object has already been destroyed", this.GetType().Name));
+            if (count == long.MaxValue) throw new System.OverflowException(String.Format("'{0}' call counter would overflow", this.GetType().Name));
+
+        } while (Interlocked.CompareExchange(ref _callCounter, count + 1, count) != count);
+    }
+
+    private void DecrementCallCounter() 
+    {
+        // This decrement always matches the increment we performed above.
+        if (Interlocked.Decrement(ref _callCounter) == 0) {
+            FreeRustArcPtr();
+        }
+    }
+
+    internal void CallWithPointer(Action<ulong> action)
+    {
+        IncrementCallCounter();
+        try {
+            action(CloneRustArcPtr());
+        }
+        finally {
+            DecrementCallCounter();
+        }
+    }
+
+    internal T CallWithPointer<T>(Func<ulong, T> func)
+    {   
+        IncrementCallCounter();
+        try {
+            return func(CloneRustArcPtr());
+        }
+        finally {
+            DecrementCallCounter();
+        }
+    }
+
+    
+    public void Cancel() {
+        CallWithPointer(thisPtr =>
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_bookshelf_ffi_fn_method_searchhandle_cancel(thisPtr,  ref _status)
+));
+    }
+    
+    
+    
+    public bool IsFinished() {
+        return CallWithPointer(thisPtr => FfiConverterBoolean.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_bookshelf_ffi_fn_method_searchhandle_is_finished(thisPtr,  ref _status)
+)));
+    }
+    
+    
+    public BookSearch Latest() {
+        return CallWithPointer(thisPtr => FfiConverterTypeBookSearch.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_bookshelf_ffi_fn_method_searchhandle_latest(thisPtr,  ref _status)
+)));
+    }
+    
+    
+    public BookSearch? NextUpdate() {
+        return CallWithPointer(thisPtr => FfiConverterOptionalTypeBookSearch.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_bookshelf_ffi_fn_method_searchhandle_next_update(thisPtr,  ref _status)
+)));
+    }
+    
+    
+
+    
+}
+class FfiConverterTypeSearchHandle: FfiConverter<SearchHandle, ulong> {
+    public static FfiConverterTypeSearchHandle INSTANCE = new FfiConverterTypeSearchHandle();
+
+
+    public override ulong Lower(SearchHandle value) {
+        return value.CallWithPointer(thisPtr => thisPtr);
+    }
+
+    public override SearchHandle Lift(ulong value) {
+        return new SearchHandle(value);
+    }
+
+    public override SearchHandle Read(BigEndianStream stream) {
+        return Lift(stream.ReadULong());
+    }
+
+    public override int AllocationSize(SearchHandle value) {
+        return 8;
+    }
+
+    public override void Write(SearchHandle value, BigEndianStream stream) {
+        stream.WriteULong(Lower(value));
+    }
+}
+
+
+
+public interface ISourceMatch {
+    BookComparison Comparison();
+    BookField[] EditsAmong(BookField[] @fields);
+}
+public class SourceMatch : ISourceMatch, IDisposable {
+    protected ulong pointer;
+    private int _wasDestroyed = 0;
+    private long _callCounter = 1;
+
+    public SourceMatch(ulong pointer) {
+        this.pointer = pointer;
+    }
+
+    ~SourceMatch() {
+        Destroy();
+    }
+
+    protected void FreeRustArcPtr() {
+        _UniffiHelpers.RustCall((ref UniffiRustCallStatus status) => {
+            _UniFFILib.uniffi_bookshelf_ffi_fn_free_sourcematch(this.pointer, ref status);
+        });
+    }
+
+    protected ulong CloneRustArcPtr() {
+        return _UniffiHelpers.RustCall((ref UniffiRustCallStatus status) => {
+            return _UniFFILib.uniffi_bookshelf_ffi_fn_clone_sourcematch(this.pointer, ref status);
+        });
+    }
+
+    public void Destroy()
+    {
+        // Only allow a single call to this method.
+        if (Interlocked.CompareExchange(ref _wasDestroyed, 1, 0) == 0)
+        {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (Interlocked.Decrement(ref _callCounter) == 0)
+            {
+                FreeRustArcPtr();
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        Destroy();
+        GC.SuppressFinalize(this); // Suppress finalization to avoid unnecessary GC overhead.
+    }
+
+    private void IncrementCallCounter() 
+    {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        long count;
+        do
+        {
+            count = Interlocked.Read(ref _callCounter);
+            if (count == 0L) throw new System.ObjectDisposedException(String.Format("'{0}' object has already been destroyed", this.GetType().Name));
+            if (count == long.MaxValue) throw new System.OverflowException(String.Format("'{0}' call counter would overflow", this.GetType().Name));
+
+        } while (Interlocked.CompareExchange(ref _callCounter, count + 1, count) != count);
+    }
+
+    private void DecrementCallCounter() 
+    {
+        // This decrement always matches the increment we performed above.
+        if (Interlocked.Decrement(ref _callCounter) == 0) {
+            FreeRustArcPtr();
+        }
+    }
+
+    internal void CallWithPointer(Action<ulong> action)
+    {
+        IncrementCallCounter();
+        try {
+            action(CloneRustArcPtr());
+        }
+        finally {
+            DecrementCallCounter();
+        }
+    }
+
+    internal T CallWithPointer<T>(Func<ulong, T> func)
+    {   
+        IncrementCallCounter();
+        try {
+            return func(CloneRustArcPtr());
+        }
+        finally {
+            DecrementCallCounter();
+        }
+    }
+
+    
+    public BookComparison Comparison() {
+        return CallWithPointer(thisPtr => FfiConverterTypeBookComparison.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_bookshelf_ffi_fn_method_sourcematch_comparison(thisPtr,  ref _status)
+)));
+    }
+    
+    
+    public BookField[] EditsAmong(BookField[] @fields) {
+        return CallWithPointer(thisPtr => FfiConverterSequenceTypeBookField.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_bookshelf_ffi_fn_method_sourcematch_edits_among(thisPtr, FfiConverterSequenceTypeBookField.INSTANCE.Lower(@fields), ref _status)
+)));
+    }
+    
+    
+
+    
+}
+class FfiConverterTypeSourceMatch: FfiConverter<SourceMatch, ulong> {
+    public static FfiConverterTypeSourceMatch INSTANCE = new FfiConverterTypeSourceMatch();
+
+
+    public override ulong Lower(SourceMatch value) {
+        return value.CallWithPointer(thisPtr => thisPtr);
+    }
+
+    public override SourceMatch Lift(ulong value) {
+        return new SourceMatch(value);
+    }
+
+    public override SourceMatch Read(BigEndianStream stream) {
+        return Lift(stream.ReadULong());
+    }
+
+    public override int AllocationSize(SourceMatch value) {
+        return 8;
+    }
+
+    public override void Write(SourceMatch value, BigEndianStream stream) {
+        stream.WriteULong(Lower(value));
+    }
+}
+
+
+
 public record Accent (
-    /// <summary>
-    /// Its name ("Teal"), for accessibility labels.
-    /// </summary>
     string Name, 
-    /// <summary>
-    /// `#rrggbb`.
-    /// </summary>
     string Hex
 ) {
 }
@@ -4129,74 +5094,15 @@ class FfiConverterTypeAccent: FfiConverterRustBuffer<Accent> {
 
 
 
-/// <summary>
-/// Everything an app paints with one accent, as `#rrggbb`.
-/// </summary>
-/// <param name="Bg">
-/// Filled things: suggested buttons, the selected swatch, switches.
-/// </param>
-/// <param name="Fg">
-/// Text and icons on `bg`: near-black on light accents, else white.
-/// </param>
-/// <param name="Text">
-/// The accent as text (links) on the window background, lightened in
-/// dark mode and darkened in light mode so it reads.
-/// </param>
-/// <param name="Light1">
-/// WinUI's SystemAccentColorLight1: 25% toward white.
-/// </param>
-/// <param name="Light2">
-/// SystemAccentColorLight2: 50% toward white.
-/// </param>
-/// <param name="Light3">
-/// SystemAccentColorLight3: 75% toward white.
-/// </param>
-/// <param name="Dark1">
-/// SystemAccentColorDark1: 25% toward black.
-/// </param>
-/// <param name="Dark2">
-/// SystemAccentColorDark2: 50% toward black.
-/// </param>
-/// <param name="Dark3">
-/// SystemAccentColorDark3: 75% toward black.
-/// </param>
 public record AccentPalette (
-    /// <summary>
-    /// Filled things: suggested buttons, the selected swatch, switches.
-    /// </summary>
     string Bg, 
-    /// <summary>
-    /// Text and icons on `bg`: near-black on light accents, else white.
-    /// </summary>
     string Fg, 
-    /// <summary>
-    /// The accent as text (links) on the window background, lightened in
-    /// dark mode and darkened in light mode so it reads.
-    /// </summary>
     string Text, 
-    /// <summary>
-    /// WinUI's SystemAccentColorLight1: 25% toward white.
-    /// </summary>
     string Light1, 
-    /// <summary>
-    /// SystemAccentColorLight2: 50% toward white.
-    /// </summary>
     string Light2, 
-    /// <summary>
-    /// SystemAccentColorLight3: 75% toward white.
-    /// </summary>
     string Light3, 
-    /// <summary>
-    /// SystemAccentColorDark1: 25% toward black.
-    /// </summary>
     string Dark1, 
-    /// <summary>
-    /// SystemAccentColorDark2: 50% toward black.
-    /// </summary>
     string Dark2, 
-    /// <summary>
-    /// SystemAccentColorDark3: 75% toward black.
-    /// </summary>
     string Dark3
 ) {
 }
@@ -4246,46 +5152,11 @@ class FfiConverterTypeAccentPalette: FfiConverterRustBuffer<AccentPalette> {
 
 
 
-/// <summary>
-/// Where backups go, and how they're doing.
-/// </summary>
-/// <param name="Folder">
-/// The folder backups go to (absolute).
-/// </param>
-/// <param name="IsCustom">
-/// Whether that's a folder the user chose, rather than the default.
-/// </param>
-/// <param name="Available">
-/// Whether the folder is there right now. A chosen folder on a drive
-/// that's unplugged isn't, and backups wait until it's back.
-/// </param>
-/// <param name="Latest">
-/// The date of this journal's newest backup there, `YYYY-MM-DD`.
-/// </param>
-/// <param name="Keep">
-/// How many daily copies are kept.
-/// </param>
 public record BackupStatus (
-    /// <summary>
-    /// The folder backups go to (absolute).
-    /// </summary>
     string Folder, 
-    /// <summary>
-    /// Whether that's a folder the user chose, rather than the default.
-    /// </summary>
     bool IsCustom, 
-    /// <summary>
-    /// Whether the folder is there right now. A chosen folder on a drive
-    /// that's unplugged isn't, and backups wait until it's back.
-    /// </summary>
     bool Available, 
-    /// <summary>
-    /// The date of this journal's newest backup there, `YYYY-MM-DD`.
-    /// </summary>
     string? Latest, 
-    /// <summary>
-    /// How many daily copies are kept.
-    /// </summary>
     uint Keep
 ) {
 }
@@ -4323,80 +5194,157 @@ class FfiConverterTypeBackupStatus: FfiConverterRustBuffer<BackupStatus> {
 
 
 
-/// <summary>
-/// A saved book. Books are shared by every profile; entries are not.
-/// </summary>
-/// <param name="Id">
-/// The book's id.
-/// </param>
-/// <param name="Title">
-/// The title.
-/// </param>
-/// <param name="Subtitle">
-/// The subtitle, if any.
-/// </param>
-/// <param name="Author">
-/// The author.
-/// </param>
-/// <param name="Isbn">
-/// One ISBN.
-/// </param>
-/// <param name="Publisher">
-/// The publisher.
-/// </param>
-/// <param name="Description">
-/// The long description ("About this book").
-/// </param>
-/// <param name="PublishedDate">
-/// The year it was first published, as Open Library writes it.
-/// </param>
-/// <param name="PageCount">
-/// The typical page count.
-/// </param>
-/// <param name="CoverPath">
-/// The cover image's absolute path, if one was downloaded.
-/// </param>
-public record BookInfo (
-    /// <summary>
-    /// The book's id.
-    /// </summary>
-    string Id, 
-    /// <summary>
-    /// The title.
-    /// </summary>
+public record BookComparison (
+    string BookId, 
+    BookSource Source, 
+    string FoundTitle, 
+    FieldComparison[] Fields, 
+    bool HasChanges, 
+    string? IncomingCoverThumbnailUrl
+) {
+}
+
+class FfiConverterTypeBookComparison: FfiConverterRustBuffer<BookComparison> {
+    public static FfiConverterTypeBookComparison INSTANCE = new FfiConverterTypeBookComparison();
+
+    public override BookComparison Read(BigEndianStream stream) {
+        return new BookComparison(
+            BookId: FfiConverterString.INSTANCE.Read(stream),
+            Source: FfiConverterTypeBookSource.INSTANCE.Read(stream),
+            FoundTitle: FfiConverterString.INSTANCE.Read(stream),
+            Fields: FfiConverterSequenceTypeFieldComparison.INSTANCE.Read(stream),
+            HasChanges: FfiConverterBoolean.INSTANCE.Read(stream),
+            IncomingCoverThumbnailUrl: FfiConverterOptionalString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(BookComparison value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.BookId)
+            + FfiConverterTypeBookSource.INSTANCE.AllocationSize(value.Source)
+            + FfiConverterString.INSTANCE.AllocationSize(value.FoundTitle)
+            + FfiConverterSequenceTypeFieldComparison.INSTANCE.AllocationSize(value.Fields)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.HasChanges)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.IncomingCoverThumbnailUrl);
+    }
+
+    public override void Write(BookComparison value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.BookId, stream);
+            FfiConverterTypeBookSource.INSTANCE.Write(value.Source, stream);
+            FfiConverterString.INSTANCE.Write(value.FoundTitle, stream);
+            FfiConverterSequenceTypeFieldComparison.INSTANCE.Write(value.Fields, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.HasChanges, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.IncomingCoverThumbnailUrl, stream);
+    }
+}
+
+
+
+public record BookEdit (
     string Title, 
-    /// <summary>
-    /// The subtitle, if any.
-    /// </summary>
     string? Subtitle, 
-    /// <summary>
-    /// The author.
-    /// </summary>
     string? Author, 
-    /// <summary>
-    /// One ISBN.
-    /// </summary>
-    string? Isbn, 
-    /// <summary>
-    /// The publisher.
-    /// </summary>
     string? Publisher, 
-    /// <summary>
-    /// The long description ("About this book").
-    /// </summary>
-    string? Description, 
-    /// <summary>
-    /// The year it was first published, as Open Library writes it.
-    /// </summary>
     string? PublishedDate, 
-    /// <summary>
-    /// The typical page count.
-    /// </summary>
     long? PageCount, 
-    /// <summary>
-    /// The cover image's absolute path, if one was downloaded.
-    /// </summary>
-    string? CoverPath
+    string? Isbn, 
+    string? Description, 
+    CoverChange Cover
+) {
+}
+
+class FfiConverterTypeBookEdit: FfiConverterRustBuffer<BookEdit> {
+    public static FfiConverterTypeBookEdit INSTANCE = new FfiConverterTypeBookEdit();
+
+    public override BookEdit Read(BigEndianStream stream) {
+        return new BookEdit(
+            Title: FfiConverterString.INSTANCE.Read(stream),
+            Subtitle: FfiConverterOptionalString.INSTANCE.Read(stream),
+            Author: FfiConverterOptionalString.INSTANCE.Read(stream),
+            Publisher: FfiConverterOptionalString.INSTANCE.Read(stream),
+            PublishedDate: FfiConverterOptionalString.INSTANCE.Read(stream),
+            PageCount: FfiConverterOptionalInt64.INSTANCE.Read(stream),
+            Isbn: FfiConverterOptionalString.INSTANCE.Read(stream),
+            Description: FfiConverterOptionalString.INSTANCE.Read(stream),
+            Cover: FfiConverterTypeCoverChange.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(BookEdit value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Title)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Subtitle)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Author)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Publisher)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.PublishedDate)
+            + FfiConverterOptionalInt64.INSTANCE.AllocationSize(value.PageCount)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Isbn)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Description)
+            + FfiConverterTypeCoverChange.INSTANCE.AllocationSize(value.Cover);
+    }
+
+    public override void Write(BookEdit value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Title, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Subtitle, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Author, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Publisher, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.PublishedDate, stream);
+            FfiConverterOptionalInt64.INSTANCE.Write(value.PageCount, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Isbn, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Description, stream);
+            FfiConverterTypeCoverChange.INSTANCE.Write(value.Cover, stream);
+    }
+}
+
+
+
+public record BookEditor (
+    string? UserId, 
+    string? Name
+) {
+}
+
+class FfiConverterTypeBookEditor: FfiConverterRustBuffer<BookEditor> {
+    public static FfiConverterTypeBookEditor INSTANCE = new FfiConverterTypeBookEditor();
+
+    public override BookEditor Read(BigEndianStream stream) {
+        return new BookEditor(
+            UserId: FfiConverterOptionalString.INSTANCE.Read(stream),
+            Name: FfiConverterOptionalString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(BookEditor value) {
+        return 0
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.UserId)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Name);
+    }
+
+    public override void Write(BookEditor value, BigEndianStream stream) {
+            FfiConverterOptionalString.INSTANCE.Write(value.UserId, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Name, stream);
+    }
+}
+
+
+
+public record BookInfo (
+    string Id, 
+    string Title, 
+    string? Subtitle, 
+    string? Author, 
+    string? Isbn, 
+    string? Publisher, 
+    string? Description, 
+    string? PublishedDate, 
+    long? PageCount, 
+    string? CoverPath, 
+    BookSource Source, 
+    bool IsEdited, 
+    BookField[] EditedFields, 
+    long? EditedAtMs, 
+    BookEditor[] Editors, 
+    string? DescriptionCredit
 ) {
 }
 
@@ -4414,7 +5362,13 @@ class FfiConverterTypeBookInfo: FfiConverterRustBuffer<BookInfo> {
             Description: FfiConverterOptionalString.INSTANCE.Read(stream),
             PublishedDate: FfiConverterOptionalString.INSTANCE.Read(stream),
             PageCount: FfiConverterOptionalInt64.INSTANCE.Read(stream),
-            CoverPath: FfiConverterOptionalString.INSTANCE.Read(stream)
+            CoverPath: FfiConverterOptionalString.INSTANCE.Read(stream),
+            Source: FfiConverterTypeBookSource.INSTANCE.Read(stream),
+            IsEdited: FfiConverterBoolean.INSTANCE.Read(stream),
+            EditedFields: FfiConverterSequenceTypeBookField.INSTANCE.Read(stream),
+            EditedAtMs: FfiConverterOptionalInt64.INSTANCE.Read(stream),
+            Editors: FfiConverterSequenceTypeBookEditor.INSTANCE.Read(stream),
+            DescriptionCredit: FfiConverterOptionalString.INSTANCE.Read(stream)
         );
     }
 
@@ -4429,7 +5383,13 @@ class FfiConverterTypeBookInfo: FfiConverterRustBuffer<BookInfo> {
             + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Description)
             + FfiConverterOptionalString.INSTANCE.AllocationSize(value.PublishedDate)
             + FfiConverterOptionalInt64.INSTANCE.AllocationSize(value.PageCount)
-            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.CoverPath);
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.CoverPath)
+            + FfiConverterTypeBookSource.INSTANCE.AllocationSize(value.Source)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.IsEdited)
+            + FfiConverterSequenceTypeBookField.INSTANCE.AllocationSize(value.EditedFields)
+            + FfiConverterOptionalInt64.INSTANCE.AllocationSize(value.EditedAtMs)
+            + FfiConverterSequenceTypeBookEditor.INSTANCE.AllocationSize(value.Editors)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.DescriptionCredit);
     }
 
     public override void Write(BookInfo value, BigEndianStream stream) {
@@ -4443,84 +5403,61 @@ class FfiConverterTypeBookInfo: FfiConverterRustBuffer<BookInfo> {
             FfiConverterOptionalString.INSTANCE.Write(value.PublishedDate, stream);
             FfiConverterOptionalInt64.INSTANCE.Write(value.PageCount, stream);
             FfiConverterOptionalString.INSTANCE.Write(value.CoverPath, stream);
+            FfiConverterTypeBookSource.INSTANCE.Write(value.Source, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.IsEdited, stream);
+            FfiConverterSequenceTypeBookField.INSTANCE.Write(value.EditedFields, stream);
+            FfiConverterOptionalInt64.INSTANCE.Write(value.EditedAtMs, stream);
+            FfiConverterSequenceTypeBookEditor.INSTANCE.Write(value.Editors, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.DescriptionCredit, stream);
     }
 }
 
 
 
-/// <summary>
-/// One entry: a profile's reading of a book, with what they wrote.
-/// </summary>
-/// <param name="SummaryId">
-/// The entry's id (a "summary" in the database).
-/// </param>
-/// <param name="UserId">
-/// Whose entry it is.
-/// </param>
-/// <param name="Book">
-/// The book.
-/// </param>
-/// <param name="Started">
-/// When reading started, `YYYY-MM-DD`.
-/// </param>
-/// <param name="Finished">
-/// When it was finished, `YYYY-MM-DD`.
-/// </param>
-/// <param name="Days">
-/// Days from start to finish, when both are set.
-/// </param>
-/// <param name="Body">
-/// What was written, in Markdown, with `\n` line ends.
-/// </param>
-/// <param name="Shelf">
-/// The shelf it's on, from its dates.
-/// </param>
-/// <param name="CreatedAtMs">
-/// When the entry was made, in Unix milliseconds.
-/// </param>
-/// <param name="UpdatedAtMs">
-/// When it last changed, in Unix milliseconds.
-/// </param>
+public record BookSearch (
+    SearchResult[] Results, 
+    SourceStatus[] Sources, 
+    bool Finished
+) {
+}
+
+class FfiConverterTypeBookSearch: FfiConverterRustBuffer<BookSearch> {
+    public static FfiConverterTypeBookSearch INSTANCE = new FfiConverterTypeBookSearch();
+
+    public override BookSearch Read(BigEndianStream stream) {
+        return new BookSearch(
+            Results: FfiConverterSequenceTypeSearchResult.INSTANCE.Read(stream),
+            Sources: FfiConverterSequenceTypeSourceStatus.INSTANCE.Read(stream),
+            Finished: FfiConverterBoolean.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(BookSearch value) {
+        return 0
+            + FfiConverterSequenceTypeSearchResult.INSTANCE.AllocationSize(value.Results)
+            + FfiConverterSequenceTypeSourceStatus.INSTANCE.AllocationSize(value.Sources)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Finished);
+    }
+
+    public override void Write(BookSearch value, BigEndianStream stream) {
+            FfiConverterSequenceTypeSearchResult.INSTANCE.Write(value.Results, stream);
+            FfiConverterSequenceTypeSourceStatus.INSTANCE.Write(value.Sources, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Finished, stream);
+    }
+}
+
+
+
 public record EntryDetail (
-    /// <summary>
-    /// The entry's id (a "summary" in the database).
-    /// </summary>
     string SummaryId, 
-    /// <summary>
-    /// Whose entry it is.
-    /// </summary>
     string UserId, 
-    /// <summary>
-    /// The book.
-    /// </summary>
     BookInfo Book, 
-    /// <summary>
-    /// When reading started, `YYYY-MM-DD`.
-    /// </summary>
     string? Started, 
-    /// <summary>
-    /// When it was finished, `YYYY-MM-DD`.
-    /// </summary>
     string? Finished, 
-    /// <summary>
-    /// Days from start to finish, when both are set.
-    /// </summary>
     long? Days, 
-    /// <summary>
-    /// What was written, in Markdown, with `\n` line ends.
-    /// </summary>
     string Body, 
-    /// <summary>
-    /// The shelf it's on, from its dates.
-    /// </summary>
     Shelf Shelf, 
-    /// <summary>
-    /// When the entry was made, in Unix milliseconds.
-    /// </summary>
     long CreatedAtMs, 
-    /// <summary>
-    /// When it last changed, in Unix milliseconds.
-    /// </summary>
     long UpdatedAtMs
 ) {
 }
@@ -4573,23 +5510,8 @@ class FfiConverterTypeEntryDetail: FfiConverterRustBuffer<EntryDetail> {
 
 
 
-/// <summary>
-/// What an export wrote.
-/// </summary>
-/// <param name="Count">
-/// How many Markdown files were written.
-/// </param>
-/// <param name="Folder">
-/// The folder they're in (absolute), to offer to open it.
-/// </param>
 public record ExportResult (
-    /// <summary>
-    /// How many Markdown files were written.
-    /// </summary>
     uint Count, 
-    /// <summary>
-    /// The folder they're in (absolute), to offer to open it.
-    /// </summary>
     string Folder
 ) {
 }
@@ -4618,38 +5540,98 @@ class FfiConverterTypeExportResult: FfiConverterRustBuffer<ExportResult> {
 
 
 
-/// <summary>
-/// A key plus modifier flags, for `NSEvent.ModifierFlags` + key equivalent
-/// on the Mac and `VirtualKeyModifiers` + `VirtualKey` on Windows.
-/// </summary>
-/// <param name="Key">
-/// The key.
-/// </param>
-/// <param name="Command">
-/// ⌘ on the Mac. Never set for Windows.
-/// </param>
-/// <param name="Control">
-/// ⌃ on the Mac, Ctrl on Windows.
-/// </param>
-/// <param name="Shift">
-/// Shift.
-/// </param>
+public record FieldComparison (
+    BookField Field, 
+    string? Current, 
+    string? Incoming, 
+    bool Same, 
+    bool Offered, 
+    bool Edited, 
+    bool Ticked, 
+    EditedBy? Editor = null
+) {
+}
+
+class FfiConverterTypeFieldComparison: FfiConverterRustBuffer<FieldComparison> {
+    public static FfiConverterTypeFieldComparison INSTANCE = new FfiConverterTypeFieldComparison();
+
+    public override FieldComparison Read(BigEndianStream stream) {
+        return new FieldComparison(
+            Field: FfiConverterTypeBookField.INSTANCE.Read(stream),
+            Current: FfiConverterOptionalString.INSTANCE.Read(stream),
+            Incoming: FfiConverterOptionalString.INSTANCE.Read(stream),
+            Same: FfiConverterBoolean.INSTANCE.Read(stream),
+            Offered: FfiConverterBoolean.INSTANCE.Read(stream),
+            Edited: FfiConverterBoolean.INSTANCE.Read(stream),
+            Ticked: FfiConverterBoolean.INSTANCE.Read(stream),
+            Editor: FfiConverterOptionalTypeEditedBy.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(FieldComparison value) {
+        return 0
+            + FfiConverterTypeBookField.INSTANCE.AllocationSize(value.Field)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Current)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Incoming)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Same)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Offered)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Edited)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Ticked)
+            + FfiConverterOptionalTypeEditedBy.INSTANCE.AllocationSize(value.Editor);
+    }
+
+    public override void Write(FieldComparison value, BigEndianStream stream) {
+            FfiConverterTypeBookField.INSTANCE.Write(value.Field, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Current, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Incoming, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Same, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Offered, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Edited, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Ticked, stream);
+            FfiConverterOptionalTypeEditedBy.INSTANCE.Write(value.Editor, stream);
+    }
+}
+
+
+
+public record HistoryLine (
+    string Text, 
+    string Day, 
+    long AtMs
+) {
+}
+
+class FfiConverterTypeHistoryLine: FfiConverterRustBuffer<HistoryLine> {
+    public static FfiConverterTypeHistoryLine INSTANCE = new FfiConverterTypeHistoryLine();
+
+    public override HistoryLine Read(BigEndianStream stream) {
+        return new HistoryLine(
+            Text: FfiConverterString.INSTANCE.Read(stream),
+            Day: FfiConverterString.INSTANCE.Read(stream),
+            AtMs: FfiConverterInt64.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(HistoryLine value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Text)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Day)
+            + FfiConverterInt64.INSTANCE.AllocationSize(value.AtMs);
+    }
+
+    public override void Write(HistoryLine value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Text, stream);
+            FfiConverterString.INSTANCE.Write(value.Day, stream);
+            FfiConverterInt64.INSTANCE.Write(value.AtMs, stream);
+    }
+}
+
+
+
 public record KeyCombo (
-    /// <summary>
-    /// The key.
-    /// </summary>
     ShortcutKey Key, 
-    /// <summary>
-    /// ⌘ on the Mac. Never set for Windows.
-    /// </summary>
     bool Command, 
-    /// <summary>
-    /// ⌃ on the Mac, Ctrl on Windows.
-    /// </summary>
     bool Control, 
-    /// <summary>
-    /// Shift.
-    /// </summary>
     bool Shift
 ) {
 }
@@ -4684,30 +5666,9 @@ class FfiConverterTypeKeyCombo: FfiConverterRustBuffer<KeyCombo> {
 
 
 
-/// <summary>
-/// The user manual, split up for an in-app page.
-/// </summary>
-/// <param name="Intro">
-/// The title and opening paragraphs, in Markdown.
-/// </param>
-/// <param name="Contents">
-/// The manual's own "Contents" list.
-/// </param>
-/// <param name="Sections">
-/// Every `##`/`###` heading with the Markdown under it, in order.
-/// </param>
 public record Manual (
-    /// <summary>
-    /// The title and opening paragraphs, in Markdown.
-    /// </summary>
     string Intro, 
-    /// <summary>
-    /// The manual's own "Contents" list.
-    /// </summary>
     ManualEntry[] Contents, 
-    /// <summary>
-    /// Every `##`/`###` heading with the Markdown under it, in order.
-    /// </summary>
     ManualSection[] Sections
 ) {
 }
@@ -4739,30 +5700,9 @@ class FfiConverterTypeManual: FfiConverterRustBuffer<Manual> {
 
 
 
-/// <summary>
-/// A line of the manual's Contents.
-/// </summary>
-/// <param name="Title">
-/// The section's title.
-/// </param>
-/// <param name="Anchor">
-/// The section it leads to (a `ManualSection.anchor`).
-/// </param>
-/// <param name="Nested">
-/// A subsection, indented in the Contents.
-/// </param>
 public record ManualEntry (
-    /// <summary>
-    /// The section's title.
-    /// </summary>
     string Title, 
-    /// <summary>
-    /// The section it leads to (a `ManualSection.anchor`).
-    /// </summary>
     string Anchor, 
-    /// <summary>
-    /// A subsection, indented in the Contents.
-    /// </summary>
     bool Nested
 ) {
 }
@@ -4794,27 +5734,8 @@ class FfiConverterTypeManualEntry: FfiConverterRustBuffer<ManualEntry> {
 
 
 
-/// <summary>
-/// One section of the manual.
-/// </summary>
-/// <param name="Anchor">
-/// The anchor GitHub gives the heading, so Contents links work in the
-/// app and on GitHub alike.
-/// </param>
-/// <param name="Markdown">
-/// The heading line and everything up to the next heading, in Markdown
-/// (lay it out with `render_markdown`).
-/// </param>
 public record ManualSection (
-    /// <summary>
-    /// The anchor GitHub gives the heading, so Contents links work in the
-    /// app and on GitHub alike.
-    /// </summary>
     string Anchor, 
-    /// <summary>
-    /// The heading line and everything up to the next heading, in Markdown
-    /// (lay it out with `render_markdown`).
-    /// </summary>
     string Markdown
 ) {
 }
@@ -4843,37 +5764,10 @@ class FfiConverterTypeManualSection: FfiConverterRustBuffer<ManualSection> {
 
 
 
-/// <summary>
-/// The writing page's measurements, in pixels (at 96 to the inch).
-/// </summary>
-/// <param name="ColumnWidth">
-/// The widest the text column gets (the reading page uses it too).
-/// </param>
-/// <param name="WrapGap">
-/// Space between the wrapped rows of one paragraph line.
-/// </param>
-/// <param name="LineGap">
-/// Space below each line.
-/// </param>
-/// <param name="FontPx">
-/// The writing size.
-/// </param>
 public record PageLayout (
-    /// <summary>
-    /// The widest the text column gets (the reading page uses it too).
-    /// </summary>
     int ColumnWidth, 
-    /// <summary>
-    /// Space between the wrapped rows of one paragraph line.
-    /// </summary>
     int WrapGap, 
-    /// <summary>
-    /// Space below each line.
-    /// </summary>
     int LineGap, 
-    /// <summary>
-    /// The writing size.
-    /// </summary>
     double FontPx
 ) {
 }
@@ -4908,32 +5802,9 @@ class FfiConverterTypePageLayout: FfiConverterRustBuffer<PageLayout> {
 
 
 
-/// <summary>
-/// A profile: one person's shelves.
-/// </summary>
-/// <param name="Id">
-/// The profile's id.
-/// </param>
-/// <param name="Name">
-/// The name on the "Who's reading?" page. Unique.
-/// </param>
-/// <param name="Email">
-/// Optional contact sent to Open Library with searches, as it asks of
-/// API users. Always a valid address when set.
-/// </param>
 public record Profile (
-    /// <summary>
-    /// The profile's id.
-    /// </summary>
     string Id, 
-    /// <summary>
-    /// The name on the "Who's reading?" page. Unique.
-    /// </summary>
     string Name, 
-    /// <summary>
-    /// Optional contact sent to Open Library with searches, as it asks of
-    /// API users. Always a valid address when set.
-    /// </summary>
     string? Email
 ) {
 }
@@ -4965,94 +5836,18 @@ class FfiConverterTypeProfile: FfiConverterRustBuffer<Profile> {
 
 
 
-/// <summary>
-/// One profile's settings. Read them with `Journal::settings`, change any
-/// field and pass the whole record to `Journal::update_settings`.
-/// </summary>
-/// <param name="UserId">
-/// Whose settings these are.
-/// </param>
-/// <param name="Theme">
-/// Light, dark or the system's.
-/// </param>
-/// <param name="Accent">
-/// The accent color, `#rrggbb` (one of `accents()`, or any color).
-/// </param>
-/// <param name="HeadingFont">
-/// The typeface of titles and headings.
-/// </param>
-/// <param name="WritingFont">
-/// The typeface of the writing page.
-/// </param>
-/// <param name="WritingSize">
-/// The writing size in points, 10 to 28.
-/// </param>
-/// <param name="LineSpacing">
-/// Space between lines on the writing page.
-/// </param>
-/// <param name="PageWidth">
-/// How wide the writing column gets.
-/// </param>
-/// <param name="FocusDefault">
-/// Whether the writing page opens in focus mode.
-/// </param>
-/// <param name="DateFormat">
-/// How dates are written.
-/// </param>
-/// <param name="WeekStart">
-/// The first day of the week in date pickers.
-/// </param>
-/// <param name="StartShelf">
-/// The shelf the home page opens on.
-/// </param>
 public record ProfileSettings (
-    /// <summary>
-    /// Whose settings these are.
-    /// </summary>
     string UserId, 
-    /// <summary>
-    /// Light, dark or the system's.
-    /// </summary>
     Theme Theme, 
-    /// <summary>
-    /// The accent color, `#rrggbb` (one of `accents()`, or any color).
-    /// </summary>
     string Accent, 
-    /// <summary>
-    /// The typeface of titles and headings.
-    /// </summary>
     HeadingFont HeadingFont, 
-    /// <summary>
-    /// The typeface of the writing page.
-    /// </summary>
     WritingFont WritingFont, 
-    /// <summary>
-    /// The writing size in points, 10 to 28.
-    /// </summary>
     uint WritingSize, 
-    /// <summary>
-    /// Space between lines on the writing page.
-    /// </summary>
     LineSpacing LineSpacing, 
-    /// <summary>
-    /// How wide the writing column gets.
-    /// </summary>
     PageWidth PageWidth, 
-    /// <summary>
-    /// Whether the writing page opens in focus mode.
-    /// </summary>
     bool FocusDefault, 
-    /// <summary>
-    /// How dates are written.
-    /// </summary>
     DateFormat DateFormat, 
-    /// <summary>
-    /// The first day of the week in date pickers.
-    /// </summary>
     WeekStart WeekStart, 
-    /// <summary>
-    /// The shelf the home page opens on.
-    /// </summary>
     Shelf StartShelf
 ) {
 }
@@ -5111,24 +5906,38 @@ class FfiConverterTypeProfileSettings: FfiConverterRustBuffer<ProfileSettings> {
 
 
 
-/// <summary>
-/// A stretch of text with one set of styles. A `\n` in `text` is a line
-/// break the writer typed. May be empty (see `Block`).
-/// </summary>
-/// <param name="Text">
-/// The text.
-/// </param>
-/// <param name="Styles">
-/// Outermost first, in the order they were written.
-/// </param>
+public record ReplacedEdit (
+    string Name, 
+    EditedBy Who
+) {
+}
+
+class FfiConverterTypeReplacedEdit: FfiConverterRustBuffer<ReplacedEdit> {
+    public static FfiConverterTypeReplacedEdit INSTANCE = new FfiConverterTypeReplacedEdit();
+
+    public override ReplacedEdit Read(BigEndianStream stream) {
+        return new ReplacedEdit(
+            Name: FfiConverterString.INSTANCE.Read(stream),
+            Who: FfiConverterTypeEditedBy.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ReplacedEdit value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Name)
+            + FfiConverterTypeEditedBy.INSTANCE.AllocationSize(value.Who);
+    }
+
+    public override void Write(ReplacedEdit value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Name, stream);
+            FfiConverterTypeEditedBy.INSTANCE.Write(value.Who, stream);
+    }
+}
+
+
+
 public record Run (
-    /// <summary>
-    /// The text.
-    /// </summary>
     string Text, 
-    /// <summary>
-    /// Outermost first, in the order they were written.
-    /// </summary>
     RunStyle[] Styles
 ) {
 }
@@ -5157,16 +5966,7 @@ class FfiConverterTypeRun: FfiConverterRustBuffer<Run> {
 
 
 
-/// <summary>
-/// What saving the writing page's text gives back.
-/// </summary>
-/// <param name="Words">
-/// The word count of what was saved, for the status line.
-/// </param>
 public record SaveResult (
-    /// <summary>
-    /// The word count of what was saved, for the status line.
-    /// </summary>
     uint Words
 ) {
 }
@@ -5192,105 +5992,22 @@ class FfiConverterTypeSaveResult: FfiConverterRustBuffer<SaveResult> {
 
 
 
-/// <summary>
-/// A book found on Open Library, not saved yet. Pass it back to
-/// `Journal::save_search_result` to keep it.
-/// </summary>
-/// <param name="ExternalId">
-/// Open Library's key, like `/works/OL45804W`.
-/// </param>
-/// <param name="Title">
-/// The title.
-/// </param>
-/// <param name="Subtitle">
-/// The subtitle, if any.
-/// </param>
-/// <param name="Author">
-/// The first author.
-/// </param>
-/// <param name="Isbn">
-/// One ISBN.
-/// </param>
-/// <param name="Publisher">
-/// The first publisher.
-/// </param>
-/// <param name="Description">
-/// The long description. Search results don't have one; it's fetched
-/// when the book is saved.
-/// </param>
-/// <param name="PublishedDate">
-/// The year it was first published, as Open Library writes it.
-/// </param>
-/// <param name="PageCount">
-/// The typical page count.
-/// </param>
-/// <param name="CoverUrl">
-/// An https link to the cover image. The cover is downloaded when the
-/// book is saved, and one is sometimes found then for a result without.
-/// </param>
-/// <param name="CoverId">
-/// Open Library's id for that cover: pass it to
-/// `Journal::search_cover_thumbnail` to show it in the results.
-/// </param>
-/// <param name="EditionKey">
-/// The edition that matched the search, like `/books/OL7353617M`, if
-/// Open Library named one. The title, subtitle, ISBN, publisher and
-/// cover are that edition's where it has them.
-/// </param>
 public record SearchResult (
-    /// <summary>
-    /// Open Library's key, like `/works/OL45804W`.
-    /// </summary>
+    BookSource Source, 
     string ExternalId, 
-    /// <summary>
-    /// The title.
-    /// </summary>
     string Title, 
-    /// <summary>
-    /// The subtitle, if any.
-    /// </summary>
     string? Subtitle, 
-    /// <summary>
-    /// The first author.
-    /// </summary>
     string? Author, 
-    /// <summary>
-    /// One ISBN.
-    /// </summary>
     string? Isbn, 
-    /// <summary>
-    /// The first publisher.
-    /// </summary>
     string? Publisher, 
-    /// <summary>
-    /// The long description. Search results don't have one; it's fetched
-    /// when the book is saved.
-    /// </summary>
     string? Description, 
-    /// <summary>
-    /// The year it was first published, as Open Library writes it.
-    /// </summary>
     string? PublishedDate, 
-    /// <summary>
-    /// The typical page count.
-    /// </summary>
     long? PageCount, 
-    /// <summary>
-    /// An https link to the cover image. The cover is downloaded when the
-    /// book is saved, and one is sometimes found then for a result without.
-    /// </summary>
     string? CoverUrl, 
-    /// <summary>
-    /// Open Library's id for that cover: pass it to
-    /// `Journal::search_cover_thumbnail` to show it in the results.
-    /// </summary>
+    string? ThumbnailUrl, 
     long? CoverId, 
-    /// <summary>
-    /// The edition that matched the search, like `/books/OL7353617M`, if
-    /// Open Library named one. The title, subtitle, ISBN, publisher and
-    /// cover are that edition's where it has them.
-    /// </summary>
-    string? EditionKey
+    string? EditionKey, 
+    BookSource? DescriptionFrom = null
 ) {
 }
 
@@ -5299,6 +6016,7 @@ class FfiConverterTypeSearchResult: FfiConverterRustBuffer<SearchResult> {
 
     public override SearchResult Read(BigEndianStream stream) {
         return new SearchResult(
+            Source: FfiConverterTypeBookSource.INSTANCE.Read(stream),
             ExternalId: FfiConverterString.INSTANCE.Read(stream),
             Title: FfiConverterString.INSTANCE.Read(stream),
             Subtitle: FfiConverterOptionalString.INSTANCE.Read(stream),
@@ -5309,13 +6027,16 @@ class FfiConverterTypeSearchResult: FfiConverterRustBuffer<SearchResult> {
             PublishedDate: FfiConverterOptionalString.INSTANCE.Read(stream),
             PageCount: FfiConverterOptionalInt64.INSTANCE.Read(stream),
             CoverUrl: FfiConverterOptionalString.INSTANCE.Read(stream),
+            ThumbnailUrl: FfiConverterOptionalString.INSTANCE.Read(stream),
             CoverId: FfiConverterOptionalInt64.INSTANCE.Read(stream),
-            EditionKey: FfiConverterOptionalString.INSTANCE.Read(stream)
+            EditionKey: FfiConverterOptionalString.INSTANCE.Read(stream),
+            DescriptionFrom: FfiConverterOptionalTypeBookSource.INSTANCE.Read(stream)
         );
     }
 
     public override int AllocationSize(SearchResult value) {
         return 0
+            + FfiConverterTypeBookSource.INSTANCE.AllocationSize(value.Source)
             + FfiConverterString.INSTANCE.AllocationSize(value.ExternalId)
             + FfiConverterString.INSTANCE.AllocationSize(value.Title)
             + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Subtitle)
@@ -5326,11 +6047,14 @@ class FfiConverterTypeSearchResult: FfiConverterRustBuffer<SearchResult> {
             + FfiConverterOptionalString.INSTANCE.AllocationSize(value.PublishedDate)
             + FfiConverterOptionalInt64.INSTANCE.AllocationSize(value.PageCount)
             + FfiConverterOptionalString.INSTANCE.AllocationSize(value.CoverUrl)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.ThumbnailUrl)
             + FfiConverterOptionalInt64.INSTANCE.AllocationSize(value.CoverId)
-            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.EditionKey);
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.EditionKey)
+            + FfiConverterOptionalTypeBookSource.INSTANCE.AllocationSize(value.DescriptionFrom);
     }
 
     public override void Write(SearchResult value, BigEndianStream stream) {
+            FfiConverterTypeBookSource.INSTANCE.Write(value.Source, stream);
             FfiConverterString.INSTANCE.Write(value.ExternalId, stream);
             FfiConverterString.INSTANCE.Write(value.Title, stream);
             FfiConverterOptionalString.INSTANCE.Write(value.Subtitle, stream);
@@ -5341,84 +6065,27 @@ class FfiConverterTypeSearchResult: FfiConverterRustBuffer<SearchResult> {
             FfiConverterOptionalString.INSTANCE.Write(value.PublishedDate, stream);
             FfiConverterOptionalInt64.INSTANCE.Write(value.PageCount, stream);
             FfiConverterOptionalString.INSTANCE.Write(value.CoverUrl, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.ThumbnailUrl, stream);
             FfiConverterOptionalInt64.INSTANCE.Write(value.CoverId, stream);
             FfiConverterOptionalString.INSTANCE.Write(value.EditionKey, stream);
+            FfiConverterOptionalTypeBookSource.INSTANCE.Write(value.DescriptionFrom, stream);
     }
 }
 
 
 
-/// <summary>
-/// One book on a shelf.
-/// </summary>
-/// <param name="SummaryId">
-/// The entry's id, for `Journal::entry` and the rest.
-/// </param>
-/// <param name="BookId">
-/// The book's id.
-/// </param>
-/// <param name="Title">
-/// The book's title.
-/// </param>
-/// <param name="Author">
-/// The book's author.
-/// </param>
-/// <param name="CoverPath">
-/// The cover image's absolute path, if there is one.
-/// </param>
-/// <param name="Meta">
-/// "Finished Sep 5, 2026 · 10 days"; empty when there's nothing to say.
-/// </param>
-/// <param name="Excerpt">
-/// A plain-text taste of what was written; may be empty.
-/// </param>
-/// <param name="EmptyNote">
-/// What to show when `excerpt` is empty ("Nothing written yet."), if
-/// anything.
-/// </param>
-/// <param name="Haystack">
-/// The lowercased text the shelf search looks in: pass it to
-/// `matches` with the `query_terms` of the search.
-/// </param>
 public record ShelfEntry (
-    /// <summary>
-    /// The entry's id, for `Journal::entry` and the rest.
-    /// </summary>
     string SummaryId, 
-    /// <summary>
-    /// The book's id.
-    /// </summary>
     string BookId, 
-    /// <summary>
-    /// The book's title.
-    /// </summary>
     string Title, 
-    /// <summary>
-    /// The book's author.
-    /// </summary>
     string? Author, 
-    /// <summary>
-    /// The cover image's absolute path, if there is one.
-    /// </summary>
     string? CoverPath, 
-    /// <summary>
-    /// "Finished Sep 5, 2026 · 10 days"; empty when there's nothing to say.
-    /// </summary>
     string Meta, 
-    /// <summary>
-    /// A plain-text taste of what was written; may be empty.
-    /// </summary>
     string Excerpt, 
-    /// <summary>
-    /// What to show when `excerpt` is empty ("Nothing written yet."), if
-    /// anything.
-    /// </summary>
     string? EmptyNote, 
-    /// <summary>
-    /// The lowercased text the shelf search looks in: pass it to
-    /// `matches` with the `query_terms` of the search.
-    /// </summary>
-    string Haystack
+    string Haystack, 
+    bool IsEdited, 
+    string? EditedWords
 ) {
 }
 
@@ -5435,7 +6102,9 @@ class FfiConverterTypeShelfEntry: FfiConverterRustBuffer<ShelfEntry> {
             Meta: FfiConverterString.INSTANCE.Read(stream),
             Excerpt: FfiConverterString.INSTANCE.Read(stream),
             EmptyNote: FfiConverterOptionalString.INSTANCE.Read(stream),
-            Haystack: FfiConverterString.INSTANCE.Read(stream)
+            Haystack: FfiConverterString.INSTANCE.Read(stream),
+            IsEdited: FfiConverterBoolean.INSTANCE.Read(stream),
+            EditedWords: FfiConverterOptionalString.INSTANCE.Read(stream)
         );
     }
 
@@ -5449,7 +6118,9 @@ class FfiConverterTypeShelfEntry: FfiConverterRustBuffer<ShelfEntry> {
             + FfiConverterString.INSTANCE.AllocationSize(value.Meta)
             + FfiConverterString.INSTANCE.AllocationSize(value.Excerpt)
             + FfiConverterOptionalString.INSTANCE.AllocationSize(value.EmptyNote)
-            + FfiConverterString.INSTANCE.AllocationSize(value.Haystack);
+            + FfiConverterString.INSTANCE.AllocationSize(value.Haystack)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.IsEdited)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.EditedWords);
     }
 
     public override void Write(ShelfEntry value, BigEndianStream stream) {
@@ -5462,42 +6133,17 @@ class FfiConverterTypeShelfEntry: FfiConverterRustBuffer<ShelfEntry> {
             FfiConverterString.INSTANCE.Write(value.Excerpt, stream);
             FfiConverterOptionalString.INSTANCE.Write(value.EmptyNote, stream);
             FfiConverterString.INSTANCE.Write(value.Haystack, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.IsEdited, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.EditedWords, stream);
     }
 }
 
 
 
-/// <summary>
-/// One shelf of the home page, ready to draw, in display order.
-/// </summary>
-/// <param name="Rows">
-/// Year headings (Finished shelf only) and entries, in order.
-/// </param>
-/// <param name="Total">
-/// Books on the shelf.
-/// </param>
-/// <param name="ThisYear">
-/// Books finished this calendar year (Finished shelf only, else 0).
-/// </param>
-/// <param name="CountLine">
-/// "12 books · 3 this year", under the shelf's heading.
-/// </param>
 public record ShelfView (
-    /// <summary>
-    /// Year headings (Finished shelf only) and entries, in order.
-    /// </summary>
     ShelfRow[] Rows, 
-    /// <summary>
-    /// Books on the shelf.
-    /// </summary>
     uint Total, 
-    /// <summary>
-    /// Books finished this calendar year (Finished shelf only, else 0).
-    /// </summary>
     uint ThisYear, 
-    /// <summary>
-    /// "12 books · 3 this year", under the shelf's heading.
-    /// </summary>
     string CountLine
 ) {
 }
@@ -5532,34 +6178,9 @@ class FfiConverterTypeShelfView: FfiConverterRustBuffer<ShelfView> {
 
 
 
-/// <summary>
-/// One action and its keys.
-/// </summary>
-/// <param name="Title">
-/// What it does ("Bold").
-/// </param>
-/// <param name="Accel">
-/// The keys.
-/// </param>
-/// <param name="Also">
-/// Other keys that do the same, shown after `accel` with "or"
-/// between: Windows' Ctrl+Shift+Enter for full screen, besides F11.
-/// Usually empty.
-/// </param>
 public record Shortcut (
-    /// <summary>
-    /// What it does ("Bold").
-    /// </summary>
     string Title, 
-    /// <summary>
-    /// The keys.
-    /// </summary>
     Accel Accel, 
-    /// <summary>
-    /// Other keys that do the same, shown after `accel` with "or"
-    /// between: Windows' Ctrl+Shift+Enter for full screen, besides F11.
-    /// Usually empty.
-    /// </summary>
     Accel[] Also
 ) {
 }
@@ -5591,23 +6212,8 @@ class FfiConverterTypeShortcut: FfiConverterRustBuffer<Shortcut> {
 
 
 
-/// <summary>
-/// A titled group of shortcuts ("Writing").
-/// </summary>
-/// <param name="Title">
-/// The group's title.
-/// </param>
-/// <param name="Items">
-/// Its shortcuts, in the order shown.
-/// </param>
 public record ShortcutGroup (
-    /// <summary>
-    /// The group's title.
-    /// </summary>
     string Title, 
-    /// <summary>
-    /// Its shortcuts, in the order shown.
-    /// </summary>
     Shortcut[] Items
 ) {
 }
@@ -5636,30 +6242,81 @@ class FfiConverterTypeShortcutGroup: FfiConverterRustBuffer<ShortcutGroup> {
 
 
 
-/// <summary>
-/// `start..end` in UTF-16 code units, as NSTextView and RichEditBox count.
-/// </summary>
-/// <param name="Kind">
-/// What the text is.
-/// </param>
-/// <param name="Start">
-/// Where it starts.
-/// </param>
-/// <param name="End">
-/// Where it ends (exclusive).
-/// </param>
+public record SourceInfo (
+    BookSource Source, 
+    string Name, 
+    string Note, 
+    bool Usual, 
+    SourceMarker Marker
+) {
+}
+
+class FfiConverterTypeSourceInfo: FfiConverterRustBuffer<SourceInfo> {
+    public static FfiConverterTypeSourceInfo INSTANCE = new FfiConverterTypeSourceInfo();
+
+    public override SourceInfo Read(BigEndianStream stream) {
+        return new SourceInfo(
+            Source: FfiConverterTypeBookSource.INSTANCE.Read(stream),
+            Name: FfiConverterString.INSTANCE.Read(stream),
+            Note: FfiConverterString.INSTANCE.Read(stream),
+            Usual: FfiConverterBoolean.INSTANCE.Read(stream),
+            Marker: FfiConverterTypeSourceMarker.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(SourceInfo value) {
+        return 0
+            + FfiConverterTypeBookSource.INSTANCE.AllocationSize(value.Source)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Name)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Note)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Usual)
+            + FfiConverterTypeSourceMarker.INSTANCE.AllocationSize(value.Marker);
+    }
+
+    public override void Write(SourceInfo value, BigEndianStream stream) {
+            FfiConverterTypeBookSource.INSTANCE.Write(value.Source, stream);
+            FfiConverterString.INSTANCE.Write(value.Name, stream);
+            FfiConverterString.INSTANCE.Write(value.Note, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Usual, stream);
+            FfiConverterTypeSourceMarker.INSTANCE.Write(value.Marker, stream);
+    }
+}
+
+
+
+public record SourceStatus (
+    BookSource Source, 
+    SourceState State
+) {
+}
+
+class FfiConverterTypeSourceStatus: FfiConverterRustBuffer<SourceStatus> {
+    public static FfiConverterTypeSourceStatus INSTANCE = new FfiConverterTypeSourceStatus();
+
+    public override SourceStatus Read(BigEndianStream stream) {
+        return new SourceStatus(
+            Source: FfiConverterTypeBookSource.INSTANCE.Read(stream),
+            State: FfiConverterTypeSourceState.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(SourceStatus value) {
+        return 0
+            + FfiConverterTypeBookSource.INSTANCE.AllocationSize(value.Source)
+            + FfiConverterTypeSourceState.INSTANCE.AllocationSize(value.State);
+    }
+
+    public override void Write(SourceStatus value, BigEndianStream stream) {
+            FfiConverterTypeBookSource.INSTANCE.Write(value.Source, stream);
+            FfiConverterTypeSourceState.INSTANCE.Write(value.State, stream);
+    }
+}
+
+
+
 public record StyleSpan (
-    /// <summary>
-    /// What the text is.
-    /// </summary>
     StyleKind Kind, 
-    /// <summary>
-    /// Where it starts.
-    /// </summary>
     uint Start, 
-    /// <summary>
-    /// Where it ends (exclusive).
-    /// </summary>
     uint End
 ) {
 }
@@ -5691,46 +6348,11 @@ class FfiConverterTypeStyleSpan: FfiConverterRustBuffer<StyleSpan> {
 
 
 
-/// <summary>
-/// One formatting button or list key press: replace `start..end` with
-/// `replacement` (as one undo step), then select `new_sel_start..new_sel_end`
-/// in the edited text (equal: just place the caret). UTF-16 code units.
-/// </summary>
-/// <param name="Start">
-/// Start of the text to replace.
-/// </param>
-/// <param name="End">
-/// End of the text to replace (exclusive).
-/// </param>
-/// <param name="Replacement">
-/// What goes there.
-/// </param>
-/// <param name="NewSelStart">
-/// The new selection's start, in the edited text.
-/// </param>
-/// <param name="NewSelEnd">
-/// The new selection's end, in the edited text.
-/// </param>
 public record TextEdit (
-    /// <summary>
-    /// Start of the text to replace.
-    /// </summary>
     uint Start, 
-    /// <summary>
-    /// End of the text to replace (exclusive).
-    /// </summary>
     uint End, 
-    /// <summary>
-    /// What goes there.
-    /// </summary>
     string Replacement, 
-    /// <summary>
-    /// The new selection's start, in the edited text.
-    /// </summary>
     uint NewSelStart, 
-    /// <summary>
-    /// The new selection's end, in the edited text.
-    /// </summary>
     uint NewSelEnd
 ) {
 }
@@ -5770,21 +6392,12 @@ class FfiConverterTypeTextEdit: FfiConverterRustBuffer<TextEdit> {
 
 
 
-/// <summary>
-/// The keys for a shortcut.
-/// </summary>
 public record Accel {
     
-    /// <summary>
-    /// A GTK accelerator string (Linux), like `<Control>n`.
-    /// </summary>
     public record Gtk (
         string Accelerator
     ) : Accel {}
     
-    /// <summary>
-    /// A key and its modifiers (Mac and Windows).
-    /// </summary>
     public record Keys (
         KeyCombo Combo
     ) : Accel {}
@@ -5847,32 +6460,17 @@ class FfiConverterTypeAccel : FfiConverterRustBuffer<Accel>{
 
 
 
-/// <summary>
-/// A block of Markdown laid out for reading. The model is flat: lists are
-/// items with a depth. `ListEnd`, `ItemText` and empty runs exist for the
-/// GTK app's exact spacing; other apps may ignore them.
-/// </summary>
 public record Block {
     
-    /// <summary>
-    /// `#` to `######`.
-    /// </summary>
     public record Heading (
         byte Level,
         Run[] Runs
     ) : Block {}
     
-    /// <summary>
-    /// A paragraph. A blank line follows it.
-    /// </summary>
     public record Paragraph (
         Run[] Runs
     ) : Block {}
     
-    /// <summary>
-    /// A list item, its marker indented `depth` levels (0 = top level).
-    /// In a loose list (blank lines between items) a blank line follows.
-    /// </summary>
     public record ListItem (
         uint Depth,
         ListMarker Marker,
@@ -5880,37 +6478,22 @@ public record Block {
         bool Loose
     ) : Block {}
     
-    /// <summary>
-    /// More of a list item's text, after a block inside the item. Rare.
-    /// </summary>
     public record ItemText (
         Run[] Runs
     ) : Block {}
     
-    /// <summary>
-    /// A list ended; `depth` 0 means the whole list is over.
-    /// </summary>
     public record ListEnd (
         uint Depth
     ) : Block {}
     
-    /// <summary>
-    /// A code block, as written (usually ending in `\n`).
-    /// </summary>
     public record CodeBlock (
         string Text
     ) : Block {}
     
-    /// <summary>
-    /// Raw HTML, as written. Shown as text, never as HTML.
-    /// </summary>
     public record Html (
         string Text
     ) : Block {}
     
-    /// <summary>
-    /// `---` on its own line.
-    /// </summary>
     public record Rule: Block {}
     
     
@@ -6047,18 +6630,119 @@ class FfiConverterTypeBlock : FfiConverterRustBuffer<Block>{
 
 
 
-/// <summary>
-/// Which build is running. A preview keeps its journal in its own folder,
-/// so trying one out never touches the real one.
-/// </summary>
+public enum BookField: int {
+    Title,
+    Subtitle,
+    Author,
+    Publisher,
+    PublishedDate,
+    PageCount,
+    Isbn,
+    Description,
+    Cover
+}
+
+class FfiConverterTypeBookField: FfiConverterRustBuffer<BookField> {
+    public static FfiConverterTypeBookField INSTANCE = new FfiConverterTypeBookField();
+
+    public override BookField Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1: return BookField.Title;
+            case 2: return BookField.Subtitle;
+            case 3: return BookField.Author;
+            case 4: return BookField.Publisher;
+            case 5: return BookField.PublishedDate;
+            case 6: return BookField.PageCount;
+            case 7: return BookField.Isbn;
+            case 8: return BookField.Description;
+            case 9: return BookField.Cover;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeBookField.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(BookField value) {
+        return 4;
+    }
+
+    public override void Write(BookField value, BigEndianStream stream) {
+        switch (value) {
+            case BookField.Title: stream.WriteInt(1); break;
+            case BookField.Subtitle: stream.WriteInt(2); break;
+            case BookField.Author: stream.WriteInt(3); break;
+            case BookField.Publisher: stream.WriteInt(4); break;
+            case BookField.PublishedDate: stream.WriteInt(5); break;
+            case BookField.PageCount: stream.WriteInt(6); break;
+            case BookField.Isbn: stream.WriteInt(7); break;
+            case BookField.Description: stream.WriteInt(8); break;
+            case BookField.Cover: stream.WriteInt(9); break;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeBookField.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+public enum BookSource: int {
+    OpenLibrary,
+    Inventaire,
+    AddedByHand,
+    LibraryOfCongress,
+    GermanNationalLibrary,
+    FrenchNationalLibrary,
+    Crossref,
+    HathiTrust
+}
+
+class FfiConverterTypeBookSource: FfiConverterRustBuffer<BookSource> {
+    public static FfiConverterTypeBookSource INSTANCE = new FfiConverterTypeBookSource();
+
+    public override BookSource Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1: return BookSource.OpenLibrary;
+            case 2: return BookSource.Inventaire;
+            case 3: return BookSource.AddedByHand;
+            case 4: return BookSource.LibraryOfCongress;
+            case 5: return BookSource.GermanNationalLibrary;
+            case 6: return BookSource.FrenchNationalLibrary;
+            case 7: return BookSource.Crossref;
+            case 8: return BookSource.HathiTrust;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeBookSource.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(BookSource value) {
+        return 4;
+    }
+
+    public override void Write(BookSource value, BigEndianStream stream) {
+        switch (value) {
+            case BookSource.OpenLibrary: stream.WriteInt(1); break;
+            case BookSource.Inventaire: stream.WriteInt(2); break;
+            case BookSource.AddedByHand: stream.WriteInt(3); break;
+            case BookSource.LibraryOfCongress: stream.WriteInt(4); break;
+            case BookSource.GermanNationalLibrary: stream.WriteInt(5); break;
+            case BookSource.FrenchNationalLibrary: stream.WriteInt(6); break;
+            case BookSource.Crossref: stream.WriteInt(7); break;
+            case BookSource.HathiTrust: stream.WriteInt(8); break;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeBookSource.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
 public enum Channel: int {
-    /// <summary>
-    /// The released app.
-    /// </summary>
     Stable,
-    /// <summary>
-    /// A test build, with a journal of its own.
-    /// </summary>
     Preview
 }
 
@@ -6093,19 +6777,12 @@ class FfiConverterTypeChannel: FfiConverterRustBuffer<Channel> {
 
 
 
-/// <summary>
-/// Errors as the apps see them. Every `message` is a sentence for people,
-/// ready to show as is ("That name is already taken.").
-/// </summary>
 public class CoreException: UniffiException {
     CoreException() : base() {}
     CoreException(String @Message) : base(@Message) {}
 
     // Each variant is a nested class
     
-    /// <summary>
-    /// The journal file couldn't be read or written.
-    /// </summary>
     
     public class Database : CoreException {
         // Members
@@ -6120,9 +6797,6 @@ public class CoreException: UniffiException {
         }
     }
     
-    /// <summary>
-    /// Open Library couldn't be reached, or answered with an error.
-    /// </summary>
     
     public class Network : CoreException {
         // Members
@@ -6137,9 +6811,6 @@ public class CoreException: UniffiException {
         }
     }
     
-    /// <summary>
-    /// A file or folder couldn't be read or written.
-    /// </summary>
     
     public class Io : CoreException {
         // Members
@@ -6154,9 +6825,6 @@ public class CoreException: UniffiException {
         }
     }
     
-    /// <summary>
-    /// No such profile, entry or book (it may have just been deleted).
-    /// </summary>
     
     public class NotFound : CoreException {
         // Members
@@ -6171,10 +6839,6 @@ public class CoreException: UniffiException {
         }
     }
     
-    /// <summary>
-    /// Something passed in was refused: a blank or taken name, a bad
-    /// email or date, a folder that isn't one.
-    /// </summary>
     
     public class Invalid : CoreException {
         // Members
@@ -6189,10 +6853,6 @@ public class CoreException: UniffiException {
         }
     }
     
-    /// <summary>
-    /// The journal was made by a newer Bookshelf, with a format (`found`)
-    /// newer than this one understands (`supported`). Ask for an update.
-    /// </summary>
     
     public class NewerJournal : CoreException {
         // Members
@@ -6323,26 +6983,100 @@ class FfiConverterTypeCoreError : FfiConverterRustBuffer<CoreException>, CallSta
 
 
 
-/// <summary>
-/// How dates are written in the app. The core writes them (in meta
-/// lines, for one); the apps use it for their date pickers.
-/// </summary>
+public record CoverChange {
+    
+    public record Keep: CoverChange {}
+    
+    
+    public record Remove: CoverChange {}
+    
+    
+    public record FromFile (
+        string Path
+    ) : CoverChange {}
+    
+    public record FromBytes (
+        byte[] Bytes
+    ) : CoverChange {}
+    
+
+    
+}
+
+class FfiConverterTypeCoverChange : FfiConverterRustBuffer<CoverChange>{
+    public static FfiConverterRustBuffer<CoverChange> INSTANCE = new FfiConverterTypeCoverChange();
+
+    public override CoverChange Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new CoverChange.Keep(
+                );
+            case 2:
+                return new CoverChange.Remove(
+                );
+            case 3:
+                return new CoverChange.FromFile(
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            case 4:
+                return new CoverChange.FromBytes(
+                    FfiConverterByteArray.INSTANCE.Read(stream)
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeCoverChange.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(CoverChange value) {
+        switch (value) {
+            case CoverChange.Keep variant_value:
+                return 4;
+            case CoverChange.Remove variant_value:
+                return 4;
+            case CoverChange.FromFile variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Path);
+            case CoverChange.FromBytes variant_value:
+                return 4
+                    + FfiConverterByteArray.INSTANCE.AllocationSize(variant_value.Bytes);
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeCoverChange.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(CoverChange value, BigEndianStream stream) {
+        switch (value) {
+            case CoverChange.Keep variant_value:
+                stream.WriteInt(1);
+                break;
+            case CoverChange.Remove variant_value:
+                stream.WriteInt(2);
+                break;
+            case CoverChange.FromFile variant_value:
+                stream.WriteInt(3);
+                FfiConverterString.INSTANCE.Write(variant_value.Path, stream);
+                break;
+            case CoverChange.FromBytes variant_value:
+                stream.WriteInt(4);
+                FfiConverterByteArray.INSTANCE.Write(variant_value.Bytes, stream);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeCoverChange.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
 public enum DateFormat: int {
-    /// <summary>
-    /// "Sep 20, 2026".
-    /// </summary>
     Long,
-    /// <summary>
-    /// "09/20/2026".
-    /// </summary>
     MonthDayYear,
-    /// <summary>
-    /// "20/09/2026".
-    /// </summary>
     DayMonthYear,
-    /// <summary>
-    /// "2026-09-20".
-    /// </summary>
     YearMonthDay
 }
 
@@ -6381,64 +7115,108 @@ class FfiConverterTypeDateFormat: FfiConverterRustBuffer<DateFormat> {
 
 
 
-/// <summary>
-/// A button on the formatting bar.
-/// </summary>
+public record EditedBy {
+    
+    public record You: EditedBy {}
+    
+    
+    public record Named (
+        string Name
+    ) : EditedBy {}
+    
+    public record Someone: EditedBy {}
+    
+    
+
+    
+}
+
+class FfiConverterTypeEditedBy : FfiConverterRustBuffer<EditedBy>{
+    public static FfiConverterRustBuffer<EditedBy> INSTANCE = new FfiConverterTypeEditedBy();
+
+    public override EditedBy Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new EditedBy.You(
+                );
+            case 2:
+                return new EditedBy.Named(
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            case 3:
+                return new EditedBy.Someone(
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeEditedBy.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(EditedBy value) {
+        switch (value) {
+            case EditedBy.You variant_value:
+                return 4;
+            case EditedBy.Named variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Name);
+            case EditedBy.Someone variant_value:
+                return 4;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeEditedBy.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(EditedBy value, BigEndianStream stream) {
+        switch (value) {
+            case EditedBy.You variant_value:
+                stream.WriteInt(1);
+                break;
+            case EditedBy.Named variant_value:
+                stream.WriteInt(2);
+                FfiConverterString.INSTANCE.Write(variant_value.Name, stream);
+                break;
+            case EditedBy.Someone variant_value:
+                stream.WriteInt(3);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeEditedBy.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
 public record FormatAction {
     
-    /// <summary>
-    /// `**bold**`.
-    /// </summary>
     public record Bold: FormatAction {}
     
     
-    /// <summary>
-    /// `*italic*`.
-    /// </summary>
     public record Italic: FormatAction {}
     
     
-    /// <summary>
-    /// `~~struck~~`.
-    /// </summary>
     public record Strike: FormatAction {}
     
     
-    /// <summary>
-    /// `` `code` ``.
-    /// </summary>
     public record Code: FormatAction {}
     
     
-    /// <summary>
-    /// `[text](url)`.
-    /// </summary>
     public record Link: FormatAction {}
     
     
-    /// <summary>
-    /// `#` to `######`; pressing the same level again removes it. Levels
-    /// outside 1 to 6 are taken as the nearest one.
-    /// </summary>
     public record Heading (
         byte Level
     ) : FormatAction {}
     
-    /// <summary>
-    /// `> quote` lines.
-    /// </summary>
     public record Quote: FormatAction {}
     
     
-    /// <summary>
-    /// `- ` bullet lines.
-    /// </summary>
     public record Bullets: FormatAction {}
     
     
-    /// <summary>
-    /// `1. ` numbered lines.
-    /// </summary>
     public record Numbered: FormatAction {}
     
     
@@ -6553,17 +7331,8 @@ class FfiConverterTypeFormatAction : FfiConverterRustBuffer<FormatAction>{
 
 
 
-/// <summary>
-/// The typeface of titles and headings.
-/// </summary>
 public enum HeadingFont: int {
-    /// <summary>
-    /// Source Serif.
-    /// </summary>
     Serif,
-    /// <summary>
-    /// The system's sans-serif.
-    /// </summary>
     Sans
 }
 
@@ -6598,21 +7367,9 @@ class FfiConverterTypeHeadingFont: FfiConverterRustBuffer<HeadingFont> {
 
 
 
-/// <summary>
-/// Space between lines on the writing page (see [`PageLayout`]).
-/// </summary>
 public enum LineSpacing: int {
-    /// <summary>
-    /// Close together.
-    /// </summary>
     Tight,
-    /// <summary>
-    /// "Comfortable".
-    /// </summary>
     Normal,
-    /// <summary>
-    /// Generous.
-    /// </summary>
     Airy
 }
 
@@ -6649,23 +7406,9 @@ class FfiConverterTypeLineSpacing: FfiConverterRustBuffer<LineSpacing> {
 
 
 
-/// <summary>
-/// A key the writing page's lists answer to: only these, with no other
-/// modifiers, and never while an input method is composing.
-/// </summary>
 public enum ListKey: int {
-    /// <summary>
-    /// Enter (Return): the next item, or the end of the list on an empty
-    /// one. Not Shift+Enter, which is always a plain line break.
-    /// </summary>
     Enter,
-    /// <summary>
-    /// Tab: nest the items under the one above.
-    /// </summary>
     Indent,
-    /// <summary>
-    /// Shift+Tab: un-nest them.
-    /// </summary>
     Outdent
 }
 
@@ -6702,20 +7445,11 @@ class FfiConverterTypeListKey: FfiConverterRustBuffer<ListKey> {
 
 
 
-/// <summary>
-/// A list item's marker.
-/// </summary>
 public record ListMarker {
     
-    /// <summary>
-    /// `•`.
-    /// </summary>
     public record Bullet: ListMarker {}
     
     
-    /// <summary>
-    /// `3.`: a numbered list counts up from its first number.
-    /// </summary>
     public record Number (
         ulong Value
     ) : ListMarker {}
@@ -6775,22 +7509,9 @@ class FfiConverterTypeListMarker : FfiConverterRustBuffer<ListMarker>{
 
 
 
-/// <summary>
-/// How serious a log message is.
-/// </summary>
 public enum LogLevel: int {
-    /// <summary>
-    /// Something failed.
-    /// </summary>
     Error,
-    /// <summary>
-    /// Something went wrong but was worked around (a cover that didn't
-    /// download, say).
-    /// </summary>
     Warn,
-    /// <summary>
-    /// A note.
-    /// </summary>
     Info
 }
 
@@ -6827,21 +7548,9 @@ class FfiConverterTypeLogLevel: FfiConverterRustBuffer<LogLevel> {
 
 
 
-/// <summary>
-/// How wide the writing and reading column gets (see [`PageLayout`]).
-/// </summary>
 public enum PageWidth: int {
-    /// <summary>
-    /// 600 px.
-    /// </summary>
     Narrow,
-    /// <summary>
-    /// 720 px.
-    /// </summary>
     Medium,
-    /// <summary>
-    /// 900 px.
-    /// </summary>
     Wide
 }
 
@@ -6878,21 +7587,9 @@ class FfiConverterTypePageWidth: FfiConverterRustBuffer<PageWidth> {
 
 
 
-/// <summary>
-/// Which app's shortcuts to list, or manual to show.
-/// </summary>
 public enum Platform: int {
-    /// <summary>
-    /// GTK accelerators.
-    /// </summary>
     Linux,
-    /// <summary>
-    /// Key combos with ⌘.
-    /// </summary>
     Mac,
-    /// <summary>
-    /// Key combos with Ctrl.
-    /// </summary>
     Windows
 }
 
@@ -6929,25 +7626,10 @@ class FfiConverterTypePlatform: FfiConverterRustBuffer<Platform> {
 
 
 
-/// <summary>
-/// An inline style. (Not `Style`, which WinUI already uses.)
-/// </summary>
 public enum RunStyle: int {
-    /// <summary>
-    /// Bold.
-    /// </summary>
     Bold,
-    /// <summary>
-    /// Italic.
-    /// </summary>
     Italic,
-    /// <summary>
-    /// Struck through.
-    /// </summary>
     Strike,
-    /// <summary>
-    /// Inline code. Always innermost.
-    /// </summary>
     Code
 }
 
@@ -6986,22 +7668,51 @@ class FfiConverterTypeRunStyle: FfiConverterRustBuffer<RunStyle> {
 
 
 
-/// <summary>
-/// One of the three shelves on the home page. A book's shelf follows
-/// from its dates: finished, started, or neither.
-/// </summary>
+public enum SearchBy: int {
+    Anything,
+    Title,
+    Author,
+    Isbn
+}
+
+class FfiConverterTypeSearchBy: FfiConverterRustBuffer<SearchBy> {
+    public static FfiConverterTypeSearchBy INSTANCE = new FfiConverterTypeSearchBy();
+
+    public override SearchBy Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1: return SearchBy.Anything;
+            case 2: return SearchBy.Title;
+            case 3: return SearchBy.Author;
+            case 4: return SearchBy.Isbn;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeSearchBy.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(SearchBy value) {
+        return 4;
+    }
+
+    public override void Write(SearchBy value, BigEndianStream stream) {
+        switch (value) {
+            case SearchBy.Anything: stream.WriteInt(1); break;
+            case SearchBy.Title: stream.WriteInt(2); break;
+            case SearchBy.Author: stream.WriteInt(3); break;
+            case SearchBy.Isbn: stream.WriteInt(4); break;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeSearchBy.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
 public enum Shelf: int {
-    /// <summary>
-    /// Started, not finished.
-    /// </summary>
     Reading,
-    /// <summary>
-    /// Finished.
-    /// </summary>
     Finished,
-    /// <summary>
-    /// Not started yet ("Someday").
-    /// </summary>
     Eventually
 }
 
@@ -7038,23 +7749,14 @@ class FfiConverterTypeShelf: FfiConverterRustBuffer<Shelf> {
 
 
 
-/// <summary>
-/// A row on a shelf.
-/// </summary>
 public record ShelfRow {
     
-    /// <summary>
-    /// "2026 · 12 books" between the Finished shelf's entries.
-    /// </summary>
     public record YearHeading (
         int Year,
         uint Count,
         string Label
     ) : ShelfRow {}
     
-    /// <summary>
-    /// One book on the shelf.
-    /// </summary>
     public record Entry (
         ShelfEntry Item
     ) : ShelfRow {}
@@ -7123,36 +7825,18 @@ class FfiConverterTypeShelfRow : FfiConverterRustBuffer<ShelfRow>{
 
 
 
-/// <summary>
-/// A key on the keyboard.
-/// </summary>
 public record ShortcutKey {
     
-    /// <summary>
-    /// The key that types this character: a lowercase letter, a digit or
-    /// punctuation (`,`, `?`). For `?` the Shift it takes is implied, not
-    /// in `shift`: AppKit takes "?" as the key equivalent as is; on
-    /// Windows it's Shift + the `/` key (VK_OEM_2) on most layouts.
-    /// </summary>
     public record Character (
         string Text
     ) : ShortcutKey {}
     
-    /// <summary>
-    /// Return (Enter).
-    /// </summary>
     public record Return: ShortcutKey {}
     
     
-    /// <summary>
-    /// Escape.
-    /// </summary>
     public record Escape: ShortcutKey {}
     
     
-    /// <summary>
-    /// F1 to F12.
-    /// </summary>
     public record Function (
         byte Number
     ) : ShortcutKey {}
@@ -7231,37 +7915,160 @@ class FfiConverterTypeShortcutKey : FfiConverterRustBuffer<ShortcutKey>{
 
 
 
-/// <summary>
-/// What a highlighted span of text is.
-/// </summary>
+public enum SourceMarker: int {
+    Dot,
+    Square,
+    Outline,
+    Hidden
+}
+
+class FfiConverterTypeSourceMarker: FfiConverterRustBuffer<SourceMarker> {
+    public static FfiConverterTypeSourceMarker INSTANCE = new FfiConverterTypeSourceMarker();
+
+    public override SourceMarker Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1: return SourceMarker.Dot;
+            case 2: return SourceMarker.Square;
+            case 3: return SourceMarker.Outline;
+            case 4: return SourceMarker.Hidden;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeSourceMarker.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(SourceMarker value) {
+        return 4;
+    }
+
+    public override void Write(SourceMarker value, BigEndianStream stream) {
+        switch (value) {
+            case SourceMarker.Dot: stream.WriteInt(1); break;
+            case SourceMarker.Square: stream.WriteInt(2); break;
+            case SourceMarker.Outline: stream.WriteInt(3); break;
+            case SourceMarker.Hidden: stream.WriteInt(4); break;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeSourceMarker.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+public record SourceState {
+    
+    public record Searching: SourceState {}
+    
+    
+    public record Found (
+        uint Count
+    ) : SourceState {}
+    
+    public record NothingFound: SourceState {}
+    
+    
+    public record Skipped (
+        string Reason
+    ) : SourceState {}
+    
+    public record Unavailable (
+        string Message
+    ) : SourceState {}
+    
+
+    
+}
+
+class FfiConverterTypeSourceState : FfiConverterRustBuffer<SourceState>{
+    public static FfiConverterRustBuffer<SourceState> INSTANCE = new FfiConverterTypeSourceState();
+
+    public override SourceState Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new SourceState.Searching(
+                );
+            case 2:
+                return new SourceState.Found(
+                    FfiConverterUInt32.INSTANCE.Read(stream)
+                );
+            case 3:
+                return new SourceState.NothingFound(
+                );
+            case 4:
+                return new SourceState.Skipped(
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            case 5:
+                return new SourceState.Unavailable(
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeSourceState.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(SourceState value) {
+        switch (value) {
+            case SourceState.Searching variant_value:
+                return 4;
+            case SourceState.Found variant_value:
+                return 4
+                    + FfiConverterUInt32.INSTANCE.AllocationSize(variant_value.Count);
+            case SourceState.NothingFound variant_value:
+                return 4;
+            case SourceState.Skipped variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Reason);
+            case SourceState.Unavailable variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Message);
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeSourceState.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(SourceState value, BigEndianStream stream) {
+        switch (value) {
+            case SourceState.Searching variant_value:
+                stream.WriteInt(1);
+                break;
+            case SourceState.Found variant_value:
+                stream.WriteInt(2);
+                FfiConverterUInt32.INSTANCE.Write(variant_value.Count, stream);
+                break;
+            case SourceState.NothingFound variant_value:
+                stream.WriteInt(3);
+                break;
+            case SourceState.Skipped variant_value:
+                stream.WriteInt(4);
+                FfiConverterString.INSTANCE.Write(variant_value.Reason, stream);
+                break;
+            case SourceState.Unavailable variant_value:
+                stream.WriteInt(5);
+                FfiConverterString.INSTANCE.Write(variant_value.Message, stream);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeSourceState.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
 public enum StyleKind: int {
-    /// <summary>
-    /// A whole `# Heading` line.
-    /// </summary>
     Heading,
-    /// <summary>
-    /// `**bold**`.
-    /// </summary>
     Bold,
-    /// <summary>
-    /// `*italic*`.
-    /// </summary>
     Italic,
-    /// <summary>
-    /// A whole `> quote` line.
-    /// </summary>
     Quote,
-    /// <summary>
-    /// `` `code` ``.
-    /// </summary>
     Code,
-    /// <summary>
-    /// `~~struck~~`.
-    /// </summary>
     Strike,
-    /// <summary>
-    /// The Markdown marks themselves (`**`, `#`, `- `...), shown dimmed.
-    /// </summary>
     Syntax
 }
 
@@ -7306,21 +8113,9 @@ class FfiConverterTypeStyleKind: FfiConverterRustBuffer<StyleKind> {
 
 
 
-/// <summary>
-/// Light or dark, or whatever the system uses.
-/// </summary>
 public enum Theme: int {
-    /// <summary>
-    /// Follow the system's appearance.
-    /// </summary>
     System,
-    /// <summary>
-    /// Always light.
-    /// </summary>
     Light,
-    /// <summary>
-    /// Always dark.
-    /// </summary>
     Dark
 }
 
@@ -7357,17 +8152,8 @@ class FfiConverterTypeTheme: FfiConverterRustBuffer<Theme> {
 
 
 
-/// <summary>
-/// The first day of the week in date pickers.
-/// </summary>
 public enum WeekStart: int {
-    /// <summary>
-    /// Sunday first.
-    /// </summary>
     Sunday,
-    /// <summary>
-    /// Monday first.
-    /// </summary>
     Monday
 }
 
@@ -7402,25 +8188,10 @@ class FfiConverterTypeWeekStart: FfiConverterRustBuffer<WeekStart> {
 
 
 
-/// <summary>
-/// The typeface of the writing page.
-/// </summary>
 public enum WritingFont: int {
-    /// <summary>
-    /// iA Writer Duo (monospace), bundled with the app.
-    /// </summary>
     IaDuo,
-    /// <summary>
-    /// Source Serif.
-    /// </summary>
     Serif,
-    /// <summary>
-    /// The system's sans-serif.
-    /// </summary>
     Sans,
-    /// <summary>
-    /// The system's monospace.
-    /// </summary>
     Mono
 }
 
@@ -7457,18 +8228,7 @@ class FfiConverterTypeWritingFont: FfiConverterRustBuffer<WritingFont> {
 
 
 
-/// <summary>
-/// Where the core's log messages go. Implemented by the app.
-///
-/// `log` is called on whatever thread the core is working on, sometimes
-/// while the journal is busy, so it must be quick and must never call back
-/// into the journal.
-/// </summary>
 public interface Logger {
-    /// <summary>
-    /// One message. `target` is the part of the core it came from
-    /// (`bookshelf_core::backup`). Messages never hold what anyone wrote.
-    /// </summary>
     void Log(LogLevel @level, string @target, string @message);
 }
 
@@ -7704,6 +8464,68 @@ class FfiConverterOptionalByteArray: FfiConverterRustBuffer<byte[]?> {
 
 
 
+class FfiConverterOptionalTypeSourceMatch: FfiConverterRustBuffer<SourceMatch?> {
+    public static FfiConverterOptionalTypeSourceMatch INSTANCE = new FfiConverterOptionalTypeSourceMatch();
+
+    public override SourceMatch? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeSourceMatch.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(SourceMatch? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeSourceMatch.INSTANCE.AllocationSize((SourceMatch)value);
+        }
+    }
+
+    public override void Write(SourceMatch? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeSourceMatch.INSTANCE.Write((SourceMatch)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypeBookSearch: FfiConverterRustBuffer<BookSearch?> {
+    public static FfiConverterOptionalTypeBookSearch INSTANCE = new FfiConverterOptionalTypeBookSearch();
+
+    public override BookSearch? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeBookSearch.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(BookSearch? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeBookSearch.INSTANCE.AllocationSize((BookSearch)value);
+        }
+    }
+
+    public override void Write(BookSearch? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeBookSearch.INSTANCE.Write((BookSearch)value, stream);
+        }
+    }
+}
+
+
+
+
 class FfiConverterOptionalTypeTextEdit: FfiConverterRustBuffer<TextEdit?> {
     public static FfiConverterOptionalTypeTextEdit INSTANCE = new FfiConverterOptionalTypeTextEdit();
 
@@ -7728,6 +8550,68 @@ class FfiConverterOptionalTypeTextEdit: FfiConverterRustBuffer<TextEdit?> {
         } else {
             stream.WriteByte(1);
             FfiConverterTypeTextEdit.INSTANCE.Write((TextEdit)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypeBookSource: FfiConverterRustBuffer<BookSource?> {
+    public static FfiConverterOptionalTypeBookSource INSTANCE = new FfiConverterOptionalTypeBookSource();
+
+    public override BookSource? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeBookSource.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(BookSource? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeBookSource.INSTANCE.AllocationSize((BookSource)value);
+        }
+    }
+
+    public override void Write(BookSource? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeBookSource.INSTANCE.Write((BookSource)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypeEditedBy: FfiConverterRustBuffer<EditedBy?> {
+    public static FfiConverterOptionalTypeEditedBy INSTANCE = new FfiConverterOptionalTypeEditedBy();
+
+    public override EditedBy? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeEditedBy.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(EditedBy? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeEditedBy.INSTANCE.AllocationSize((EditedBy)value);
+        }
+    }
+
+    public override void Write(EditedBy? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeEditedBy.INSTANCE.Write((EditedBy)value, stream);
         }
     }
 }
@@ -7820,6 +8704,144 @@ class FfiConverterSequenceTypeAccent: FfiConverterRustBuffer<Accent[]> {
 
         stream.WriteInt(value.Length);
         var writerFn = FfiConverterTypeAccent.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
+class FfiConverterSequenceTypeBookEditor: FfiConverterRustBuffer<BookEditor[]> {
+    public static FfiConverterSequenceTypeBookEditor INSTANCE = new FfiConverterSequenceTypeBookEditor();
+
+    public override BookEditor[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new BookEditor[length];
+        var readFn = FfiConverterTypeBookEditor.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(BookEditor[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeBookEditor.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(BookEditor[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeBookEditor.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
+class FfiConverterSequenceTypeFieldComparison: FfiConverterRustBuffer<FieldComparison[]> {
+    public static FfiConverterSequenceTypeFieldComparison INSTANCE = new FfiConverterSequenceTypeFieldComparison();
+
+    public override FieldComparison[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new FieldComparison[length];
+        var readFn = FfiConverterTypeFieldComparison.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(FieldComparison[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeFieldComparison.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(FieldComparison[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeFieldComparison.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
+class FfiConverterSequenceTypeHistoryLine: FfiConverterRustBuffer<HistoryLine[]> {
+    public static FfiConverterSequenceTypeHistoryLine INSTANCE = new FfiConverterSequenceTypeHistoryLine();
+
+    public override HistoryLine[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new HistoryLine[length];
+        var readFn = FfiConverterTypeHistoryLine.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(HistoryLine[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeHistoryLine.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(HistoryLine[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeHistoryLine.INSTANCE.Write;
         value.ForEach(item => writerFn(item, stream));
     }
 }
@@ -7958,6 +8980,52 @@ class FfiConverterSequenceTypeProfile: FfiConverterRustBuffer<Profile[]> {
 
         stream.WriteInt(value.Length);
         var writerFn = FfiConverterTypeProfile.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
+class FfiConverterSequenceTypeReplacedEdit: FfiConverterRustBuffer<ReplacedEdit[]> {
+    public static FfiConverterSequenceTypeReplacedEdit INSTANCE = new FfiConverterSequenceTypeReplacedEdit();
+
+    public override ReplacedEdit[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new ReplacedEdit[length];
+        var readFn = FfiConverterTypeReplacedEdit.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(ReplacedEdit[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeReplacedEdit.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(ReplacedEdit[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeReplacedEdit.INSTANCE.Write;
         value.ForEach(item => writerFn(item, stream));
     }
 }
@@ -8149,6 +9217,98 @@ class FfiConverterSequenceTypeShortcutGroup: FfiConverterRustBuffer<ShortcutGrou
 
 
 
+class FfiConverterSequenceTypeSourceInfo: FfiConverterRustBuffer<SourceInfo[]> {
+    public static FfiConverterSequenceTypeSourceInfo INSTANCE = new FfiConverterSequenceTypeSourceInfo();
+
+    public override SourceInfo[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new SourceInfo[length];
+        var readFn = FfiConverterTypeSourceInfo.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(SourceInfo[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeSourceInfo.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(SourceInfo[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeSourceInfo.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
+class FfiConverterSequenceTypeSourceStatus: FfiConverterRustBuffer<SourceStatus[]> {
+    public static FfiConverterSequenceTypeSourceStatus INSTANCE = new FfiConverterSequenceTypeSourceStatus();
+
+    public override SourceStatus[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new SourceStatus[length];
+        var readFn = FfiConverterTypeSourceStatus.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(SourceStatus[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeSourceStatus.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(SourceStatus[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeSourceStatus.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
 class FfiConverterSequenceTypeStyleSpan: FfiConverterRustBuffer<StyleSpan[]> {
     public static FfiConverterSequenceTypeStyleSpan INSTANCE = new FfiConverterSequenceTypeStyleSpan();
 
@@ -8287,6 +9447,144 @@ class FfiConverterSequenceTypeBlock: FfiConverterRustBuffer<Block[]> {
 
 
 
+class FfiConverterSequenceTypeBookField: FfiConverterRustBuffer<BookField[]> {
+    public static FfiConverterSequenceTypeBookField INSTANCE = new FfiConverterSequenceTypeBookField();
+
+    public override BookField[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new BookField[length];
+        var readFn = FfiConverterTypeBookField.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(BookField[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeBookField.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(BookField[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeBookField.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
+class FfiConverterSequenceTypeBookSource: FfiConverterRustBuffer<BookSource[]> {
+    public static FfiConverterSequenceTypeBookSource INSTANCE = new FfiConverterSequenceTypeBookSource();
+
+    public override BookSource[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new BookSource[length];
+        var readFn = FfiConverterTypeBookSource.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(BookSource[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeBookSource.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(BookSource[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeBookSource.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
+class FfiConverterSequenceTypeEditedBy: FfiConverterRustBuffer<EditedBy[]> {
+    public static FfiConverterSequenceTypeEditedBy INSTANCE = new FfiConverterSequenceTypeEditedBy();
+
+    public override EditedBy[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new EditedBy[length];
+        var readFn = FfiConverterTypeEditedBy.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(EditedBy[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeEditedBy.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(EditedBy[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeEditedBy.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
 class FfiConverterSequenceTypeRunStyle: FfiConverterRustBuffer<RunStyle[]> {
     public static FfiConverterSequenceTypeRunStyle INSTANCE = new FfiConverterSequenceTypeRunStyle();
 
@@ -8377,9 +9675,6 @@ class FfiConverterSequenceTypeShelfRow: FfiConverterRustBuffer<ShelfRow[]> {
 }
 #pragma warning restore 8625
 public static class BookshelfFfiMethods {
-    /// <summary>
-    /// The core's version, so an app can show what it's running on.
-    /// </summary>
     public static string CoreVersion() {
         return FfiConverterString.INSTANCE.Lift(
     _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
@@ -8388,10 +9683,6 @@ public static class BookshelfFfiMethods {
     }
 
 
-    /// <summary>
-    /// A path for people, with the home folder shown as `~` (`home` is the
-    /// user's home folder, if the app wants that).
-    /// </summary>
     public static string DisplayPath(string @path, string? @home) {
         return FfiConverterString.INSTANCE.Lift(
     _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
@@ -8400,10 +9691,6 @@ public static class BookshelfFfiMethods {
     }
 
 
-    /// <summary>
-    /// Whether a shelf entry matches a search: every word of `terms` (from
-    /// `query_terms`) appears somewhere in its `haystack`, in any order.
-    /// </summary>
     public static bool Matches(string @haystack, string[] @terms) {
         return FfiConverterBoolean.INSTANCE.Lift(
     _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
@@ -8412,9 +9699,6 @@ public static class BookshelfFfiMethods {
     }
 
 
-    /// <summary>
-    /// The words of a shelf search, lowercased. No words means no search.
-    /// </summary>
     public static string[] QueryTerms(string @query) {
         return FfiConverterSequenceString.INSTANCE.Lift(
     _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
@@ -8423,10 +9707,6 @@ public static class BookshelfFfiMethods {
     }
 
 
-    /// <summary>
-    /// Checks an email address as typed: `None` for blank, the trimmed address
-    /// if it's usable, or an `Invalid` error to show under the field.
-    /// </summary>
     /// <exception cref="CoreException"></exception>
     public static string? ValidateEmail(string @email) {
         return FfiConverterOptionalString.INSTANCE.Lift(
@@ -8436,11 +9716,95 @@ public static class BookshelfFfiMethods {
     }
 
 
-    /// <summary>
-    /// The user manual for the platform this library was built for: the
-    /// Mac's in the macOS build, Windows' in the Windows build. Prefer
-    /// `manual_for`, which says which one it wants.
-    /// </summary>
+    public static string BookFieldLabel(BookField @field) {
+        return FfiConverterString.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_bookshelf_ffi_fn_func_book_field_label(FfiConverterTypeBookField.INSTANCE.Lower(@field), ref _status)
+));
+    }
+
+
+    public static SourceMarker BookSourceMarker(BookSource @source) {
+        return FfiConverterTypeSourceMarker.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_bookshelf_ffi_fn_func_book_source_marker(FfiConverterTypeBookSource.INSTANCE.Lower(@source), ref _status)
+));
+    }
+
+
+    public static string BookSourceName(BookSource @source) {
+        return FfiConverterString.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_bookshelf_ffi_fn_func_book_source_name(FfiConverterTypeBookSource.INSTANCE.Lower(@source), ref _status)
+));
+    }
+
+
+    public static string BookSourcePill(BookSource @source) {
+        return FfiConverterString.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_bookshelf_ffi_fn_func_book_source_pill(FfiConverterTypeBookSource.INSTANCE.Lower(@source), ref _status)
+));
+    }
+
+
+    public static SourceInfo[] BookSources() {
+        return FfiConverterSequenceTypeSourceInfo.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_bookshelf_ffi_fn_func_book_sources( ref _status)
+));
+    }
+
+
+    public static string EditMark(EditedBy @who) {
+        return FfiConverterString.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_bookshelf_ffi_fn_func_edit_mark(FfiConverterTypeEditedBy.INSTANCE.Lower(@who), ref _status)
+));
+    }
+
+
+    /// <exception cref="CoreException"></exception>
+    public static string? EditedLine(BookInfo @book, string @viewerUserId, DateFormat @dateFormat, int @utcOffsetMinutes) {
+        return FfiConverterOptionalString.INSTANCE.Lift(
+    _UniffiHelpers.RustCallWithError(FfiConverterTypeCoreError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_bookshelf_ffi_fn_func_edited_line(FfiConverterTypeBookInfo.INSTANCE.Lower(@book), FfiConverterString.INSTANCE.Lower(@viewerUserId), FfiConverterTypeDateFormat.INSTANCE.Lower(@dateFormat), FfiConverterInt32.INSTANCE.Lower(@utcOffsetMinutes), ref _status)
+));
+    }
+
+
+    public static string? EditedPill(BookInfo @book, string @viewerUserId) {
+        return FfiConverterOptionalString.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_bookshelf_ffi_fn_func_edited_pill(FfiConverterTypeBookInfo.INSTANCE.Lower(@book), FfiConverterString.INSTANCE.Lower(@viewerUserId), ref _status)
+));
+    }
+
+
+    public static string ReplaceButton(EditedBy[] @who, uint @ticked) {
+        return FfiConverterString.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_bookshelf_ffi_fn_func_replace_button(FfiConverterSequenceTypeEditedBy.INSTANCE.Lower(@who), FfiConverterUInt32.INSTANCE.Lower(@ticked), ref _status)
+));
+    }
+
+
+    public static string ReplaceTail(EditedBy[] @who) {
+        return FfiConverterString.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_bookshelf_ffi_fn_func_replace_tail(FfiConverterSequenceTypeEditedBy.INSTANCE.Lower(@who), ref _status)
+));
+    }
+
+
+    public static string? ReplaceWarning(ReplacedEdit[] @edits) {
+        return FfiConverterOptionalString.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_bookshelf_ffi_fn_func_replace_warning(FfiConverterSequenceTypeReplacedEdit.INSTANCE.Lower(@edits), ref _status)
+));
+    }
+
+
     public static Manual Manual() {
         return FfiConverterTypeManual.INSTANCE.Lift(
     _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
@@ -8449,10 +9813,6 @@ public static class BookshelfFfiMethods {
     }
 
 
-    /// <summary>
-    /// The user manual as one platform's app shows it: the text every app
-    /// shares plus that platform's own (its keys, menus and folders).
-    /// </summary>
     public static Manual ManualFor(Platform @platform) {
         return FfiConverterTypeManual.INSTANCE.Lift(
     _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
@@ -8461,9 +9821,6 @@ public static class BookshelfFfiMethods {
     }
 
 
-    /// <summary>
-    /// The keyboard shortcuts list for one platform, in the order it's shown.
-    /// </summary>
     public static ShortcutGroup[] Shortcuts(Platform @platform) {
         return FfiConverterSequenceTypeShortcutGroup.INSTANCE.Lift(
     _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
@@ -8472,10 +9829,6 @@ public static class BookshelfFfiMethods {
     }
 
 
-    /// <summary>
-    /// Sends the core's log messages to `logger` from now on. Call once at
-    /// startup; calling again replaces the logger.
-    /// </summary>
     public static void SetLogger(Logger @logger) {
         
     _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
@@ -8484,10 +9837,6 @@ public static class BookshelfFfiMethods {
     }
 
 
-    /// <summary>
-    /// The shades of accent `hex` for a light or dark window. Anything that
-    /// isn't a `#rrggbb` color gets the default blue's.
-    /// </summary>
     public static AccentPalette AccentColors(string @hex, bool @dark) {
         return FfiConverterTypeAccentPalette.INSTANCE.Lift(
     _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
@@ -8496,9 +9845,6 @@ public static class BookshelfFfiMethods {
     }
 
 
-    /// <summary>
-    /// The accent colors offered in Settings, the default (blue) first.
-    /// </summary>
     public static Accent[] Accents() {
         return FfiConverterSequenceTypeAccent.INSTANCE.Lift(
     _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
@@ -8507,10 +9853,6 @@ public static class BookshelfFfiMethods {
     }
 
 
-    /// <summary>
-    /// How long typing has to pause, in milliseconds, before the writing page
-    /// saves.
-    /// </summary>
     public static uint AutosaveMs() {
         return FfiConverterUInt32.INSTANCE.Lift(
     _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
@@ -8519,10 +9861,6 @@ public static class BookshelfFfiMethods {
     }
 
 
-    /// <summary>
-    /// Questions shown on an empty writing page, one per line, depending on
-    /// the entry's shelf.
-    /// </summary>
     public static string Prompts(Shelf @shelf) {
         return FfiConverterString.INSTANCE.Lift(
     _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
@@ -8531,10 +9869,6 @@ public static class BookshelfFfiMethods {
     }
 
 
-    /// <summary>
-    /// Words are whatever sits between spaces, Markdown marks included. The
-    /// same count as `SaveResult.words`.
-    /// </summary>
     public static uint WordCount(string @text) {
         return FfiConverterUInt32.INSTANCE.Lift(
     _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
@@ -8543,9 +9877,6 @@ public static class BookshelfFfiMethods {
     }
 
 
-    /// <summary>
-    /// The writing page's measurements for a profile's settings.
-    /// </summary>
     public static PageLayout WriterLayout(ProfileSettings @settings) {
         return FfiConverterTypePageLayout.INSTANCE.Lift(
     _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
@@ -8554,12 +9885,6 @@ public static class BookshelfFfiMethods {
     }
 
 
-    /// <summary>
-    /// What pressing `action` does to `text` with `sel_start..sel_end`
-    /// selected (equal: just the caret), in UTF-16 code units. `None` means
-    /// leave the text and selection alone. Offsets past the end count as the
-    /// end.
-    /// </summary>
     public static TextEdit? FormatEdit(string @text, uint @selStart, uint @selEnd, FormatAction @action) {
         return FfiConverterOptionalTypeTextEdit.INSTANCE.Lift(
     _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
@@ -8568,11 +9893,6 @@ public static class BookshelfFfiMethods {
     }
 
 
-    /// <summary>
-    /// Whether, with nothing selected, `action` acts on the word around the
-    /// caret. The app finds that word with its own word rules and passes it
-    /// in as the selection. Line actions just take the caret's line.
-    /// </summary>
     public static bool FormatExpandsToWord(FormatAction @action) {
         return FfiConverterBoolean.INSTANCE.Lift(
     _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
@@ -8581,15 +9901,6 @@ public static class BookshelfFfiMethods {
     }
 
 
-    /// <summary>
-    /// What pressing `key` does with `sel_start..sel_end` selected (equal: just
-    /// the caret), in UTF-16 code units: Enter carries a list on, Tab and
-    /// Shift+Tab nest and un-nest its items (the rules are in the core's
-    /// `text::lists`). `None`: not a list key here, so the key does what it
-    /// always does. An edit replacing nothing with nothing: the key was the
-    /// list's but there's nothing to do, so swallow it and leave the text
-    /// alone. Offsets past the end count as the end.
-    /// </summary>
     public static TextEdit? ListKeyEdit(string @text, uint @selStart, uint @selEnd, ListKey @key) {
         return FfiConverterOptionalTypeTextEdit.INSTANCE.Lift(
     _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
@@ -8598,10 +9909,6 @@ public static class BookshelfFfiMethods {
     }
 
 
-    /// <summary>
-    /// Markdown highlighting for the writing page. Each line is highlighted on
-    /// its own, so after an edit only the lines it touched need restyling.
-    /// </summary>
     public static StyleSpan[] MarkdownSpans(string @text) {
         return FfiConverterSequenceTypeStyleSpan.INSTANCE.Lift(
     _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
@@ -8610,10 +9917,6 @@ public static class BookshelfFfiMethods {
     }
 
 
-    /// <summary>
-    /// Markdown laid out as blocks, for the reading page. HTML is never
-    /// interpreted: it comes through as the text that was typed.
-    /// </summary>
     public static Block[] RenderMarkdown(string @text) {
         return FfiConverterSequenceTypeBlock.INSTANCE.Lift(
     _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>

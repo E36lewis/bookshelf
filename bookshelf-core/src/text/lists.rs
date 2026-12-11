@@ -1,46 +1,12 @@
-//! The list keys on the writing page, shared by every app: Enter carries a
-//! list on, Tab and Shift+Tab nest and un-nest its items. Like the
-//! formatting bar, each key press comes back as one replacement, which an
-//! app applies as one undo step.
-//!
-//! - **Enter** in a list item starts the next one below, with the same
-//!   indent and the next marker: `- `, `* ` and `+ ` stay as they are,
-//!   `1. ` and `1) ` count on, and a task (`- [ ] `, `- [x] `) gives an
-//!   unticked one. Text after the caret moves into the new item.
-//! - **Enter in an empty item** (only its marker) ends the list: the marker
-//!   goes, leaving a blank line, and the caret goes below it (in Markdown,
-//!   a line right under an item is more of that item). A nested empty item
-//!   un-nests one level instead, becoming the next item of the list it was
-//!   nested in, so pressing Enter again ends that one too.
-//! - **Tab** nests each list item it covers under the item above, at that
-//!   item's text (two spaces past `- `, three past `1. `); **Shift+Tab**
-//!   brings each back out to its parent's indent.
-//!
-//! Anywhere else (an ordinary line, the caret in a list item's marker, a
-//! fenced code block) there's no answer, and the app does what the key
-//! always does there. Shift+Enter is never a list key: it's a plain line
-//! break. Quotes don't carry on: a line after one joins the quote anyway.
-
 use super::edit::{in_utf16, line_at, split_lines, string, Line, TextEdit};
 
-/// A list key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ListKey {
-    /// Enter (Return), without modifiers.
     Enter,
-    /// Tab: nest.
     Indent,
-    /// Shift+Tab: un-nest.
     Outdent,
 }
 
-/// What pressing `key` does to `text` with `sel_start..sel_end` selected
-/// (equal: just the caret), in characters.
-///
-/// `None`: not a list key here, so the app does what it usually does. An
-/// edit replacing nothing with nothing means the key was the list's but
-/// there's nothing to do (Shift+Tab on an item that isn't nested): the app
-/// swallows the key and leaves the text alone.
 pub fn list_edit(text: &str, sel_start: usize, sel_end: usize, key: ListKey) -> Option<TextEdit> {
     let chars: Vec<char> = text.chars().collect();
     let a = sel_start.min(sel_end).min(chars.len());
@@ -52,8 +18,6 @@ pub fn list_edit(text: &str, sel_start: usize, sel_end: usize, key: ListKey) -> 
     }
 }
 
-/// Same as `list_edit`, with offsets in and out in UTF-16 code units: what
-/// NSTextView (macOS) and RichEditBox (Windows) count in.
 pub fn list_edit_utf16(
     text: &str,
     sel_start: usize,
@@ -63,12 +27,9 @@ pub fn list_edit_utf16(
     in_utf16(text, sel_start, sel_end, |a, b| list_edit(text, a, b, key))
 }
 
-// ------------------------------------------------------------- items
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Marker {
     Bullet(char),
-    /// `digits` long (zero-padded if `padded`), then `.` or `)`.
     Number {
         value: u64,
         digits: usize,
@@ -77,30 +38,22 @@ enum Marker {
     },
 }
 
-/// A list item's line, in characters from the line's start.
 #[derive(Debug, Clone, Copy)]
 struct Item {
-    /// The indent's length in characters, and its width in columns (a tab
-    /// reaches the next multiple of four, as in Markdown).
     indent: usize,
     width: usize,
     marker: Marker,
-    /// Where the marker ends, and the spaces after it (1 to 4).
     marker_end: usize,
     gap: usize,
     task: bool,
-    /// Where the item's text starts: past the spaces, and a task's box.
     text: usize,
 }
 
 impl Item {
-    /// The columns from the indent to the item's text (a task's box aside):
-    /// how far in an item nested under this one goes.
     fn nest_width(&self) -> usize {
         self.marker_end - self.indent + self.gap
     }
 
-    /// The marker, spaces and box of the item after this one.
     fn next(&self) -> String {
         let marker = match self.marker {
             Marker::Bullet(c) => c.to_string(),
@@ -130,13 +83,11 @@ fn indent_width(indent: &[char]) -> usize {
     })
 }
 
-/// The list item on `line`, if it is one.
 fn parse_item(line: &[char]) -> Option<Item> {
     let indent = line.iter().take_while(|c| matches!(c, ' ' | '\t')).count();
     let rest = &line[indent..];
     let (marker, len) = match rest.first()? {
         &c @ ('-' | '*' | '+') => {
-            // `- - -` and `* * *` are rules, not lists.
             let marks = rest.iter().filter(|&&x| x == c).count();
             if marks >= 3 && rest.iter().all(|&x| x == c || x == ' ' || x == '\t') {
                 return None;
@@ -144,7 +95,6 @@ fn parse_item(line: &[char]) -> Option<Item> {
             (Marker::Bullet(c), 1)
         }
         _ => {
-            // Markdown allows up to nine digits.
             let digits = rest.iter().take_while(|c| c.is_ascii_digit()).count();
             let delim = *rest.get(digits)?;
             if !(1..=9).contains(&digits) || !matches!(delim, '.' | ')') {
@@ -163,11 +113,9 @@ fn parse_item(line: &[char]) -> Option<Item> {
     let marker_end = indent + len;
     let spaces = line[marker_end..].iter().take_while(|&&c| c == ' ').count();
     if spaces == 0 {
-        return None; // "-word" or "1.5" isn't an item
+        return None;
     }
     let after = marker_end + spaces;
-    // Five spaces or more start an indented code block inside the item, so
-    // only the first one belongs to the marker. On an empty item, one.
     let gap = if spaces > 4 || after == line.len() {
         1
     } else {
@@ -198,8 +146,6 @@ fn is_blank(line: &[char]) -> bool {
     line.iter().all(|c| c.is_whitespace())
 }
 
-/// For each line, whether it's inside a fenced code block (a fence itself
-/// counts as inside). Lists don't carry on in code.
 fn fenced(chars: &[char], lines: &[Line], upto: usize) -> Vec<bool> {
     let mut open: Option<(char, usize)> = None;
     let mut out = Vec::with_capacity(upto + 1);
@@ -225,9 +171,6 @@ fn fenced(chars: &[char], lines: &[Line], upto: usize) -> Vec<bool> {
     out
 }
 
-/// The nearest item above line `i`, among the lines of the same list, that
-/// `want` picks out by its indent's width; `None` once the list is behind
-/// (a line of ordinary text that isn't indented under an item).
 fn above(
     chars: &[char],
     lines: &[Line],
@@ -245,7 +188,6 @@ fn above(
                 Want::Stop => return None,
                 Want::Further => {}
             },
-            // More of an item's text, indented under it.
             None if matches!(l.first(), Some(' ' | '\t')) => {}
             None => return None,
         }
@@ -259,9 +201,6 @@ enum Want {
     Stop,
 }
 
-/// The item on line `i` nests under the item before it at the same depth,
-/// at that item's text. The first item of a list has none, so it moves in
-/// by its own marker's width.
 fn nested_width(chars: &[char], lines: &[Line], i: usize, item: &Item) -> usize {
     let sibling = above(chars, lines, i, |w| match w.cmp(&item.width) {
         std::cmp::Ordering::Equal => Want::This,
@@ -274,7 +213,6 @@ fn nested_width(chars: &[char], lines: &[Line], i: usize, item: &Item) -> usize 
     }
 }
 
-/// The item the one on line `i` is nested under (its parent), if found.
 fn parent(chars: &[char], lines: &[Line], i: usize, item: &Item) -> Option<(usize, Item)> {
     if item.width == 0 {
         return None;
@@ -288,21 +226,18 @@ fn parent(chars: &[char], lines: &[Line], i: usize, item: &Item) -> Option<(usiz
     })
 }
 
-// ------------------------------------------------------------- Enter
-
 fn enter(chars: &[char], lines: &[Line], a: usize, b: usize) -> Option<TextEdit> {
     let i = line_at(lines, a);
     if line_at(lines, b) != i {
-        return None; // a selection across lines: Enter just replaces it
+        return None;
     }
     let line = &lines[i];
     let l = line_chars(chars, line);
     let item = parse_item(l)?;
     if a - line.start < item.text || fenced(chars, lines, i)[i] {
-        return None; // the caret is in the marker (or the indent): a plain line break
+        return None;
     }
 
-    // The line's own break, else the one before it (the last line has none).
     let brk = if line.next > line.end {
         string(&chars[line.end..line.next])
     } else if i > 0 {
@@ -313,7 +248,6 @@ fn enter(chars: &[char], lines: &[Line], a: usize, b: usize) -> Option<TextEdit>
     };
 
     if is_blank(&l[item.text..]) {
-        // An empty item: un-nest it, or end the list.
         let prefix = match parent(chars, lines, i, &item) {
             Some((p, parent)) => {
                 let p = line_chars(chars, &lines[p]);
@@ -327,8 +261,6 @@ fn enter(chars: &[char], lines: &[Line], a: usize, b: usize) -> Option<TextEdit>
                     string(&l[item.indent..item.text])
                 )
             }
-            // Ended: the line is left blank and the caret goes below it, as
-            // text right under an item would carry the item on.
             None if i > 0 && !is_blank(line_chars(chars, &lines[i - 1])) => brk,
             None => String::new(),
         };
@@ -347,18 +279,15 @@ fn enter(chars: &[char], lines: &[Line], a: usize, b: usize) -> Option<TextEdit>
     })
 }
 
-// ------------------------------------------------------------- Tab
-
 fn nest(chars: &[char], lines: &[Line], a: usize, b: usize, inward: bool) -> Option<TextEdit> {
     let first = line_at(lines, a);
     let mut last = line_at(lines, b);
     if a != b && b == lines[last].start && last > first {
-        last -= 1; // selection ends at the start of a line: leave that line alone
+        last -= 1;
     }
     let fenced = fenced(chars, lines, last);
 
-    // Each item's new indent, worked out from the text as it was.
-    let mut changes = Vec::new(); // (line, old indent length, new indent)
+    let mut changes = Vec::new();
     let mut any_item = false;
     for i in first..=last {
         let l = line_chars(chars, &lines[i]);
@@ -383,7 +312,6 @@ fn nest(chars: &[char], lines: &[Line], a: usize, b: usize, inward: bool) -> Opt
         return None;
     }
     let (Some(&(i, ..)), Some(&(j, ..))) = (changes.first(), changes.last()) else {
-        // Items, but none can move: the key is still theirs.
         return Some(TextEdit {
             start: a,
             end: a,
@@ -393,9 +321,6 @@ fn nest(chars: &[char], lines: &[Line], a: usize, b: usize, inward: bool) -> Opt
         });
     };
 
-    // The selection keeps to its text: past an indent it moves with the
-    // line, inside one it stays within the new indent. A selection that
-    // starts a line keeps the whole line.
     let moved = |at: usize, stay: bool| {
         let mut shift = 0isize;
         for (line, old, new) in &changes {
@@ -431,8 +356,6 @@ fn nest(chars: &[char], lines: &[Line], a: usize, b: usize, inward: bool) -> Opt
     ))
 }
 
-/// Replacing `start..end` with `replacement`, trimmed to the part that
-/// changes, so an app retypes (and restyles) as little as it can.
 fn narrow(
     chars: &[char],
     start: usize,
@@ -463,9 +386,6 @@ mod tests {
     use super::ListKey::*;
     use super::*;
 
-    /// Presses `key` in `marked`, where `«…»` is the selection and `‸` the
-    /// caret, and returns the result marked the same way; unchanged and
-    /// with a `∅` in front when the key isn't the list's.
     fn press(marked: &str, key: ListKey) -> String {
         let (text, a, b) = parse(marked);
         match list_edit(&text, a, b, key) {
@@ -604,15 +524,12 @@ mod tests {
 
     #[test]
     fn enter_on_an_empty_item_ends_the_list() {
-        // The item's line is left blank, and the caret goes below it: text
-        // typed right under an item would carry the item on.
         assert_eq!(press("- a\n- ‸", Enter), "- a\n\n‸");
         assert_eq!(press("- a\n-   ‸", Enter), "- a\n\n‸", "trailing spaces");
         assert_eq!(press("1. a\n2. ‸", Enter), "1. a\n\n‸");
         assert_eq!(press("- [ ] a\n- [ ] ‸", Enter), "- [ ] a\n\n‸");
         assert_eq!(press("- a\n- ‸\nnext", Enter), "- a\n\n‸\nnext");
         assert_eq!(press("- a\r\n- ‸", Enter), "- a\r\n\r\n‸");
-        // With nothing above it (or a blank line), just the marker goes.
         assert_eq!(press("- ‸\nnext", Enter), "‸\nnext");
         assert_eq!(press("a\n\n- ‸", Enter), "a\n\n‸");
     }
@@ -796,7 +713,6 @@ mod tests {
 
     #[test]
     fn utf16_offsets_count_emoji_as_two() {
-        // "- 📚x": 📚 is two code units, so x is at 4 and the end is 5.
         assert_eq!(
             list_edit_utf16("- 📚x", 4, 4, Enter),
             Some(TextEdit {

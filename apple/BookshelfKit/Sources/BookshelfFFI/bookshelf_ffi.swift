@@ -604,193 +604,83 @@ fileprivate struct FfiConverterData: FfiConverterRustBuffer {
 
 
 
-/**
- * One open journal: the database, its folder and the Open Library client.
- */
 public protocol JournalProtocol: AnyObject, Sendable {
     
-    /**
-     * Puts a saved book on one of the profile's shelves, dated today
-     * (local): Reading starts today, Finished finishes today, Eventually
-     * has no dates. Returns the new entry's id.
-     */
+    func addBook(userId: String, edit: BookEdit) throws  -> BookInfo
+    
     func addToShelf(userId: String, bookId: String, shelf: Shelf) throws  -> String
     
-    /**
-     * Makes today's backup if there isn't one yet, and drops all but the
-     * newest few. Returns the new file, or `None` if today's was already
-     * made. Uses a connection of its own, never the journal's lock, so
-     * call it at startup without holding anything up.
-     */
+    func applySourceMatch(userId: String, matched: SourceMatch, fields: [BookField]) throws  -> BookInfo
+    
     func backUpNow() throws  -> String?
     
-    /**
-     * Where backups go and the newest one's date. Looks at the backup
-     * folder without taking the journal's lock: it may be a slow drive.
-     */
     func backupStatus() throws  -> BackupStatus
     
-    /**
-     * A number that changes whenever the journal does: writes through
-     * this object and writes by anything else (a backup, another
-     * process). A home page can skip rebuilding when it's the same as
-     * last time. Today's date is up to the app (a Reading entry's "day
-     * 12" changes at midnight).
-     */
+    func book(bookId: String) throws  -> BookInfo
+    
+    func bookHistory(userId: String, bookId: String, dateFormat: DateFormat, utcOffsetMinutes: Int32) throws  -> [HistoryLine]
+    
     func changeToken() throws  -> UInt64
     
-    /**
-     * Call when the app quits: folds the write-ahead log back into the
-     * journal file. Safe to call twice, and the journal stays usable, so
-     * a last autosave after it still lands.
-     */
     func close() throws 
     
-    /**
-     * Makes a profile. `email` is optional (blank means none). A bad email
-     * is refused before anything is made.
-     */
     func createProfile(name: String, email: String?) throws  -> Profile
     
-    /**
-     * The folder the journal lives in.
-     */
     func dataDir()  -> String
     
-    /**
-     * Deletes a profile with its settings and entries. Books stay, since
-     * other profiles may have them. There's no undo: apps ask first.
-     */
     func deleteProfile(userId: String) throws 
     
-    /**
-     * One entry, with its book: the book page and the writing page.
-     */
+    func editBook(userId: String, bookId: String, edit: BookEdit) throws  -> BookInfo
+    
     func entry(summaryId: String) throws  -> EntryDetail
     
-    /**
-     * The profile's latest entry for a book, if it has one: after picking
-     * a search result, "open my entry" or "read it again".
-     */
     func existingEntry(userId: String, bookId: String) throws  -> String?
     
-    /**
-     * Writes each of the profile's entries as a Markdown file into a
-     * "Bookshelf summaries" folder inside `parent_dir` (an absolute path
-     * to an existing folder). Files already there are never overwritten.
-     */
     func exportMarkdown(userId: String, parentDir: String) throws  -> ExportResult
     
-    /**
-     * Every profile, by name.
-     */
+    func findSourceMatch(userId: String, bookId: String, source: BookSource) throws  -> SourceMatch?
+    
     func profiles() throws  -> [Profile]
     
-    /**
-     * Logs another reading of the entry's book: a new entry on the
-     * Reading shelf, started today (local). Returns its id.
-     */
     func readAgain(summaryId: String) throws  -> String
     
-    /**
-     * Removes an entry right away. Keep the result to offer "Undo" with
-     * `restore_entry`.
-     */
     func removeEntry(summaryId: String) throws  -> RemovedEntry
     
-    /**
-     * Renames a profile. Names are unique.
-     */
     func renameProfile(userId: String, name: String) throws  -> Profile
     
-    /**
-     * The last resort when `save_body` fails: writes the text to
-     * `<data dir>/recovery/<title>-<time>.md` so it isn't lost, and
-     * returns that file's path to tell the user.
-     */
     func rescueBody(title: String, body: String) throws  -> String
     
-    /**
-     * Puts a removed entry back exactly as it was. Restoring one that's
-     * already back does nothing, so a double-clicked Undo is harmless.
-     */
     func restoreEntry(removed: RemovedEntry) throws 
     
-    /**
-     * Saves the writing page's text (autosave, and Save now). Line ends
-     * are stored as `\n`, whatever the text view uses (`\r` in WinUI's
-     * RichEditBox, `\r\n` from a paste).
-     */
     func saveBody(summaryId: String, body: String) throws  -> SaveResult
     
-    /**
-     * Saves a picked search result as a book (the same book again if it
-     * was saved before), fetching its description and downloading its
-     * cover. Neither of those failing fails the save. Add it to a shelf
-     * with `add_to_shelf`, after `existing_entry`.
-     */
     func saveSearchResult(userId: String, result: SearchResult) throws  -> BookInfo
     
-    /**
-     * Searches Open Library (a network call; nothing is saved). Requests
-     * carry the profile's contact email, if it set one.
-     */
-    func searchBooks(userId: String, query: String) throws  -> [SearchResult]
+    func searchBooks(userId: String, query: String, by: SearchBy, sources: [BookSource]) throws  -> BookSearch
     
-    /**
-     * A search result's cover (its `cover_id`), small, for the result
-     * list: the image file's bytes (a JPEG about 180 pixels wide, checked
-     * to be a picture of a sensible size), or `None` if Open Library has
-     * no cover. A network call, made without the journal's lock: call it
-     * off the UI thread, a few at a time (more wait their turn). Answers
-     * are kept in memory while the journal is open.
-     */
     func searchCoverThumbnail(userId: String, coverId: Int64) throws  -> Data?
     
-    /**
-     * Keeps backups in `folder` (an absolute path to an existing folder)
-     * from now on, or in the default folder again with `None`. Follow it
-     * with `back_up_now` so the new place has a copy right away.
-     */
+    func searchSources(userId: String) throws  -> [BookSource]
+    
+    func searchThumbnail(userId: String, url: String) throws  -> Data?
+    
     func setBackupFolder(folder: String?) throws 
     
-    /**
-     * Sets (or clears, with `None`) when reading started and finished,
-     * as `YYYY-MM-DD`. Finishing before starting is refused. The entry
-     * moves shelf to match; the result says where it is now.
-     */
     func setDates(summaryId: String, started: String?, finished: String?) throws  -> EntryDetail
     
-    /**
-     * Sets or clears (`None` or blank) a profile's contact email.
-     */
     func setProfileEmail(userId: String, email: String?) throws  -> Profile
     
-    /**
-     * A profile's settings.
-     */
+    func setSearchSources(userId: String, sources: [BookSource]) throws 
+    
     func settings(userId: String) throws  -> ProfileSettings
     
-    /**
-     * One shelf of the home page, laid out. `today` is the local date
-     * (`YYYY-MM-DD`) and `utc_offset_minutes` the local offset from UTC
-     * right now (UTC+2 is 120): the "day 12" of a Reading entry counts
-     * from `today`, and an Eventually entry's "Added" date is the day it
-     * was added at that offset. Passing them in keeps the core off the
-     * system clock, so a shelf drawn just before midnight and its refresh
-     * agree, and tests can pick the day.
-     */
     func shelf(userId: String, shelf: Shelf, today: String, utcOffsetMinutes: Int32) throws  -> ShelfView
     
-    /**
-     * Saves a profile's settings (the profile is `settings.user_id`).
-     */
+    func startSearch(userId: String, query: String, by: SearchBy, sources: [BookSource]) throws  -> SearchHandle
+    
     func updateSettings(settings: ProfileSettings) throws 
     
 }
-/**
- * One open journal: the database, its folder and the Open Library client.
- */
 open class Journal: JournalProtocol, @unchecked Sendable {
     fileprivate let handle: UInt64
 
@@ -842,10 +732,6 @@ open class Journal: JournalProtocol, @unchecked Sendable {
     }
 
     
-    /**
-     * Opens (or creates) the journal in `dir`, an absolute path. Tests
-     * and previews use this with a folder of their own.
-     */
 public static func openAt(dir: String)throws  -> Journal  {
     return try  FfiConverterTypeJournal_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_constructor_journal_open_at(
@@ -854,10 +740,6 @@ public static func openAt(dir: String)throws  -> Journal  {
 })
 }
     
-    /**
-     * Opens (or creates) this platform's journal: Application Support on
-     * macOS, `%LOCALAPPDATA%` on Windows. A preview build has its own.
-     */
 public static func openDefault(channel: Channel)throws  -> Journal  {
     return try  FfiConverterTypeJournal_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_constructor_journal_open_default(
@@ -868,11 +750,16 @@ public static func openDefault(channel: Channel)throws  -> Journal  {
     
 
     
-    /**
-     * Puts a saved book on one of the profile's shelves, dated today
-     * (local): Reading starts today, Finished finishes today, Eventually
-     * has no dates. Returns the new entry's id.
-     */
+open func addBook(userId: String, edit: BookEdit)throws  -> BookInfo  {
+    return try  FfiConverterTypeBookInfo_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
+    uniffi_bookshelf_ffi_fn_method_journal_add_book(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(userId),
+        FfiConverterTypeBookEdit_lower(edit),$0
+    )
+})
+}
+    
 open func addToShelf(userId: String, bookId: String, shelf: Shelf)throws  -> String  {
     return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_add_to_shelf(
@@ -884,12 +771,17 @@ open func addToShelf(userId: String, bookId: String, shelf: Shelf)throws  -> Str
 })
 }
     
-    /**
-     * Makes today's backup if there isn't one yet, and drops all but the
-     * newest few. Returns the new file, or `None` if today's was already
-     * made. Uses a connection of its own, never the journal's lock, so
-     * call it at startup without holding anything up.
-     */
+open func applySourceMatch(userId: String, matched: SourceMatch, fields: [BookField])throws  -> BookInfo  {
+    return try  FfiConverterTypeBookInfo_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
+    uniffi_bookshelf_ffi_fn_method_journal_apply_source_match(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(userId),
+        FfiConverterTypeSourceMatch_lower(matched),
+        FfiConverterSequenceTypeBookField.lower(fields),$0
+    )
+})
+}
+    
 open func backUpNow()throws  -> String?  {
     return try  FfiConverterOptionString.lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_back_up_now(
@@ -898,10 +790,6 @@ open func backUpNow()throws  -> String?  {
 })
 }
     
-    /**
-     * Where backups go and the newest one's date. Looks at the backup
-     * folder without taking the journal's lock: it may be a slow drive.
-     */
 open func backupStatus()throws  -> BackupStatus  {
     return try  FfiConverterTypeBackupStatus_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_backup_status(
@@ -910,13 +798,27 @@ open func backupStatus()throws  -> BackupStatus  {
 })
 }
     
-    /**
-     * A number that changes whenever the journal does: writes through
-     * this object and writes by anything else (a backup, another
-     * process). A home page can skip rebuilding when it's the same as
-     * last time. Today's date is up to the app (a Reading entry's "day
-     * 12" changes at midnight).
-     */
+open func book(bookId: String)throws  -> BookInfo  {
+    return try  FfiConverterTypeBookInfo_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
+    uniffi_bookshelf_ffi_fn_method_journal_book(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(bookId),$0
+    )
+})
+}
+    
+open func bookHistory(userId: String, bookId: String, dateFormat: DateFormat, utcOffsetMinutes: Int32)throws  -> [HistoryLine]  {
+    return try  FfiConverterSequenceTypeHistoryLine.lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
+    uniffi_bookshelf_ffi_fn_method_journal_book_history(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(userId),
+        FfiConverterString.lower(bookId),
+        FfiConverterTypeDateFormat_lower(dateFormat),
+        FfiConverterInt32.lower(utcOffsetMinutes),$0
+    )
+})
+}
+    
 open func changeToken()throws  -> UInt64  {
     return try  FfiConverterUInt64.lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_change_token(
@@ -925,11 +827,6 @@ open func changeToken()throws  -> UInt64  {
 })
 }
     
-    /**
-     * Call when the app quits: folds the write-ahead log back into the
-     * journal file. Safe to call twice, and the journal stays usable, so
-     * a last autosave after it still lands.
-     */
 open func close()throws   {try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_close(
             self.uniffiCloneHandle(),$0
@@ -937,10 +834,6 @@ open func close()throws   {try rustCallWithError(FfiConverterTypeCoreError_lift)
 }
 }
     
-    /**
-     * Makes a profile. `email` is optional (blank means none). A bad email
-     * is refused before anything is made.
-     */
 open func createProfile(name: String, email: String?)throws  -> Profile  {
     return try  FfiConverterTypeProfile_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_create_profile(
@@ -951,9 +844,6 @@ open func createProfile(name: String, email: String?)throws  -> Profile  {
 })
 }
     
-    /**
-     * The folder the journal lives in.
-     */
 open func dataDir() -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_method_journal_data_dir(
@@ -962,10 +852,6 @@ open func dataDir() -> String  {
 })
 }
     
-    /**
-     * Deletes a profile with its settings and entries. Books stay, since
-     * other profiles may have them. There's no undo: apps ask first.
-     */
 open func deleteProfile(userId: String)throws   {try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_delete_profile(
             self.uniffiCloneHandle(),
@@ -974,9 +860,17 @@ open func deleteProfile(userId: String)throws   {try rustCallWithError(FfiConver
 }
 }
     
-    /**
-     * One entry, with its book: the book page and the writing page.
-     */
+open func editBook(userId: String, bookId: String, edit: BookEdit)throws  -> BookInfo  {
+    return try  FfiConverterTypeBookInfo_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
+    uniffi_bookshelf_ffi_fn_method_journal_edit_book(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(userId),
+        FfiConverterString.lower(bookId),
+        FfiConverterTypeBookEdit_lower(edit),$0
+    )
+})
+}
+    
 open func entry(summaryId: String)throws  -> EntryDetail  {
     return try  FfiConverterTypeEntryDetail_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_entry(
@@ -986,10 +880,6 @@ open func entry(summaryId: String)throws  -> EntryDetail  {
 })
 }
     
-    /**
-     * The profile's latest entry for a book, if it has one: after picking
-     * a search result, "open my entry" or "read it again".
-     */
 open func existingEntry(userId: String, bookId: String)throws  -> String?  {
     return try  FfiConverterOptionString.lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_existing_entry(
@@ -1000,11 +890,6 @@ open func existingEntry(userId: String, bookId: String)throws  -> String?  {
 })
 }
     
-    /**
-     * Writes each of the profile's entries as a Markdown file into a
-     * "Bookshelf summaries" folder inside `parent_dir` (an absolute path
-     * to an existing folder). Files already there are never overwritten.
-     */
 open func exportMarkdown(userId: String, parentDir: String)throws  -> ExportResult  {
     return try  FfiConverterTypeExportResult_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_export_markdown(
@@ -1015,9 +900,17 @@ open func exportMarkdown(userId: String, parentDir: String)throws  -> ExportResu
 })
 }
     
-    /**
-     * Every profile, by name.
-     */
+open func findSourceMatch(userId: String, bookId: String, source: BookSource)throws  -> SourceMatch?  {
+    return try  FfiConverterOptionTypeSourceMatch.lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
+    uniffi_bookshelf_ffi_fn_method_journal_find_source_match(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(userId),
+        FfiConverterString.lower(bookId),
+        FfiConverterTypeBookSource_lower(source),$0
+    )
+})
+}
+    
 open func profiles()throws  -> [Profile]  {
     return try  FfiConverterSequenceTypeProfile.lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_profiles(
@@ -1026,10 +919,6 @@ open func profiles()throws  -> [Profile]  {
 })
 }
     
-    /**
-     * Logs another reading of the entry's book: a new entry on the
-     * Reading shelf, started today (local). Returns its id.
-     */
 open func readAgain(summaryId: String)throws  -> String  {
     return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_read_again(
@@ -1039,10 +928,6 @@ open func readAgain(summaryId: String)throws  -> String  {
 })
 }
     
-    /**
-     * Removes an entry right away. Keep the result to offer "Undo" with
-     * `restore_entry`.
-     */
 open func removeEntry(summaryId: String)throws  -> RemovedEntry  {
     return try  FfiConverterTypeRemovedEntry_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_remove_entry(
@@ -1052,9 +937,6 @@ open func removeEntry(summaryId: String)throws  -> RemovedEntry  {
 })
 }
     
-    /**
-     * Renames a profile. Names are unique.
-     */
 open func renameProfile(userId: String, name: String)throws  -> Profile  {
     return try  FfiConverterTypeProfile_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_rename_profile(
@@ -1065,11 +947,6 @@ open func renameProfile(userId: String, name: String)throws  -> Profile  {
 })
 }
     
-    /**
-     * The last resort when `save_body` fails: writes the text to
-     * `<data dir>/recovery/<title>-<time>.md` so it isn't lost, and
-     * returns that file's path to tell the user.
-     */
 open func rescueBody(title: String, body: String)throws  -> String  {
     return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_rescue_body(
@@ -1080,10 +957,6 @@ open func rescueBody(title: String, body: String)throws  -> String  {
 })
 }
     
-    /**
-     * Puts a removed entry back exactly as it was. Restoring one that's
-     * already back does nothing, so a double-clicked Undo is harmless.
-     */
 open func restoreEntry(removed: RemovedEntry)throws   {try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_restore_entry(
             self.uniffiCloneHandle(),
@@ -1092,11 +965,6 @@ open func restoreEntry(removed: RemovedEntry)throws   {try rustCallWithError(Ffi
 }
 }
     
-    /**
-     * Saves the writing page's text (autosave, and Save now). Line ends
-     * are stored as `\n`, whatever the text view uses (`\r` in WinUI's
-     * RichEditBox, `\r\n` from a paste).
-     */
 open func saveBody(summaryId: String, body: String)throws  -> SaveResult  {
     return try  FfiConverterTypeSaveResult_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_save_body(
@@ -1107,12 +975,6 @@ open func saveBody(summaryId: String, body: String)throws  -> SaveResult  {
 })
 }
     
-    /**
-     * Saves a picked search result as a book (the same book again if it
-     * was saved before), fetching its description and downloading its
-     * cover. Neither of those failing fails the save. Add it to a shelf
-     * with `add_to_shelf`, after `existing_entry`.
-     */
 open func saveSearchResult(userId: String, result: SearchResult)throws  -> BookInfo  {
     return try  FfiConverterTypeBookInfo_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_save_search_result(
@@ -1123,28 +985,18 @@ open func saveSearchResult(userId: String, result: SearchResult)throws  -> BookI
 })
 }
     
-    /**
-     * Searches Open Library (a network call; nothing is saved). Requests
-     * carry the profile's contact email, if it set one.
-     */
-open func searchBooks(userId: String, query: String)throws  -> [SearchResult]  {
-    return try  FfiConverterSequenceTypeSearchResult.lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
+open func searchBooks(userId: String, query: String, by: SearchBy, sources: [BookSource])throws  -> BookSearch  {
+    return try  FfiConverterTypeBookSearch_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_search_books(
             self.uniffiCloneHandle(),
         FfiConverterString.lower(userId),
-        FfiConverterString.lower(query),$0
+        FfiConverterString.lower(query),
+        FfiConverterTypeSearchBy_lower(by),
+        FfiConverterSequenceTypeBookSource.lower(sources),$0
     )
 })
 }
     
-    /**
-     * A search result's cover (its `cover_id`), small, for the result
-     * list: the image file's bytes (a JPEG about 180 pixels wide, checked
-     * to be a picture of a sensible size), or `None` if Open Library has
-     * no cover. A network call, made without the journal's lock: call it
-     * off the UI thread, a few at a time (more wait their turn). Answers
-     * are kept in memory while the journal is open.
-     */
 open func searchCoverThumbnail(userId: String, coverId: Int64)throws  -> Data?  {
     return try  FfiConverterOptionData.lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_search_cover_thumbnail(
@@ -1155,11 +1007,25 @@ open func searchCoverThumbnail(userId: String, coverId: Int64)throws  -> Data?  
 })
 }
     
-    /**
-     * Keeps backups in `folder` (an absolute path to an existing folder)
-     * from now on, or in the default folder again with `None`. Follow it
-     * with `back_up_now` so the new place has a copy right away.
-     */
+open func searchSources(userId: String)throws  -> [BookSource]  {
+    return try  FfiConverterSequenceTypeBookSource.lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
+    uniffi_bookshelf_ffi_fn_method_journal_search_sources(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(userId),$0
+    )
+})
+}
+    
+open func searchThumbnail(userId: String, url: String)throws  -> Data?  {
+    return try  FfiConverterOptionData.lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
+    uniffi_bookshelf_ffi_fn_method_journal_search_thumbnail(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(userId),
+        FfiConverterString.lower(url),$0
+    )
+})
+}
+    
 open func setBackupFolder(folder: String?)throws   {try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_set_backup_folder(
             self.uniffiCloneHandle(),
@@ -1168,11 +1034,6 @@ open func setBackupFolder(folder: String?)throws   {try rustCallWithError(FfiCon
 }
 }
     
-    /**
-     * Sets (or clears, with `None`) when reading started and finished,
-     * as `YYYY-MM-DD`. Finishing before starting is refused. The entry
-     * moves shelf to match; the result says where it is now.
-     */
 open func setDates(summaryId: String, started: String?, finished: String?)throws  -> EntryDetail  {
     return try  FfiConverterTypeEntryDetail_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_set_dates(
@@ -1184,9 +1045,6 @@ open func setDates(summaryId: String, started: String?, finished: String?)throws
 })
 }
     
-    /**
-     * Sets or clears (`None` or blank) a profile's contact email.
-     */
 open func setProfileEmail(userId: String, email: String?)throws  -> Profile  {
     return try  FfiConverterTypeProfile_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_set_profile_email(
@@ -1197,9 +1055,15 @@ open func setProfileEmail(userId: String, email: String?)throws  -> Profile  {
 })
 }
     
-    /**
-     * A profile's settings.
-     */
+open func setSearchSources(userId: String, sources: [BookSource])throws   {try rustCallWithError(FfiConverterTypeCoreError_lift) {
+    uniffi_bookshelf_ffi_fn_method_journal_set_search_sources(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(userId),
+        FfiConverterSequenceTypeBookSource.lower(sources),$0
+    )
+}
+}
+    
 open func settings(userId: String)throws  -> ProfileSettings  {
     return try  FfiConverterTypeProfileSettings_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_settings(
@@ -1209,15 +1073,6 @@ open func settings(userId: String)throws  -> ProfileSettings  {
 })
 }
     
-    /**
-     * One shelf of the home page, laid out. `today` is the local date
-     * (`YYYY-MM-DD`) and `utc_offset_minutes` the local offset from UTC
-     * right now (UTC+2 is 120): the "day 12" of a Reading entry counts
-     * from `today`, and an Eventually entry's "Added" date is the day it
-     * was added at that offset. Passing them in keeps the core off the
-     * system clock, so a shelf drawn just before midnight and its refresh
-     * agree, and tests can pick the day.
-     */
 open func shelf(userId: String, shelf: Shelf, today: String, utcOffsetMinutes: Int32)throws  -> ShelfView  {
     return try  FfiConverterTypeShelfView_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_shelf(
@@ -1230,9 +1085,18 @@ open func shelf(userId: String, shelf: Shelf, today: String, utcOffsetMinutes: I
 })
 }
     
-    /**
-     * Saves a profile's settings (the profile is `settings.user_id`).
-     */
+open func startSearch(userId: String, query: String, by: SearchBy, sources: [BookSource])throws  -> SearchHandle  {
+    return try  FfiConverterTypeSearchHandle_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
+    uniffi_bookshelf_ffi_fn_method_journal_start_search(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(userId),
+        FfiConverterString.lower(query),
+        FfiConverterTypeSearchBy_lower(by),
+        FfiConverterSequenceTypeBookSource.lower(sources),$0
+    )
+})
+}
+    
 open func updateSettings(settings: ProfileSettings)throws   {try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_update_settings(
             self.uniffiCloneHandle(),
@@ -1291,31 +1155,13 @@ public func FfiConverterTypeJournal_lower(_ value: Journal) -> UInt64 {
 
 
 
-/**
- * An entry that was just removed, kept whole (same id, dates and text) so
- * `Journal::restore_entry` can put it back: the "Undo" on the removal
- * notice. Opaque, so what was written stays inside the core. (No `Debug`,
- * so the text can't end up in a log by accident.)
- */
 public protocol RemovedEntryProtocol: AnyObject, Sendable {
     
-    /**
-     * The removed entry's id.
-     */
     func summaryId()  -> String
     
-    /**
-     * The book's title, for "Removed “Dune”".
-     */
     func title()  -> String
     
 }
-/**
- * An entry that was just removed, kept whole (same id, dates and text) so
- * `Journal::restore_entry` can put it back: the "Undo" on the removal
- * notice. Opaque, so what was written stays inside the core. (No `Debug`,
- * so the text can't end up in a log by accident.)
- */
 open class RemovedEntry: RemovedEntryProtocol, @unchecked Sendable {
     fileprivate let handle: UInt64
 
@@ -1369,9 +1215,6 @@ open class RemovedEntry: RemovedEntryProtocol, @unchecked Sendable {
     
 
     
-    /**
-     * The removed entry's id.
-     */
 open func summaryId() -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_method_removedentry_summary_id(
@@ -1380,9 +1223,6 @@ open func summaryId() -> String  {
 })
 }
     
-    /**
-     * The book's title, for "Removed “Dune”".
-     */
 open func title() -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_method_removedentry_title(
@@ -1439,28 +1279,285 @@ public func FfiConverterTypeRemovedEntry_lower(_ value: RemovedEntry) -> UInt64 
 
 
 
-/**
- * One of the accent colors offered in Settings.
- */
+
+
+public protocol SearchHandleProtocol: AnyObject, Sendable {
+    
+    func cancel() 
+    
+    func isFinished()  -> Bool
+    
+    func latest()  -> BookSearch
+    
+    func nextUpdate()  -> BookSearch?
+    
+}
+open class SearchHandle: SearchHandleProtocol, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_bookshelf_ffi_fn_clone_searchhandle(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_bookshelf_ffi_fn_free_searchhandle(handle, $0) }
+    }
+
+    
+
+    
+open func cancel()  {try! rustCall() {
+    uniffi_bookshelf_ffi_fn_method_searchhandle_cancel(
+            self.uniffiCloneHandle(),$0
+    )
+}
+}
+    
+open func isFinished() -> Bool  {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+    uniffi_bookshelf_ffi_fn_method_searchhandle_is_finished(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+open func latest() -> BookSearch  {
+    return try!  FfiConverterTypeBookSearch_lift(try! rustCall() {
+    uniffi_bookshelf_ffi_fn_method_searchhandle_latest(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+open func nextUpdate() -> BookSearch?  {
+    return try!  FfiConverterOptionTypeBookSearch.lift(try! rustCall() {
+    uniffi_bookshelf_ffi_fn_method_searchhandle_next_update(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+
+    
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeSearchHandle: FfiConverter {
+    typealias FfiType = UInt64
+    typealias SwiftType = SearchHandle
+
+    public static func lift(_ handle: UInt64) throws -> SearchHandle {
+        return SearchHandle(unsafeFromHandle: handle)
+    }
+
+    public static func lower(_ value: SearchHandle) -> UInt64 {
+        return value.uniffiCloneHandle()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SearchHandle {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: SearchHandle, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSearchHandle_lift(_ handle: UInt64) throws -> SearchHandle {
+    return try FfiConverterTypeSearchHandle.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSearchHandle_lower(_ value: SearchHandle) -> UInt64 {
+    return FfiConverterTypeSearchHandle.lower(value)
+}
+
+
+
+
+
+
+public protocol SourceMatchProtocol: AnyObject, Sendable {
+    
+    func comparison()  -> BookComparison
+    
+    func editsAmong(fields: [BookField])  -> [BookField]
+    
+}
+open class SourceMatch: SourceMatchProtocol, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_bookshelf_ffi_fn_clone_sourcematch(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_bookshelf_ffi_fn_free_sourcematch(handle, $0) }
+    }
+
+    
+
+    
+open func comparison() -> BookComparison  {
+    return try!  FfiConverterTypeBookComparison_lift(try! rustCall() {
+    uniffi_bookshelf_ffi_fn_method_sourcematch_comparison(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+open func editsAmong(fields: [BookField]) -> [BookField]  {
+    return try!  FfiConverterSequenceTypeBookField.lift(try! rustCall() {
+    uniffi_bookshelf_ffi_fn_method_sourcematch_edits_among(
+            self.uniffiCloneHandle(),
+        FfiConverterSequenceTypeBookField.lower(fields),$0
+    )
+})
+}
+    
+
+    
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeSourceMatch: FfiConverter {
+    typealias FfiType = UInt64
+    typealias SwiftType = SourceMatch
+
+    public static func lift(_ handle: UInt64) throws -> SourceMatch {
+        return SourceMatch(unsafeFromHandle: handle)
+    }
+
+    public static func lower(_ value: SourceMatch) -> UInt64 {
+        return value.uniffiCloneHandle()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SourceMatch {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: SourceMatch, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSourceMatch_lift(_ handle: UInt64) throws -> SourceMatch {
+    return try FfiConverterTypeSourceMatch.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSourceMatch_lower(_ value: SourceMatch) -> UInt64 {
+    return FfiConverterTypeSourceMatch.lower(value)
+}
+
+
+
+
 public struct Accent: Equatable, Hashable {
-    /**
-     * Its name ("Teal"), for accessibility labels.
-     */
     public var name: String
-    /**
-     * `#rrggbb`.
-     */
     public var hex: String
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * Its name ("Teal"), for accessibility labels.
-         */name: String, 
-        /**
-         * `#rrggbb`.
-         */hex: String) {
+    public init(name: String, hex: String) {
         self.name = name
         self.hex = hex
     }
@@ -1508,79 +1605,20 @@ public func FfiConverterTypeAccent_lower(_ value: Accent) -> RustBuffer {
 }
 
 
-/**
- * Everything an app paints with one accent, as `#rrggbb`.
- */
 public struct AccentPalette: Equatable, Hashable {
-    /**
-     * Filled things: suggested buttons, the selected swatch, switches.
-     */
     public var bg: String
-    /**
-     * Text and icons on `bg`: near-black on light accents, else white.
-     */
     public var fg: String
-    /**
-     * The accent as text (links) on the window background, lightened in
-     * dark mode and darkened in light mode so it reads.
-     */
     public var text: String
-    /**
-     * WinUI's SystemAccentColorLight1: 25% toward white.
-     */
     public var light1: String
-    /**
-     * SystemAccentColorLight2: 50% toward white.
-     */
     public var light2: String
-    /**
-     * SystemAccentColorLight3: 75% toward white.
-     */
     public var light3: String
-    /**
-     * SystemAccentColorDark1: 25% toward black.
-     */
     public var dark1: String
-    /**
-     * SystemAccentColorDark2: 50% toward black.
-     */
     public var dark2: String
-    /**
-     * SystemAccentColorDark3: 75% toward black.
-     */
     public var dark3: String
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * Filled things: suggested buttons, the selected swatch, switches.
-         */bg: String, 
-        /**
-         * Text and icons on `bg`: near-black on light accents, else white.
-         */fg: String, 
-        /**
-         * The accent as text (links) on the window background, lightened in
-         * dark mode and darkened in light mode so it reads.
-         */text: String, 
-        /**
-         * WinUI's SystemAccentColorLight1: 25% toward white.
-         */light1: String, 
-        /**
-         * SystemAccentColorLight2: 50% toward white.
-         */light2: String, 
-        /**
-         * SystemAccentColorLight3: 75% toward white.
-         */light3: String, 
-        /**
-         * SystemAccentColorDark1: 25% toward black.
-         */dark1: String, 
-        /**
-         * SystemAccentColorDark2: 50% toward black.
-         */dark2: String, 
-        /**
-         * SystemAccentColorDark3: 75% toward black.
-         */dark3: String) {
+    public init(bg: String, fg: String, text: String, light1: String, light2: String, light3: String, dark1: String, dark2: String, dark3: String) {
         self.bg = bg
         self.fg = fg
         self.text = text
@@ -1649,51 +1687,16 @@ public func FfiConverterTypeAccentPalette_lower(_ value: AccentPalette) -> RustB
 }
 
 
-/**
- * Where backups go, and how they're doing.
- */
 public struct BackupStatus: Equatable, Hashable {
-    /**
-     * The folder backups go to (absolute).
-     */
     public var folder: String
-    /**
-     * Whether that's a folder the user chose, rather than the default.
-     */
     public var isCustom: Bool
-    /**
-     * Whether the folder is there right now. A chosen folder on a drive
-     * that's unplugged isn't, and backups wait until it's back.
-     */
     public var available: Bool
-    /**
-     * The date of this journal's newest backup there, `YYYY-MM-DD`.
-     */
     public var latest: String?
-    /**
-     * How many daily copies are kept.
-     */
     public var keep: UInt32
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * The folder backups go to (absolute).
-         */folder: String, 
-        /**
-         * Whether that's a folder the user chose, rather than the default.
-         */isCustom: Bool, 
-        /**
-         * Whether the folder is there right now. A chosen folder on a drive
-         * that's unplugged isn't, and backups wait until it's back.
-         */available: Bool, 
-        /**
-         * The date of this journal's newest backup there, `YYYY-MM-DD`.
-         */latest: String?, 
-        /**
-         * How many daily copies are kept.
-         */keep: UInt32) {
+    public init(folder: String, isCustom: Bool, available: Bool, latest: String?, keep: UInt32) {
         self.folder = folder
         self.isCustom = isCustom
         self.available = available
@@ -1750,84 +1753,233 @@ public func FfiConverterTypeBackupStatus_lower(_ value: BackupStatus) -> RustBuf
 }
 
 
-/**
- * A saved book. Books are shared by every profile; entries are not.
- */
-public struct BookInfo: Equatable, Hashable {
-    /**
-     * The book's id.
-     */
-    public var id: String
-    /**
-     * The title.
-     */
-    public var title: String
-    /**
-     * The subtitle, if any.
-     */
-    public var subtitle: String?
-    /**
-     * The author.
-     */
-    public var author: String?
-    /**
-     * One ISBN.
-     */
-    public var isbn: String?
-    /**
-     * The publisher.
-     */
-    public var publisher: String?
-    /**
-     * The long description ("About this book").
-     */
-    public var description: String?
-    /**
-     * The year it was first published, as Open Library writes it.
-     */
-    public var publishedDate: String?
-    /**
-     * The typical page count.
-     */
-    public var pageCount: Int64?
-    /**
-     * The cover image's absolute path, if one was downloaded.
-     */
-    public var coverPath: String?
+public struct BookComparison: Equatable, Hashable {
+    public var bookId: String
+    public var source: BookSource
+    public var foundTitle: String
+    public var fields: [FieldComparison]
+    public var hasChanges: Bool
+    public var incomingCoverThumbnailUrl: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * The book's id.
-         */id: String, 
-        /**
-         * The title.
-         */title: String, 
-        /**
-         * The subtitle, if any.
-         */subtitle: String?, 
-        /**
-         * The author.
-         */author: String?, 
-        /**
-         * One ISBN.
-         */isbn: String?, 
-        /**
-         * The publisher.
-         */publisher: String?, 
-        /**
-         * The long description ("About this book").
-         */description: String?, 
-        /**
-         * The year it was first published, as Open Library writes it.
-         */publishedDate: String?, 
-        /**
-         * The typical page count.
-         */pageCount: Int64?, 
-        /**
-         * The cover image's absolute path, if one was downloaded.
-         */coverPath: String?) {
+    public init(bookId: String, source: BookSource, foundTitle: String, fields: [FieldComparison], hasChanges: Bool, incomingCoverThumbnailUrl: String?) {
+        self.bookId = bookId
+        self.source = source
+        self.foundTitle = foundTitle
+        self.fields = fields
+        self.hasChanges = hasChanges
+        self.incomingCoverThumbnailUrl = incomingCoverThumbnailUrl
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension BookComparison: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeBookComparison: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> BookComparison {
+        return
+            try BookComparison(
+                bookId: FfiConverterString.read(from: &buf), 
+                source: FfiConverterTypeBookSource.read(from: &buf), 
+                foundTitle: FfiConverterString.read(from: &buf), 
+                fields: FfiConverterSequenceTypeFieldComparison.read(from: &buf), 
+                hasChanges: FfiConverterBool.read(from: &buf), 
+                incomingCoverThumbnailUrl: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: BookComparison, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.bookId, into: &buf)
+        FfiConverterTypeBookSource.write(value.source, into: &buf)
+        FfiConverterString.write(value.foundTitle, into: &buf)
+        FfiConverterSequenceTypeFieldComparison.write(value.fields, into: &buf)
+        FfiConverterBool.write(value.hasChanges, into: &buf)
+        FfiConverterOptionString.write(value.incomingCoverThumbnailUrl, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeBookComparison_lift(_ buf: RustBuffer) throws -> BookComparison {
+    return try FfiConverterTypeBookComparison.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeBookComparison_lower(_ value: BookComparison) -> RustBuffer {
+    return FfiConverterTypeBookComparison.lower(value)
+}
+
+
+public struct BookEdit: Equatable, Hashable {
+    public var title: String
+    public var subtitle: String?
+    public var author: String?
+    public var publisher: String?
+    public var publishedDate: String?
+    public var pageCount: Int64?
+    public var isbn: String?
+    public var description: String?
+    public var cover: CoverChange
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(title: String, subtitle: String?, author: String?, publisher: String?, publishedDate: String?, pageCount: Int64?, isbn: String?, description: String?, cover: CoverChange) {
+        self.title = title
+        self.subtitle = subtitle
+        self.author = author
+        self.publisher = publisher
+        self.publishedDate = publishedDate
+        self.pageCount = pageCount
+        self.isbn = isbn
+        self.description = description
+        self.cover = cover
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension BookEdit: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeBookEdit: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> BookEdit {
+        return
+            try BookEdit(
+                title: FfiConverterString.read(from: &buf), 
+                subtitle: FfiConverterOptionString.read(from: &buf), 
+                author: FfiConverterOptionString.read(from: &buf), 
+                publisher: FfiConverterOptionString.read(from: &buf), 
+                publishedDate: FfiConverterOptionString.read(from: &buf), 
+                pageCount: FfiConverterOptionInt64.read(from: &buf), 
+                isbn: FfiConverterOptionString.read(from: &buf), 
+                description: FfiConverterOptionString.read(from: &buf), 
+                cover: FfiConverterTypeCoverChange.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: BookEdit, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.title, into: &buf)
+        FfiConverterOptionString.write(value.subtitle, into: &buf)
+        FfiConverterOptionString.write(value.author, into: &buf)
+        FfiConverterOptionString.write(value.publisher, into: &buf)
+        FfiConverterOptionString.write(value.publishedDate, into: &buf)
+        FfiConverterOptionInt64.write(value.pageCount, into: &buf)
+        FfiConverterOptionString.write(value.isbn, into: &buf)
+        FfiConverterOptionString.write(value.description, into: &buf)
+        FfiConverterTypeCoverChange.write(value.cover, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeBookEdit_lift(_ buf: RustBuffer) throws -> BookEdit {
+    return try FfiConverterTypeBookEdit.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeBookEdit_lower(_ value: BookEdit) -> RustBuffer {
+    return FfiConverterTypeBookEdit.lower(value)
+}
+
+
+public struct BookEditor: Equatable, Hashable {
+    public var userId: String?
+    public var name: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(userId: String?, name: String?) {
+        self.userId = userId
+        self.name = name
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension BookEditor: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeBookEditor: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> BookEditor {
+        return
+            try BookEditor(
+                userId: FfiConverterOptionString.read(from: &buf), 
+                name: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: BookEditor, into buf: inout [UInt8]) {
+        FfiConverterOptionString.write(value.userId, into: &buf)
+        FfiConverterOptionString.write(value.name, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeBookEditor_lift(_ buf: RustBuffer) throws -> BookEditor {
+    return try FfiConverterTypeBookEditor.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeBookEditor_lower(_ value: BookEditor) -> RustBuffer {
+    return FfiConverterTypeBookEditor.lower(value)
+}
+
+
+public struct BookInfo: Equatable, Hashable {
+    public var id: String
+    public var title: String
+    public var subtitle: String?
+    public var author: String?
+    public var isbn: String?
+    public var publisher: String?
+    public var description: String?
+    public var publishedDate: String?
+    public var pageCount: Int64?
+    public var coverPath: String?
+    public var source: BookSource
+    public var isEdited: Bool
+    public var editedFields: [BookField]
+    public var editedAtMs: Int64?
+    public var editors: [BookEditor]
+    public var descriptionCredit: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(id: String, title: String, subtitle: String?, author: String?, isbn: String?, publisher: String?, description: String?, publishedDate: String?, pageCount: Int64?, coverPath: String?, source: BookSource, isEdited: Bool, editedFields: [BookField], editedAtMs: Int64?, editors: [BookEditor], descriptionCredit: String?) {
         self.id = id
         self.title = title
         self.subtitle = subtitle
@@ -1838,6 +1990,12 @@ public struct BookInfo: Equatable, Hashable {
         self.publishedDate = publishedDate
         self.pageCount = pageCount
         self.coverPath = coverPath
+        self.source = source
+        self.isEdited = isEdited
+        self.editedFields = editedFields
+        self.editedAtMs = editedAtMs
+        self.editors = editors
+        self.descriptionCredit = descriptionCredit
     }
 
     
@@ -1865,7 +2023,13 @@ public struct FfiConverterTypeBookInfo: FfiConverterRustBuffer {
                 description: FfiConverterOptionString.read(from: &buf), 
                 publishedDate: FfiConverterOptionString.read(from: &buf), 
                 pageCount: FfiConverterOptionInt64.read(from: &buf), 
-                coverPath: FfiConverterOptionString.read(from: &buf)
+                coverPath: FfiConverterOptionString.read(from: &buf), 
+                source: FfiConverterTypeBookSource.read(from: &buf), 
+                isEdited: FfiConverterBool.read(from: &buf), 
+                editedFields: FfiConverterSequenceTypeBookField.read(from: &buf), 
+                editedAtMs: FfiConverterOptionInt64.read(from: &buf), 
+                editors: FfiConverterSequenceTypeBookEditor.read(from: &buf), 
+                descriptionCredit: FfiConverterOptionString.read(from: &buf)
         )
     }
 
@@ -1880,6 +2044,12 @@ public struct FfiConverterTypeBookInfo: FfiConverterRustBuffer {
         FfiConverterOptionString.write(value.publishedDate, into: &buf)
         FfiConverterOptionInt64.write(value.pageCount, into: &buf)
         FfiConverterOptionString.write(value.coverPath, into: &buf)
+        FfiConverterTypeBookSource.write(value.source, into: &buf)
+        FfiConverterBool.write(value.isEdited, into: &buf)
+        FfiConverterSequenceTypeBookField.write(value.editedFields, into: &buf)
+        FfiConverterOptionInt64.write(value.editedAtMs, into: &buf)
+        FfiConverterSequenceTypeBookEditor.write(value.editors, into: &buf)
+        FfiConverterOptionString.write(value.descriptionCredit, into: &buf)
     }
 }
 
@@ -1899,84 +2069,79 @@ public func FfiConverterTypeBookInfo_lower(_ value: BookInfo) -> RustBuffer {
 }
 
 
-/**
- * One entry: a profile's reading of a book, with what they wrote.
- */
+public struct BookSearch: Equatable, Hashable {
+    public var results: [SearchResult]
+    public var sources: [SourceStatus]
+    public var finished: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(results: [SearchResult], sources: [SourceStatus], finished: Bool) {
+        self.results = results
+        self.sources = sources
+        self.finished = finished
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension BookSearch: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeBookSearch: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> BookSearch {
+        return
+            try BookSearch(
+                results: FfiConverterSequenceTypeSearchResult.read(from: &buf), 
+                sources: FfiConverterSequenceTypeSourceStatus.read(from: &buf), 
+                finished: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: BookSearch, into buf: inout [UInt8]) {
+        FfiConverterSequenceTypeSearchResult.write(value.results, into: &buf)
+        FfiConverterSequenceTypeSourceStatus.write(value.sources, into: &buf)
+        FfiConverterBool.write(value.finished, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeBookSearch_lift(_ buf: RustBuffer) throws -> BookSearch {
+    return try FfiConverterTypeBookSearch.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeBookSearch_lower(_ value: BookSearch) -> RustBuffer {
+    return FfiConverterTypeBookSearch.lower(value)
+}
+
+
 public struct EntryDetail: Equatable, Hashable {
-    /**
-     * The entry's id (a "summary" in the database).
-     */
     public var summaryId: String
-    /**
-     * Whose entry it is.
-     */
     public var userId: String
-    /**
-     * The book.
-     */
     public var book: BookInfo
-    /**
-     * When reading started, `YYYY-MM-DD`.
-     */
     public var started: String?
-    /**
-     * When it was finished, `YYYY-MM-DD`.
-     */
     public var finished: String?
-    /**
-     * Days from start to finish, when both are set.
-     */
     public var days: Int64?
-    /**
-     * What was written, in Markdown, with `\n` line ends.
-     */
     public var body: String
-    /**
-     * The shelf it's on, from its dates.
-     */
     public var shelf: Shelf
-    /**
-     * When the entry was made, in Unix milliseconds.
-     */
     public var createdAtMs: Int64
-    /**
-     * When it last changed, in Unix milliseconds.
-     */
     public var updatedAtMs: Int64
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * The entry's id (a "summary" in the database).
-         */summaryId: String, 
-        /**
-         * Whose entry it is.
-         */userId: String, 
-        /**
-         * The book.
-         */book: BookInfo, 
-        /**
-         * When reading started, `YYYY-MM-DD`.
-         */started: String?, 
-        /**
-         * When it was finished, `YYYY-MM-DD`.
-         */finished: String?, 
-        /**
-         * Days from start to finish, when both are set.
-         */days: Int64?, 
-        /**
-         * What was written, in Markdown, with `\n` line ends.
-         */body: String, 
-        /**
-         * The shelf it's on, from its dates.
-         */shelf: Shelf, 
-        /**
-         * When the entry was made, in Unix milliseconds.
-         */createdAtMs: Int64, 
-        /**
-         * When it last changed, in Unix milliseconds.
-         */updatedAtMs: Int64) {
+    public init(summaryId: String, userId: String, book: BookInfo, started: String?, finished: String?, days: Int64?, body: String, shelf: Shelf, createdAtMs: Int64, updatedAtMs: Int64) {
         self.summaryId = summaryId
         self.userId = userId
         self.book = book
@@ -2048,28 +2213,13 @@ public func FfiConverterTypeEntryDetail_lower(_ value: EntryDetail) -> RustBuffe
 }
 
 
-/**
- * What an export wrote.
- */
 public struct ExportResult: Equatable, Hashable {
-    /**
-     * How many Markdown files were written.
-     */
     public var count: UInt32
-    /**
-     * The folder they're in (absolute), to offer to open it.
-     */
     public var folder: String
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * How many Markdown files were written.
-         */count: UInt32, 
-        /**
-         * The folder they're in (absolute), to offer to open it.
-         */folder: String) {
+    public init(count: UInt32, folder: String) {
         self.count = count
         self.folder = folder
     }
@@ -2117,43 +2267,151 @@ public func FfiConverterTypeExportResult_lower(_ value: ExportResult) -> RustBuf
 }
 
 
-/**
- * A key plus modifier flags, for `NSEvent.ModifierFlags` + key equivalent
- * on the Mac and `VirtualKeyModifiers` + `VirtualKey` on Windows.
- */
+public struct FieldComparison: Equatable, Hashable {
+    public var field: BookField
+    public var current: String?
+    public var incoming: String?
+    public var same: Bool
+    public var offered: Bool
+    public var edited: Bool
+    public var ticked: Bool
+    public var editor: EditedBy?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(field: BookField, current: String?, incoming: String?, same: Bool, offered: Bool, edited: Bool, ticked: Bool, editor: EditedBy? = nil) {
+        self.field = field
+        self.current = current
+        self.incoming = incoming
+        self.same = same
+        self.offered = offered
+        self.edited = edited
+        self.ticked = ticked
+        self.editor = editor
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension FieldComparison: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFieldComparison: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FieldComparison {
+        return
+            try FieldComparison(
+                field: FfiConverterTypeBookField.read(from: &buf), 
+                current: FfiConverterOptionString.read(from: &buf), 
+                incoming: FfiConverterOptionString.read(from: &buf), 
+                same: FfiConverterBool.read(from: &buf), 
+                offered: FfiConverterBool.read(from: &buf), 
+                edited: FfiConverterBool.read(from: &buf), 
+                ticked: FfiConverterBool.read(from: &buf), 
+                editor: FfiConverterOptionTypeEditedBy.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: FieldComparison, into buf: inout [UInt8]) {
+        FfiConverterTypeBookField.write(value.field, into: &buf)
+        FfiConverterOptionString.write(value.current, into: &buf)
+        FfiConverterOptionString.write(value.incoming, into: &buf)
+        FfiConverterBool.write(value.same, into: &buf)
+        FfiConverterBool.write(value.offered, into: &buf)
+        FfiConverterBool.write(value.edited, into: &buf)
+        FfiConverterBool.write(value.ticked, into: &buf)
+        FfiConverterOptionTypeEditedBy.write(value.editor, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFieldComparison_lift(_ buf: RustBuffer) throws -> FieldComparison {
+    return try FfiConverterTypeFieldComparison.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFieldComparison_lower(_ value: FieldComparison) -> RustBuffer {
+    return FfiConverterTypeFieldComparison.lower(value)
+}
+
+
+public struct HistoryLine: Equatable, Hashable {
+    public var text: String
+    public var day: String
+    public var atMs: Int64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(text: String, day: String, atMs: Int64) {
+        self.text = text
+        self.day = day
+        self.atMs = atMs
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension HistoryLine: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeHistoryLine: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> HistoryLine {
+        return
+            try HistoryLine(
+                text: FfiConverterString.read(from: &buf), 
+                day: FfiConverterString.read(from: &buf), 
+                atMs: FfiConverterInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: HistoryLine, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.text, into: &buf)
+        FfiConverterString.write(value.day, into: &buf)
+        FfiConverterInt64.write(value.atMs, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeHistoryLine_lift(_ buf: RustBuffer) throws -> HistoryLine {
+    return try FfiConverterTypeHistoryLine.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeHistoryLine_lower(_ value: HistoryLine) -> RustBuffer {
+    return FfiConverterTypeHistoryLine.lower(value)
+}
+
+
 public struct KeyCombo: Equatable, Hashable {
-    /**
-     * The key.
-     */
     public var key: ShortcutKey
-    /**
-     * ⌘ on the Mac. Never set for Windows.
-     */
     public var command: Bool
-    /**
-     * ⌃ on the Mac, Ctrl on Windows.
-     */
     public var control: Bool
-    /**
-     * Shift.
-     */
     public var shift: Bool
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * The key.
-         */key: ShortcutKey, 
-        /**
-         * ⌘ on the Mac. Never set for Windows.
-         */command: Bool, 
-        /**
-         * ⌃ on the Mac, Ctrl on Windows.
-         */control: Bool, 
-        /**
-         * Shift.
-         */shift: Bool) {
+    public init(key: ShortcutKey, command: Bool, control: Bool, shift: Bool) {
         self.key = key
         self.command = command
         self.control = control
@@ -2207,35 +2465,14 @@ public func FfiConverterTypeKeyCombo_lower(_ value: KeyCombo) -> RustBuffer {
 }
 
 
-/**
- * The user manual, split up for an in-app page.
- */
 public struct Manual: Equatable, Hashable {
-    /**
-     * The title and opening paragraphs, in Markdown.
-     */
     public var intro: String
-    /**
-     * The manual's own "Contents" list.
-     */
     public var contents: [ManualEntry]
-    /**
-     * Every `##`/`###` heading with the Markdown under it, in order.
-     */
     public var sections: [ManualSection]
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * The title and opening paragraphs, in Markdown.
-         */intro: String, 
-        /**
-         * The manual's own "Contents" list.
-         */contents: [ManualEntry], 
-        /**
-         * Every `##`/`###` heading with the Markdown under it, in order.
-         */sections: [ManualSection]) {
+    public init(intro: String, contents: [ManualEntry], sections: [ManualSection]) {
         self.intro = intro
         self.contents = contents
         self.sections = sections
@@ -2286,35 +2523,14 @@ public func FfiConverterTypeManual_lower(_ value: Manual) -> RustBuffer {
 }
 
 
-/**
- * A line of the manual's Contents.
- */
 public struct ManualEntry: Equatable, Hashable {
-    /**
-     * The section's title.
-     */
     public var title: String
-    /**
-     * The section it leads to (a `ManualSection.anchor`).
-     */
     public var anchor: String
-    /**
-     * A subsection, indented in the Contents.
-     */
     public var nested: Bool
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * The section's title.
-         */title: String, 
-        /**
-         * The section it leads to (a `ManualSection.anchor`).
-         */anchor: String, 
-        /**
-         * A subsection, indented in the Contents.
-         */nested: Bool) {
+    public init(title: String, anchor: String, nested: Bool) {
         self.title = title
         self.anchor = anchor
         self.nested = nested
@@ -2365,32 +2581,13 @@ public func FfiConverterTypeManualEntry_lower(_ value: ManualEntry) -> RustBuffe
 }
 
 
-/**
- * One section of the manual.
- */
 public struct ManualSection: Equatable, Hashable {
-    /**
-     * The anchor GitHub gives the heading, so Contents links work in the
-     * app and on GitHub alike.
-     */
     public var anchor: String
-    /**
-     * The heading line and everything up to the next heading, in Markdown
-     * (lay it out with `render_markdown`).
-     */
     public var markdown: String
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * The anchor GitHub gives the heading, so Contents links work in the
-         * app and on GitHub alike.
-         */anchor: String, 
-        /**
-         * The heading line and everything up to the next heading, in Markdown
-         * (lay it out with `render_markdown`).
-         */markdown: String) {
+    public init(anchor: String, markdown: String) {
         self.anchor = anchor
         self.markdown = markdown
     }
@@ -2438,42 +2635,15 @@ public func FfiConverterTypeManualSection_lower(_ value: ManualSection) -> RustB
 }
 
 
-/**
- * The writing page's measurements, in pixels (at 96 to the inch).
- */
 public struct PageLayout: Equatable, Hashable {
-    /**
-     * The widest the text column gets (the reading page uses it too).
-     */
     public var columnWidth: Int32
-    /**
-     * Space between the wrapped rows of one paragraph line.
-     */
     public var wrapGap: Int32
-    /**
-     * Space below each line.
-     */
     public var lineGap: Int32
-    /**
-     * The writing size.
-     */
     public var fontPx: Double
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * The widest the text column gets (the reading page uses it too).
-         */columnWidth: Int32, 
-        /**
-         * Space between the wrapped rows of one paragraph line.
-         */wrapGap: Int32, 
-        /**
-         * Space below each line.
-         */lineGap: Int32, 
-        /**
-         * The writing size.
-         */fontPx: Double) {
+    public init(columnWidth: Int32, wrapGap: Int32, lineGap: Int32, fontPx: Double) {
         self.columnWidth = columnWidth
         self.wrapGap = wrapGap
         self.lineGap = lineGap
@@ -2527,37 +2697,14 @@ public func FfiConverterTypePageLayout_lower(_ value: PageLayout) -> RustBuffer 
 }
 
 
-/**
- * A profile: one person's shelves.
- */
 public struct Profile: Equatable, Hashable {
-    /**
-     * The profile's id.
-     */
     public var id: String
-    /**
-     * The name on the "Who's reading?" page. Unique.
-     */
     public var name: String
-    /**
-     * Optional contact sent to Open Library with searches, as it asks of
-     * API users. Always a valid address when set.
-     */
     public var email: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * The profile's id.
-         */id: String, 
-        /**
-         * The name on the "Who's reading?" page. Unique.
-         */name: String, 
-        /**
-         * Optional contact sent to Open Library with searches, as it asks of
-         * API users. Always a valid address when set.
-         */email: String?) {
+    public init(id: String, name: String, email: String?) {
         self.id = id
         self.name = name
         self.email = email
@@ -2608,99 +2755,23 @@ public func FfiConverterTypeProfile_lower(_ value: Profile) -> RustBuffer {
 }
 
 
-/**
- * One profile's settings. Read them with `Journal::settings`, change any
- * field and pass the whole record to `Journal::update_settings`.
- */
 public struct ProfileSettings: Equatable, Hashable {
-    /**
-     * Whose settings these are.
-     */
     public var userId: String
-    /**
-     * Light, dark or the system's.
-     */
     public var theme: Theme
-    /**
-     * The accent color, `#rrggbb` (one of `accents()`, or any color).
-     */
     public var accent: String
-    /**
-     * The typeface of titles and headings.
-     */
     public var headingFont: HeadingFont
-    /**
-     * The typeface of the writing page.
-     */
     public var writingFont: WritingFont
-    /**
-     * The writing size in points, 10 to 28.
-     */
     public var writingSize: UInt32
-    /**
-     * Space between lines on the writing page.
-     */
     public var lineSpacing: LineSpacing
-    /**
-     * How wide the writing column gets.
-     */
     public var pageWidth: PageWidth
-    /**
-     * Whether the writing page opens in focus mode.
-     */
     public var focusDefault: Bool
-    /**
-     * How dates are written.
-     */
     public var dateFormat: DateFormat
-    /**
-     * The first day of the week in date pickers.
-     */
     public var weekStart: WeekStart
-    /**
-     * The shelf the home page opens on.
-     */
     public var startShelf: Shelf
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * Whose settings these are.
-         */userId: String, 
-        /**
-         * Light, dark or the system's.
-         */theme: Theme, 
-        /**
-         * The accent color, `#rrggbb` (one of `accents()`, or any color).
-         */accent: String, 
-        /**
-         * The typeface of titles and headings.
-         */headingFont: HeadingFont, 
-        /**
-         * The typeface of the writing page.
-         */writingFont: WritingFont, 
-        /**
-         * The writing size in points, 10 to 28.
-         */writingSize: UInt32, 
-        /**
-         * Space between lines on the writing page.
-         */lineSpacing: LineSpacing, 
-        /**
-         * How wide the writing column gets.
-         */pageWidth: PageWidth, 
-        /**
-         * Whether the writing page opens in focus mode.
-         */focusDefault: Bool, 
-        /**
-         * How dates are written.
-         */dateFormat: DateFormat, 
-        /**
-         * The first day of the week in date pickers.
-         */weekStart: WeekStart, 
-        /**
-         * The shelf the home page opens on.
-         */startShelf: Shelf) {
+    public init(userId: String, theme: Theme, accent: String, headingFont: HeadingFont, writingFont: WritingFont, writingSize: UInt32, lineSpacing: LineSpacing, pageWidth: PageWidth, focusDefault: Bool, dateFormat: DateFormat, weekStart: WeekStart, startShelf: Shelf) {
         self.userId = userId
         self.theme = theme
         self.accent = accent
@@ -2778,29 +2849,67 @@ public func FfiConverterTypeProfileSettings_lower(_ value: ProfileSettings) -> R
 }
 
 
-/**
- * A stretch of text with one set of styles. A `\n` in `text` is a line
- * break the writer typed. May be empty (see `Block`).
- */
+public struct ReplacedEdit: Equatable, Hashable {
+    public var name: String
+    public var who: EditedBy
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(name: String, who: EditedBy) {
+        self.name = name
+        self.who = who
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ReplacedEdit: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeReplacedEdit: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ReplacedEdit {
+        return
+            try ReplacedEdit(
+                name: FfiConverterString.read(from: &buf), 
+                who: FfiConverterTypeEditedBy.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ReplacedEdit, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.name, into: &buf)
+        FfiConverterTypeEditedBy.write(value.who, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeReplacedEdit_lift(_ buf: RustBuffer) throws -> ReplacedEdit {
+    return try FfiConverterTypeReplacedEdit.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeReplacedEdit_lower(_ value: ReplacedEdit) -> RustBuffer {
+    return FfiConverterTypeReplacedEdit.lower(value)
+}
+
+
 public struct Run: Equatable, Hashable {
-    /**
-     * The text.
-     */
     public var text: String
-    /**
-     * Outermost first, in the order they were written.
-     */
     public var styles: [RunStyle]
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * The text.
-         */text: String, 
-        /**
-         * Outermost first, in the order they were written.
-         */styles: [RunStyle]) {
+    public init(text: String, styles: [RunStyle]) {
         self.text = text
         self.styles = styles
     }
@@ -2848,21 +2957,12 @@ public func FfiConverterTypeRun_lower(_ value: Run) -> RustBuffer {
 }
 
 
-/**
- * What saving the writing page's text gives back.
- */
 public struct SaveResult: Equatable, Hashable {
-    /**
-     * The word count of what was saved, for the status line.
-     */
     public var words: UInt32
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * The word count of what was saved, for the status line.
-         */words: UInt32) {
+    public init(words: UInt32) {
         self.words = words
     }
 
@@ -2907,109 +3007,27 @@ public func FfiConverterTypeSaveResult_lower(_ value: SaveResult) -> RustBuffer 
 }
 
 
-/**
- * A book found on Open Library, not saved yet. Pass it back to
- * `Journal::save_search_result` to keep it.
- */
 public struct SearchResult: Equatable, Hashable {
-    /**
-     * Open Library's key, like `/works/OL45804W`.
-     */
+    public var source: BookSource
     public var externalId: String
-    /**
-     * The title.
-     */
     public var title: String
-    /**
-     * The subtitle, if any.
-     */
     public var subtitle: String?
-    /**
-     * The first author.
-     */
     public var author: String?
-    /**
-     * One ISBN.
-     */
     public var isbn: String?
-    /**
-     * The first publisher.
-     */
     public var publisher: String?
-    /**
-     * The long description. Search results don't have one; it's fetched
-     * when the book is saved.
-     */
     public var description: String?
-    /**
-     * The year it was first published, as Open Library writes it.
-     */
     public var publishedDate: String?
-    /**
-     * The typical page count.
-     */
     public var pageCount: Int64?
-    /**
-     * An https link to the cover image. The cover is downloaded when the
-     * book is saved, and one is sometimes found then for a result without.
-     */
     public var coverUrl: String?
-    /**
-     * Open Library's id for that cover: pass it to
-     * `Journal::search_cover_thumbnail` to show it in the results.
-     */
+    public var thumbnailUrl: String?
     public var coverId: Int64?
-    /**
-     * The edition that matched the search, like `/books/OL7353617M`, if
-     * Open Library named one. The title, subtitle, ISBN, publisher and
-     * cover are that edition's where it has them.
-     */
     public var editionKey: String?
+    public var descriptionFrom: BookSource?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * Open Library's key, like `/works/OL45804W`.
-         */externalId: String, 
-        /**
-         * The title.
-         */title: String, 
-        /**
-         * The subtitle, if any.
-         */subtitle: String?, 
-        /**
-         * The first author.
-         */author: String?, 
-        /**
-         * One ISBN.
-         */isbn: String?, 
-        /**
-         * The first publisher.
-         */publisher: String?, 
-        /**
-         * The long description. Search results don't have one; it's fetched
-         * when the book is saved.
-         */description: String?, 
-        /**
-         * The year it was first published, as Open Library writes it.
-         */publishedDate: String?, 
-        /**
-         * The typical page count.
-         */pageCount: Int64?, 
-        /**
-         * An https link to the cover image. The cover is downloaded when the
-         * book is saved, and one is sometimes found then for a result without.
-         */coverUrl: String?, 
-        /**
-         * Open Library's id for that cover: pass it to
-         * `Journal::search_cover_thumbnail` to show it in the results.
-         */coverId: Int64?, 
-        /**
-         * The edition that matched the search, like `/books/OL7353617M`, if
-         * Open Library named one. The title, subtitle, ISBN, publisher and
-         * cover are that edition's where it has them.
-         */editionKey: String?) {
+    public init(source: BookSource, externalId: String, title: String, subtitle: String?, author: String?, isbn: String?, publisher: String?, description: String?, publishedDate: String?, pageCount: Int64?, coverUrl: String?, thumbnailUrl: String?, coverId: Int64?, editionKey: String?, descriptionFrom: BookSource? = nil) {
+        self.source = source
         self.externalId = externalId
         self.title = title
         self.subtitle = subtitle
@@ -3020,8 +3038,10 @@ public struct SearchResult: Equatable, Hashable {
         self.publishedDate = publishedDate
         self.pageCount = pageCount
         self.coverUrl = coverUrl
+        self.thumbnailUrl = thumbnailUrl
         self.coverId = coverId
         self.editionKey = editionKey
+        self.descriptionFrom = descriptionFrom
     }
 
     
@@ -3040,6 +3060,7 @@ public struct FfiConverterTypeSearchResult: FfiConverterRustBuffer {
     public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SearchResult {
         return
             try SearchResult(
+                source: FfiConverterTypeBookSource.read(from: &buf), 
                 externalId: FfiConverterString.read(from: &buf), 
                 title: FfiConverterString.read(from: &buf), 
                 subtitle: FfiConverterOptionString.read(from: &buf), 
@@ -3050,12 +3071,15 @@ public struct FfiConverterTypeSearchResult: FfiConverterRustBuffer {
                 publishedDate: FfiConverterOptionString.read(from: &buf), 
                 pageCount: FfiConverterOptionInt64.read(from: &buf), 
                 coverUrl: FfiConverterOptionString.read(from: &buf), 
+                thumbnailUrl: FfiConverterOptionString.read(from: &buf), 
                 coverId: FfiConverterOptionInt64.read(from: &buf), 
-                editionKey: FfiConverterOptionString.read(from: &buf)
+                editionKey: FfiConverterOptionString.read(from: &buf), 
+                descriptionFrom: FfiConverterOptionTypeBookSource.read(from: &buf)
         )
     }
 
     public static func write(_ value: SearchResult, into buf: inout [UInt8]) {
+        FfiConverterTypeBookSource.write(value.source, into: &buf)
         FfiConverterString.write(value.externalId, into: &buf)
         FfiConverterString.write(value.title, into: &buf)
         FfiConverterOptionString.write(value.subtitle, into: &buf)
@@ -3066,8 +3090,10 @@ public struct FfiConverterTypeSearchResult: FfiConverterRustBuffer {
         FfiConverterOptionString.write(value.publishedDate, into: &buf)
         FfiConverterOptionInt64.write(value.pageCount, into: &buf)
         FfiConverterOptionString.write(value.coverUrl, into: &buf)
+        FfiConverterOptionString.write(value.thumbnailUrl, into: &buf)
         FfiConverterOptionInt64.write(value.coverId, into: &buf)
         FfiConverterOptionString.write(value.editionKey, into: &buf)
+        FfiConverterOptionTypeBookSource.write(value.descriptionFrom, into: &buf)
     }
 }
 
@@ -3087,81 +3113,22 @@ public func FfiConverterTypeSearchResult_lower(_ value: SearchResult) -> RustBuf
 }
 
 
-/**
- * One book on a shelf.
- */
 public struct ShelfEntry: Equatable, Hashable {
-    /**
-     * The entry's id, for `Journal::entry` and the rest.
-     */
     public var summaryId: String
-    /**
-     * The book's id.
-     */
     public var bookId: String
-    /**
-     * The book's title.
-     */
     public var title: String
-    /**
-     * The book's author.
-     */
     public var author: String?
-    /**
-     * The cover image's absolute path, if there is one.
-     */
     public var coverPath: String?
-    /**
-     * "Finished Sep 5, 2026 · 10 days"; empty when there's nothing to say.
-     */
     public var meta: String
-    /**
-     * A plain-text taste of what was written; may be empty.
-     */
     public var excerpt: String
-    /**
-     * What to show when `excerpt` is empty ("Nothing written yet."), if
-     * anything.
-     */
     public var emptyNote: String?
-    /**
-     * The lowercased text the shelf search looks in: pass it to
-     * `matches` with the `query_terms` of the search.
-     */
     public var haystack: String
+    public var isEdited: Bool
+    public var editedWords: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * The entry's id, for `Journal::entry` and the rest.
-         */summaryId: String, 
-        /**
-         * The book's id.
-         */bookId: String, 
-        /**
-         * The book's title.
-         */title: String, 
-        /**
-         * The book's author.
-         */author: String?, 
-        /**
-         * The cover image's absolute path, if there is one.
-         */coverPath: String?, 
-        /**
-         * "Finished Sep 5, 2026 · 10 days"; empty when there's nothing to say.
-         */meta: String, 
-        /**
-         * A plain-text taste of what was written; may be empty.
-         */excerpt: String, 
-        /**
-         * What to show when `excerpt` is empty ("Nothing written yet."), if
-         * anything.
-         */emptyNote: String?, 
-        /**
-         * The lowercased text the shelf search looks in: pass it to
-         * `matches` with the `query_terms` of the search.
-         */haystack: String) {
+    public init(summaryId: String, bookId: String, title: String, author: String?, coverPath: String?, meta: String, excerpt: String, emptyNote: String?, haystack: String, isEdited: Bool, editedWords: String?) {
         self.summaryId = summaryId
         self.bookId = bookId
         self.title = title
@@ -3171,6 +3138,8 @@ public struct ShelfEntry: Equatable, Hashable {
         self.excerpt = excerpt
         self.emptyNote = emptyNote
         self.haystack = haystack
+        self.isEdited = isEdited
+        self.editedWords = editedWords
     }
 
     
@@ -3197,7 +3166,9 @@ public struct FfiConverterTypeShelfEntry: FfiConverterRustBuffer {
                 meta: FfiConverterString.read(from: &buf), 
                 excerpt: FfiConverterString.read(from: &buf), 
                 emptyNote: FfiConverterOptionString.read(from: &buf), 
-                haystack: FfiConverterString.read(from: &buf)
+                haystack: FfiConverterString.read(from: &buf), 
+                isEdited: FfiConverterBool.read(from: &buf), 
+                editedWords: FfiConverterOptionString.read(from: &buf)
         )
     }
 
@@ -3211,6 +3182,8 @@ public struct FfiConverterTypeShelfEntry: FfiConverterRustBuffer {
         FfiConverterString.write(value.excerpt, into: &buf)
         FfiConverterOptionString.write(value.emptyNote, into: &buf)
         FfiConverterString.write(value.haystack, into: &buf)
+        FfiConverterBool.write(value.isEdited, into: &buf)
+        FfiConverterOptionString.write(value.editedWords, into: &buf)
     }
 }
 
@@ -3230,42 +3203,15 @@ public func FfiConverterTypeShelfEntry_lower(_ value: ShelfEntry) -> RustBuffer 
 }
 
 
-/**
- * One shelf of the home page, ready to draw, in display order.
- */
 public struct ShelfView: Equatable, Hashable {
-    /**
-     * Year headings (Finished shelf only) and entries, in order.
-     */
     public var rows: [ShelfRow]
-    /**
-     * Books on the shelf.
-     */
     public var total: UInt32
-    /**
-     * Books finished this calendar year (Finished shelf only, else 0).
-     */
     public var thisYear: UInt32
-    /**
-     * "12 books · 3 this year", under the shelf's heading.
-     */
     public var countLine: String
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * Year headings (Finished shelf only) and entries, in order.
-         */rows: [ShelfRow], 
-        /**
-         * Books on the shelf.
-         */total: UInt32, 
-        /**
-         * Books finished this calendar year (Finished shelf only, else 0).
-         */thisYear: UInt32, 
-        /**
-         * "12 books · 3 this year", under the shelf's heading.
-         */countLine: String) {
+    public init(rows: [ShelfRow], total: UInt32, thisYear: UInt32, countLine: String) {
         self.rows = rows
         self.total = total
         self.thisYear = thisYear
@@ -3319,39 +3265,14 @@ public func FfiConverterTypeShelfView_lower(_ value: ShelfView) -> RustBuffer {
 }
 
 
-/**
- * One action and its keys.
- */
 public struct Shortcut: Equatable, Hashable {
-    /**
-     * What it does ("Bold").
-     */
     public var title: String
-    /**
-     * The keys.
-     */
     public var accel: Accel
-    /**
-     * Other keys that do the same, shown after `accel` with "or"
-     * between: Windows' Ctrl+Shift+Enter for full screen, besides F11.
-     * Usually empty.
-     */
     public var also: [Accel]
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * What it does ("Bold").
-         */title: String, 
-        /**
-         * The keys.
-         */accel: Accel, 
-        /**
-         * Other keys that do the same, shown after `accel` with "or"
-         * between: Windows' Ctrl+Shift+Enter for full screen, besides F11.
-         * Usually empty.
-         */also: [Accel]) {
+    public init(title: String, accel: Accel, also: [Accel]) {
         self.title = title
         self.accel = accel
         self.also = also
@@ -3402,28 +3323,13 @@ public func FfiConverterTypeShortcut_lower(_ value: Shortcut) -> RustBuffer {
 }
 
 
-/**
- * A titled group of shortcuts ("Writing").
- */
 public struct ShortcutGroup: Equatable, Hashable {
-    /**
-     * The group's title.
-     */
     public var title: String
-    /**
-     * Its shortcuts, in the order shown.
-     */
     public var items: [Shortcut]
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * The group's title.
-         */title: String, 
-        /**
-         * Its shortcuts, in the order shown.
-         */items: [Shortcut]) {
+    public init(title: String, items: [Shortcut]) {
         self.title = title
         self.items = items
     }
@@ -3471,35 +3377,134 @@ public func FfiConverterTypeShortcutGroup_lower(_ value: ShortcutGroup) -> RustB
 }
 
 
-/**
- * `start..end` in UTF-16 code units, as NSTextView and RichEditBox count.
- */
+public struct SourceInfo: Equatable, Hashable {
+    public var source: BookSource
+    public var name: String
+    public var note: String
+    public var usual: Bool
+    public var marker: SourceMarker
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(source: BookSource, name: String, note: String, usual: Bool, marker: SourceMarker) {
+        self.source = source
+        self.name = name
+        self.note = note
+        self.usual = usual
+        self.marker = marker
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension SourceInfo: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeSourceInfo: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SourceInfo {
+        return
+            try SourceInfo(
+                source: FfiConverterTypeBookSource.read(from: &buf), 
+                name: FfiConverterString.read(from: &buf), 
+                note: FfiConverterString.read(from: &buf), 
+                usual: FfiConverterBool.read(from: &buf), 
+                marker: FfiConverterTypeSourceMarker.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: SourceInfo, into buf: inout [UInt8]) {
+        FfiConverterTypeBookSource.write(value.source, into: &buf)
+        FfiConverterString.write(value.name, into: &buf)
+        FfiConverterString.write(value.note, into: &buf)
+        FfiConverterBool.write(value.usual, into: &buf)
+        FfiConverterTypeSourceMarker.write(value.marker, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSourceInfo_lift(_ buf: RustBuffer) throws -> SourceInfo {
+    return try FfiConverterTypeSourceInfo.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSourceInfo_lower(_ value: SourceInfo) -> RustBuffer {
+    return FfiConverterTypeSourceInfo.lower(value)
+}
+
+
+public struct SourceStatus: Equatable, Hashable {
+    public var source: BookSource
+    public var state: SourceState
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(source: BookSource, state: SourceState) {
+        self.source = source
+        self.state = state
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension SourceStatus: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeSourceStatus: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SourceStatus {
+        return
+            try SourceStatus(
+                source: FfiConverterTypeBookSource.read(from: &buf), 
+                state: FfiConverterTypeSourceState.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: SourceStatus, into buf: inout [UInt8]) {
+        FfiConverterTypeBookSource.write(value.source, into: &buf)
+        FfiConverterTypeSourceState.write(value.state, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSourceStatus_lift(_ buf: RustBuffer) throws -> SourceStatus {
+    return try FfiConverterTypeSourceStatus.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSourceStatus_lower(_ value: SourceStatus) -> RustBuffer {
+    return FfiConverterTypeSourceStatus.lower(value)
+}
+
+
 public struct StyleSpan: Equatable, Hashable {
-    /**
-     * What the text is.
-     */
     public var kind: StyleKind
-    /**
-     * Where it starts.
-     */
     public var start: UInt32
-    /**
-     * Where it ends (exclusive).
-     */
     public var end: UInt32
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * What the text is.
-         */kind: StyleKind, 
-        /**
-         * Where it starts.
-         */start: UInt32, 
-        /**
-         * Where it ends (exclusive).
-         */end: UInt32) {
+    public init(kind: StyleKind, start: UInt32, end: UInt32) {
         self.kind = kind
         self.start = start
         self.end = end
@@ -3550,51 +3555,16 @@ public func FfiConverterTypeStyleSpan_lower(_ value: StyleSpan) -> RustBuffer {
 }
 
 
-/**
- * One formatting button or list key press: replace `start..end` with
- * `replacement` (as one undo step), then select `new_sel_start..new_sel_end`
- * in the edited text (equal: just place the caret). UTF-16 code units.
- */
 public struct TextEdit: Equatable, Hashable {
-    /**
-     * Start of the text to replace.
-     */
     public var start: UInt32
-    /**
-     * End of the text to replace (exclusive).
-     */
     public var end: UInt32
-    /**
-     * What goes there.
-     */
     public var replacement: String
-    /**
-     * The new selection's start, in the edited text.
-     */
     public var newSelStart: UInt32
-    /**
-     * The new selection's end, in the edited text.
-     */
     public var newSelEnd: UInt32
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * Start of the text to replace.
-         */start: UInt32, 
-        /**
-         * End of the text to replace (exclusive).
-         */end: UInt32, 
-        /**
-         * What goes there.
-         */replacement: String, 
-        /**
-         * The new selection's start, in the edited text.
-         */newSelStart: UInt32, 
-        /**
-         * The new selection's end, in the edited text.
-         */newSelEnd: UInt32) {
+    public init(start: UInt32, end: UInt32, replacement: String, newSelStart: UInt32, newSelEnd: UInt32) {
         self.start = start
         self.end = end
         self.replacement = replacement
@@ -3652,27 +3622,12 @@ public func FfiConverterTypeTextEdit_lower(_ value: TextEdit) -> RustBuffer {
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * The keys for a shortcut.
- */
 
 public enum Accel: Equatable, Hashable {
     
-    /**
-     * A GTK accelerator string (Linux), like `<Control>n`.
-     */
-    case gtk(
-        /**
-         * As `gtk::accelerator_parse` reads it.
-         */accelerator: String
+    case gtk(accelerator: String
     )
-    /**
-     * A key and its modifiers (Mac and Windows).
-     */
-    case keys(
-        /**
-         * The key and modifiers.
-         */combo: KeyCombo
+    case keys(combo: KeyCombo
     )
 
 
@@ -3740,86 +3695,23 @@ public func FfiConverterTypeAccel_lower(_ value: Accel) -> RustBuffer {
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * A block of Markdown laid out for reading. The model is flat: lists are
- * items with a depth. `ListEnd`, `ItemText` and empty runs exist for the
- * GTK app's exact spacing; other apps may ignore them.
- */
 
 public enum Block: Equatable, Hashable {
     
-    /**
-     * `#` to `######`.
-     */
-    case heading(
-        /**
-         * 1 to 6.
-         */level: UInt8, 
-        /**
-         * The heading's text.
-         */runs: [Run]
+    case heading(level: UInt8, runs: [Run]
     )
-    /**
-     * A paragraph. A blank line follows it.
-     */
-    case paragraph(
-        /**
-         * The paragraph's text.
-         */runs: [Run]
+    case paragraph(runs: [Run]
     )
-    /**
-     * A list item, its marker indented `depth` levels (0 = top level).
-     * In a loose list (blank lines between items) a blank line follows.
-     */
-    case listItem(
-        /**
-         * How deeply nested the list is.
-         */depth: UInt32, 
-        /**
-         * A bullet, or the item's number.
-         */marker: ListMarker, 
-        /**
-         * The text right after the marker.
-         */runs: [Run], 
-        /**
-         * Whether a blank line follows.
-         */loose: Bool
+    case listItem(depth: UInt32, marker: ListMarker, runs: [Run], loose: Bool
     )
-    /**
-     * More of a list item's text, after a block inside the item. Rare.
-     */
-    case itemText(
-        /**
-         * The text.
-         */runs: [Run]
+    case itemText(runs: [Run]
     )
-    /**
-     * A list ended; `depth` 0 means the whole list is over.
-     */
-    case listEnd(
-        /**
-         * The ended list's depth.
-         */depth: UInt32
+    case listEnd(depth: UInt32
     )
-    /**
-     * A code block, as written (usually ending in `\n`).
-     */
-    case codeBlock(
-        /**
-         * The code.
-         */text: String
+    case codeBlock(text: String
     )
-    /**
-     * Raw HTML, as written. Shown as text, never as HTML.
-     */
-    case html(
-        /**
-         * The HTML source.
-         */text: String
+    case html(text: String
     )
-    /**
-     * `---` on its own line.
-     */
     case rule
 
 
@@ -3937,20 +3829,235 @@ public func FfiConverterTypeBlock_lower(_ value: Block) -> RustBuffer {
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * Which build is running. A preview keeps its journal in its own folder,
- * so trying one out never touches the real one.
- */
+
+public enum BookField: Equatable, Hashable {
+    
+    case title
+    case subtitle
+    case author
+    case publisher
+    case publishedDate
+    case pageCount
+    case isbn
+    case description
+    case cover
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension BookField: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeBookField: FfiConverterRustBuffer {
+    typealias SwiftType = BookField
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> BookField {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .title
+        
+        case 2: return .subtitle
+        
+        case 3: return .author
+        
+        case 4: return .publisher
+        
+        case 5: return .publishedDate
+        
+        case 6: return .pageCount
+        
+        case 7: return .isbn
+        
+        case 8: return .description
+        
+        case 9: return .cover
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: BookField, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .title:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .subtitle:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .author:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .publisher:
+            writeInt(&buf, Int32(4))
+        
+        
+        case .publishedDate:
+            writeInt(&buf, Int32(5))
+        
+        
+        case .pageCount:
+            writeInt(&buf, Int32(6))
+        
+        
+        case .isbn:
+            writeInt(&buf, Int32(7))
+        
+        
+        case .description:
+            writeInt(&buf, Int32(8))
+        
+        
+        case .cover:
+            writeInt(&buf, Int32(9))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeBookField_lift(_ buf: RustBuffer) throws -> BookField {
+    return try FfiConverterTypeBookField.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeBookField_lower(_ value: BookField) -> RustBuffer {
+    return FfiConverterTypeBookField.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum BookSource: Equatable, Hashable {
+    
+    case openLibrary
+    case inventaire
+    case addedByHand
+    case libraryOfCongress
+    case germanNationalLibrary
+    case frenchNationalLibrary
+    case crossref
+    case hathiTrust
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension BookSource: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeBookSource: FfiConverterRustBuffer {
+    typealias SwiftType = BookSource
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> BookSource {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .openLibrary
+        
+        case 2: return .inventaire
+        
+        case 3: return .addedByHand
+        
+        case 4: return .libraryOfCongress
+        
+        case 5: return .germanNationalLibrary
+        
+        case 6: return .frenchNationalLibrary
+        
+        case 7: return .crossref
+        
+        case 8: return .hathiTrust
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: BookSource, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .openLibrary:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .inventaire:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .addedByHand:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .libraryOfCongress:
+            writeInt(&buf, Int32(4))
+        
+        
+        case .germanNationalLibrary:
+            writeInt(&buf, Int32(5))
+        
+        
+        case .frenchNationalLibrary:
+            writeInt(&buf, Int32(6))
+        
+        
+        case .crossref:
+            writeInt(&buf, Int32(7))
+        
+        
+        case .hathiTrust:
+            writeInt(&buf, Int32(8))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeBookSource_lift(_ buf: RustBuffer) throws -> BookSource {
+    return try FfiConverterTypeBookSource.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeBookSource_lower(_ value: BookSource) -> RustBuffer {
+    return FfiConverterTypeBookSource.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 
 public enum Channel: Equatable, Hashable {
     
-    /**
-     * The released app.
-     */
     case stable
-    /**
-     * A test build, with a journal of its own.
-     */
     case preview
 
 
@@ -4013,69 +4120,21 @@ public func FfiConverterTypeChannel_lower(_ value: Channel) -> RustBuffer {
 
 
 
-/**
- * Errors as the apps see them. Every `message` is a sentence for people,
- * ready to show as is ("That name is already taken.").
- */
 public enum CoreError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
 
     
     
-    /**
-     * The journal file couldn't be read or written.
-     */
-    case Database(
-        /**
-         * The sentence to show.
-         */message: String
+    case Database(message: String
     )
-    /**
-     * Open Library couldn't be reached, or answered with an error.
-     */
-    case Network(
-        /**
-         * The sentence to show.
-         */message: String
+    case Network(message: String
     )
-    /**
-     * A file or folder couldn't be read or written.
-     */
-    case Io(
-        /**
-         * The sentence to show.
-         */message: String
+    case Io(message: String
     )
-    /**
-     * No such profile, entry or book (it may have just been deleted).
-     */
-    case NotFound(
-        /**
-         * The sentence to show.
-         */message: String
+    case NotFound(message: String
     )
-    /**
-     * Something passed in was refused: a blank or taken name, a bad
-     * email or date, a folder that isn't one.
-     */
-    case Invalid(
-        /**
-         * The sentence to show.
-         */message: String
+    case Invalid(message: String
     )
-    /**
-     * The journal was made by a newer Bookshelf, with a format (`found`)
-     * newer than this one understands (`supported`). Ask for an update.
-     */
-    case NewerJournal(
-        /**
-         * The journal's format version.
-         */found: UInt32, 
-        /**
-         * The newest format this build understands.
-         */supported: UInt32, 
-        /**
-         * The sentence to show.
-         */message: String
+    case NewerJournal(found: UInt32, supported: UInt32, message: String
     )
 
     
@@ -4190,28 +4249,99 @@ public func FfiConverterTypeCoreError_lower(_ value: CoreError) -> RustBuffer {
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * How dates are written in the app. The core writes them (in meta
- * lines, for one); the apps use it for their date pickers.
- */
+
+public enum CoverChange: Equatable, Hashable {
+    
+    case keep
+    case remove
+    case fromFile(path: String
+    )
+    case fromBytes(bytes: Data
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension CoverChange: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCoverChange: FfiConverterRustBuffer {
+    typealias SwiftType = CoverChange
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CoverChange {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .keep
+        
+        case 2: return .remove
+        
+        case 3: return .fromFile(path: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 4: return .fromBytes(bytes: try FfiConverterData.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: CoverChange, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .keep:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .remove:
+            writeInt(&buf, Int32(2))
+        
+        
+        case let .fromFile(path):
+            writeInt(&buf, Int32(3))
+            FfiConverterString.write(path, into: &buf)
+            
+        
+        case let .fromBytes(bytes):
+            writeInt(&buf, Int32(4))
+            FfiConverterData.write(bytes, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCoverChange_lift(_ buf: RustBuffer) throws -> CoverChange {
+    return try FfiConverterTypeCoverChange.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCoverChange_lower(_ value: CoverChange) -> RustBuffer {
+    return FfiConverterTypeCoverChange.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 
 public enum DateFormat: Equatable, Hashable {
     
-    /**
-     * "Sep 20, 2026".
-     */
     case long
-    /**
-     * "09/20/2026".
-     */
     case monthDayYear
-    /**
-     * "20/09/2026".
-     */
     case dayMonthYear
-    /**
-     * "2026-09-20".
-     */
     case yearMonthDay
 
 
@@ -4287,52 +4417,95 @@ public func FfiConverterTypeDateFormat_lower(_ value: DateFormat) -> RustBuffer 
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * A button on the formatting bar.
- */
+
+public enum EditedBy: Equatable, Hashable {
+    
+    case you
+    case named(name: String
+    )
+    case someone
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension EditedBy: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeEditedBy: FfiConverterRustBuffer {
+    typealias SwiftType = EditedBy
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> EditedBy {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .you
+        
+        case 2: return .named(name: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 3: return .someone
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: EditedBy, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .you:
+            writeInt(&buf, Int32(1))
+        
+        
+        case let .named(name):
+            writeInt(&buf, Int32(2))
+            FfiConverterString.write(name, into: &buf)
+            
+        
+        case .someone:
+            writeInt(&buf, Int32(3))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeEditedBy_lift(_ buf: RustBuffer) throws -> EditedBy {
+    return try FfiConverterTypeEditedBy.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeEditedBy_lower(_ value: EditedBy) -> RustBuffer {
+    return FfiConverterTypeEditedBy.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 
 public enum FormatAction: Equatable, Hashable {
     
-    /**
-     * `**bold**`.
-     */
     case bold
-    /**
-     * `*italic*`.
-     */
     case italic
-    /**
-     * `~~struck~~`.
-     */
     case strike
-    /**
-     * `` `code` ``.
-     */
     case code
-    /**
-     * `[text](url)`.
-     */
     case link
-    /**
-     * `#` to `######`; pressing the same level again removes it. Levels
-     * outside 1 to 6 are taken as the nearest one.
-     */
-    case heading(
-        /**
-         * 1 to 6.
-         */level: UInt8
+    case heading(level: UInt8
     )
-    /**
-     * `> quote` lines.
-     */
     case quote
-    /**
-     * `- ` bullet lines.
-     */
     case bullets
-    /**
-     * `1. ` numbered lines.
-     */
     case numbered
 
 
@@ -4440,19 +4613,10 @@ public func FfiConverterTypeFormatAction_lower(_ value: FormatAction) -> RustBuf
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * The typeface of titles and headings.
- */
 
 public enum HeadingFont: Equatable, Hashable {
     
-    /**
-     * Source Serif.
-     */
     case serif
-    /**
-     * The system's sans-serif.
-     */
     case sans
 
 
@@ -4516,23 +4680,11 @@ public func FfiConverterTypeHeadingFont_lower(_ value: HeadingFont) -> RustBuffe
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * Space between lines on the writing page (see [`PageLayout`]).
- */
 
 public enum LineSpacing: Equatable, Hashable {
     
-    /**
-     * Close together.
-     */
     case tight
-    /**
-     * "Comfortable".
-     */
     case normal
-    /**
-     * Generous.
-     */
     case airy
 
 
@@ -4602,25 +4754,11 @@ public func FfiConverterTypeLineSpacing_lower(_ value: LineSpacing) -> RustBuffe
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * A key the writing page's lists answer to: only these, with no other
- * modifiers, and never while an input method is composing.
- */
 
 public enum ListKey: Equatable, Hashable {
     
-    /**
-     * Enter (Return): the next item, or the end of the list on an empty
-     * one. Not Shift+Enter, which is always a plain line break.
-     */
     case enter
-    /**
-     * Tab: nest the items under the one above.
-     */
     case indent
-    /**
-     * Shift+Tab: un-nest them.
-     */
     case outdent
 
 
@@ -4690,23 +4828,11 @@ public func FfiConverterTypeListKey_lower(_ value: ListKey) -> RustBuffer {
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * A list item's marker.
- */
 
 public enum ListMarker: Equatable, Hashable {
     
-    /**
-     * `•`.
-     */
     case bullet
-    /**
-     * `3.`: a numbered list counts up from its first number.
-     */
-    case number(
-        /**
-         * The item's number.
-         */value: UInt64
+    case number(value: UInt64
     )
 
 
@@ -4772,24 +4898,11 @@ public func FfiConverterTypeListMarker_lower(_ value: ListMarker) -> RustBuffer 
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * How serious a log message is.
- */
 
 public enum LogLevel: Equatable, Hashable {
     
-    /**
-     * Something failed.
-     */
     case error
-    /**
-     * Something went wrong but was worked around (a cover that didn't
-     * download, say).
-     */
     case warn
-    /**
-     * A note.
-     */
     case info
 
 
@@ -4859,23 +4972,11 @@ public func FfiConverterTypeLogLevel_lower(_ value: LogLevel) -> RustBuffer {
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * How wide the writing and reading column gets (see [`PageLayout`]).
- */
 
 public enum PageWidth: Equatable, Hashable {
     
-    /**
-     * 600 px.
-     */
     case narrow
-    /**
-     * 720 px.
-     */
     case medium
-    /**
-     * 900 px.
-     */
     case wide
 
 
@@ -4945,23 +5046,11 @@ public func FfiConverterTypePageWidth_lower(_ value: PageWidth) -> RustBuffer {
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * Which app's shortcuts to list, or manual to show.
- */
 
 public enum Platform: Equatable, Hashable {
     
-    /**
-     * GTK accelerators.
-     */
     case linux
-    /**
-     * Key combos with ⌘.
-     */
     case mac
-    /**
-     * Key combos with Ctrl.
-     */
     case windows
 
 
@@ -5031,27 +5120,12 @@ public func FfiConverterTypePlatform_lower(_ value: Platform) -> RustBuffer {
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * An inline style. (Not `Style`, which WinUI already uses.)
- */
 
 public enum RunStyle: Equatable, Hashable {
     
-    /**
-     * Bold.
-     */
     case bold
-    /**
-     * Italic.
-     */
     case italic
-    /**
-     * Struck through.
-     */
     case strike
-    /**
-     * Inline code. Always innermost.
-     */
     case code
 
 
@@ -5127,24 +5201,92 @@ public func FfiConverterTypeRunStyle_lower(_ value: RunStyle) -> RustBuffer {
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * One of the three shelves on the home page. A book's shelf follows
- * from its dates: finished, started, or neither.
- */
+
+public enum SearchBy: Equatable, Hashable {
+    
+    case anything
+    case title
+    case author
+    case isbn
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension SearchBy: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeSearchBy: FfiConverterRustBuffer {
+    typealias SwiftType = SearchBy
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SearchBy {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .anything
+        
+        case 2: return .title
+        
+        case 3: return .author
+        
+        case 4: return .isbn
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: SearchBy, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .anything:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .title:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .author:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .isbn:
+            writeInt(&buf, Int32(4))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSearchBy_lift(_ buf: RustBuffer) throws -> SearchBy {
+    return try FfiConverterTypeSearchBy.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSearchBy_lower(_ value: SearchBy) -> RustBuffer {
+    return FfiConverterTypeSearchBy.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 
 public enum Shelf: Equatable, Hashable {
     
-    /**
-     * Started, not finished.
-     */
     case reading
-    /**
-     * Finished.
-     */
     case finished
-    /**
-     * Not started yet ("Someday").
-     */
     case eventually
 
 
@@ -5214,33 +5356,12 @@ public func FfiConverterTypeShelf_lower(_ value: Shelf) -> RustBuffer {
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * A row on a shelf.
- */
 
 public enum ShelfRow: Equatable, Hashable {
     
-    /**
-     * "2026 · 12 books" between the Finished shelf's entries.
-     */
-    case yearHeading(
-        /**
-         * The year.
-         */year: Int32, 
-        /**
-         * Books finished that year.
-         */count: UInt32, 
-        /**
-         * "12 books".
-         */label: String
+    case yearHeading(year: Int32, count: UInt32, label: String
     )
-    /**
-     * One book on the shelf.
-     */
-    case entry(
-        /**
-         * What the row shows.
-         */item: ShelfEntry
+    case entry(item: ShelfEntry
     )
 
 
@@ -5310,38 +5431,14 @@ public func FfiConverterTypeShelfRow_lower(_ value: ShelfRow) -> RustBuffer {
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * A key on the keyboard.
- */
 
 public enum ShortcutKey: Equatable, Hashable {
     
-    /**
-     * The key that types this character: a lowercase letter, a digit or
-     * punctuation (`,`, `?`). For `?` the Shift it takes is implied, not
-     * in `shift`: AppKit takes "?" as the key equivalent as is; on
-     * Windows it's Shift + the `/` key (VK_OEM_2) on most layouts.
-     */
-    case character(
-        /**
-         * One character.
-         */text: String
+    case character(text: String
     )
-    /**
-     * Return (Enter).
-     */
     case `return`
-    /**
-     * Escape.
-     */
     case escape
-    /**
-     * F1 to F12.
-     */
-    case function(
-        /**
-         * 1 to 12.
-         */number: UInt8
+    case function(number: UInt8
     )
 
 
@@ -5421,39 +5518,193 @@ public func FfiConverterTypeShortcutKey_lower(_ value: ShortcutKey) -> RustBuffe
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * What a highlighted span of text is.
- */
+
+public enum SourceMarker: Equatable, Hashable {
+    
+    case dot
+    case square
+    case outline
+    case hidden
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension SourceMarker: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeSourceMarker: FfiConverterRustBuffer {
+    typealias SwiftType = SourceMarker
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SourceMarker {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .dot
+        
+        case 2: return .square
+        
+        case 3: return .outline
+        
+        case 4: return .hidden
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: SourceMarker, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .dot:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .square:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .outline:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .hidden:
+            writeInt(&buf, Int32(4))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSourceMarker_lift(_ buf: RustBuffer) throws -> SourceMarker {
+    return try FfiConverterTypeSourceMarker.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSourceMarker_lower(_ value: SourceMarker) -> RustBuffer {
+    return FfiConverterTypeSourceMarker.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum SourceState: Equatable, Hashable {
+    
+    case searching
+    case found(count: UInt32
+    )
+    case nothingFound
+    case skipped(reason: String
+    )
+    case unavailable(message: String
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension SourceState: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeSourceState: FfiConverterRustBuffer {
+    typealias SwiftType = SourceState
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SourceState {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .searching
+        
+        case 2: return .found(count: try FfiConverterUInt32.read(from: &buf)
+        )
+        
+        case 3: return .nothingFound
+        
+        case 4: return .skipped(reason: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 5: return .unavailable(message: try FfiConverterString.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: SourceState, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .searching:
+            writeInt(&buf, Int32(1))
+        
+        
+        case let .found(count):
+            writeInt(&buf, Int32(2))
+            FfiConverterUInt32.write(count, into: &buf)
+            
+        
+        case .nothingFound:
+            writeInt(&buf, Int32(3))
+        
+        
+        case let .skipped(reason):
+            writeInt(&buf, Int32(4))
+            FfiConverterString.write(reason, into: &buf)
+            
+        
+        case let .unavailable(message):
+            writeInt(&buf, Int32(5))
+            FfiConverterString.write(message, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSourceState_lift(_ buf: RustBuffer) throws -> SourceState {
+    return try FfiConverterTypeSourceState.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSourceState_lower(_ value: SourceState) -> RustBuffer {
+    return FfiConverterTypeSourceState.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 
 public enum StyleKind: Equatable, Hashable {
     
-    /**
-     * A whole `# Heading` line.
-     */
     case heading
-    /**
-     * `**bold**`.
-     */
     case bold
-    /**
-     * `*italic*`.
-     */
     case italic
-    /**
-     * A whole `> quote` line.
-     */
     case quote
-    /**
-     * `` `code` ``.
-     */
     case code
-    /**
-     * `~~struck~~`.
-     */
     case strike
-    /**
-     * The Markdown marks themselves (`**`, `#`, `- `...), shown dimmed.
-     */
     case syntax
 
 
@@ -5547,23 +5798,11 @@ public func FfiConverterTypeStyleKind_lower(_ value: StyleKind) -> RustBuffer {
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * Light or dark, or whatever the system uses.
- */
 
 public enum Theme: Equatable, Hashable {
     
-    /**
-     * Follow the system's appearance.
-     */
     case system
-    /**
-     * Always light.
-     */
     case light
-    /**
-     * Always dark.
-     */
     case dark
 
 
@@ -5633,19 +5872,10 @@ public func FfiConverterTypeTheme_lower(_ value: Theme) -> RustBuffer {
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * The first day of the week in date pickers.
- */
 
 public enum WeekStart: Equatable, Hashable {
     
-    /**
-     * Sunday first.
-     */
     case sunday
-    /**
-     * Monday first.
-     */
     case monday
 
 
@@ -5709,27 +5939,12 @@ public func FfiConverterTypeWeekStart_lower(_ value: WeekStart) -> RustBuffer {
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * The typeface of the writing page.
- */
 
 public enum WritingFont: Equatable, Hashable {
     
-    /**
-     * iA Writer Duo (monospace), bundled with the app.
-     */
     case iaDuo
-    /**
-     * Source Serif.
-     */
     case serif
-    /**
-     * The system's sans-serif.
-     */
     case sans
-    /**
-     * The system's monospace.
-     */
     case mono
 
 
@@ -5806,19 +6021,8 @@ public func FfiConverterTypeWritingFont_lower(_ value: WritingFont) -> RustBuffe
 
 
 
-/**
- * Where the core's log messages go. Implemented by the app.
- *
- * `log` is called on whatever thread the core is working on, sometimes
- * while the journal is busy, so it must be quick and must never call back
- * into the journal.
- */
 public protocol Logger: AnyObject, Sendable {
     
-    /**
-     * One message. `target` is the part of the core it came from
-     * (`bookshelf_core::backup`). Messages never hold what anyone wrote.
-     */
     func log(level: LogLevel, target: String, message: String) 
     
 }
@@ -6017,6 +6221,54 @@ fileprivate struct FfiConverterOptionData: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeSourceMatch: FfiConverterRustBuffer {
+    typealias SwiftType = SourceMatch?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeSourceMatch.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeSourceMatch.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeBookSearch: FfiConverterRustBuffer {
+    typealias SwiftType = BookSearch?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeBookSearch.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeBookSearch.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypeTextEdit: FfiConverterRustBuffer {
     typealias SwiftType = TextEdit?
 
@@ -6033,6 +6285,54 @@ fileprivate struct FfiConverterOptionTypeTextEdit: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypeTextEdit.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeBookSource: FfiConverterRustBuffer {
+    typealias SwiftType = BookSource?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeBookSource.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeBookSource.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeEditedBy: FfiConverterRustBuffer {
+    typealias SwiftType = EditedBy?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeEditedBy.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeEditedBy.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -6083,6 +6383,81 @@ fileprivate struct FfiConverterSequenceTypeAccent: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeAccent.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeBookEditor: FfiConverterRustBuffer {
+    typealias SwiftType = [BookEditor]
+
+    public static func write(_ value: [BookEditor], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeBookEditor.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [BookEditor] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [BookEditor]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeBookEditor.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeFieldComparison: FfiConverterRustBuffer {
+    typealias SwiftType = [FieldComparison]
+
+    public static func write(_ value: [FieldComparison], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeFieldComparison.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [FieldComparison] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [FieldComparison]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeFieldComparison.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeHistoryLine: FfiConverterRustBuffer {
+    typealias SwiftType = [HistoryLine]
+
+    public static func write(_ value: [HistoryLine], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeHistoryLine.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [HistoryLine] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [HistoryLine]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeHistoryLine.read(from: &buf))
         }
         return seq
     }
@@ -6158,6 +6533,31 @@ fileprivate struct FfiConverterSequenceTypeProfile: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeProfile.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeReplacedEdit: FfiConverterRustBuffer {
+    typealias SwiftType = [ReplacedEdit]
+
+    public static func write(_ value: [ReplacedEdit], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeReplacedEdit.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ReplacedEdit] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ReplacedEdit]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeReplacedEdit.read(from: &buf))
         }
         return seq
     }
@@ -6266,6 +6666,56 @@ fileprivate struct FfiConverterSequenceTypeShortcutGroup: FfiConverterRustBuffer
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeSourceInfo: FfiConverterRustBuffer {
+    typealias SwiftType = [SourceInfo]
+
+    public static func write(_ value: [SourceInfo], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeSourceInfo.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [SourceInfo] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [SourceInfo]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeSourceInfo.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeSourceStatus: FfiConverterRustBuffer {
+    typealias SwiftType = [SourceStatus]
+
+    public static func write(_ value: [SourceStatus], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeSourceStatus.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [SourceStatus] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [SourceStatus]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeSourceStatus.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeStyleSpan: FfiConverterRustBuffer {
     typealias SwiftType = [StyleSpan]
 
@@ -6341,6 +6791,81 @@ fileprivate struct FfiConverterSequenceTypeBlock: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeBookField: FfiConverterRustBuffer {
+    typealias SwiftType = [BookField]
+
+    public static func write(_ value: [BookField], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeBookField.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [BookField] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [BookField]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeBookField.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeBookSource: FfiConverterRustBuffer {
+    typealias SwiftType = [BookSource]
+
+    public static func write(_ value: [BookSource], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeBookSource.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [BookSource] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [BookSource]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeBookSource.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeEditedBy: FfiConverterRustBuffer {
+    typealias SwiftType = [EditedBy]
+
+    public static func write(_ value: [EditedBy], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeEditedBy.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [EditedBy] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [EditedBy]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeEditedBy.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeRunStyle: FfiConverterRustBuffer {
     typealias SwiftType = [RunStyle]
 
@@ -6387,19 +6912,12 @@ fileprivate struct FfiConverterSequenceTypeShelfRow: FfiConverterRustBuffer {
         return seq
     }
 }
-/**
- * The core's version, so an app can show what it's running on.
- */
 public func coreVersion() -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_core_version($0
     )
 })
 }
-/**
- * A path for people, with the home folder shown as `~` (`home` is the
- * user's home folder, if the app wants that).
- */
 public func displayPath(path: String, home: String?) -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_display_path(
@@ -6408,10 +6926,6 @@ public func displayPath(path: String, home: String?) -> String  {
     )
 })
 }
-/**
- * Whether a shelf entry matches a search: every word of `terms` (from
- * `query_terms`) appears somewhere in its `haystack`, in any order.
- */
 public func matches(haystack: String, terms: [String]) -> Bool  {
     return try!  FfiConverterBool.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_matches(
@@ -6420,9 +6934,6 @@ public func matches(haystack: String, terms: [String]) -> Bool  {
     )
 })
 }
-/**
- * The words of a shelf search, lowercased. No words means no search.
- */
 public func queryTerms(query: String) -> [String]  {
     return try!  FfiConverterSequenceString.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_query_terms(
@@ -6430,10 +6941,6 @@ public func queryTerms(query: String) -> [String]  {
     )
 })
 }
-/**
- * Checks an email address as typed: `None` for blank, the trimmed address
- * if it's usable, or an `Invalid` error to show under the field.
- */
 public func validateEmail(email: String)throws  -> String?  {
     return try  FfiConverterOptionString.lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_func_validate_email(
@@ -6441,21 +6948,93 @@ public func validateEmail(email: String)throws  -> String?  {
     )
 })
 }
-/**
- * The user manual for the platform this library was built for: the
- * Mac's in the macOS build, Windows' in the Windows build. Prefer
- * `manual_for`, which says which one it wants.
- */
+public func bookFieldLabel(field: BookField) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_bookshelf_ffi_fn_func_book_field_label(
+        FfiConverterTypeBookField_lower(field),$0
+    )
+})
+}
+public func bookSourceMarker(source: BookSource) -> SourceMarker  {
+    return try!  FfiConverterTypeSourceMarker_lift(try! rustCall() {
+    uniffi_bookshelf_ffi_fn_func_book_source_marker(
+        FfiConverterTypeBookSource_lower(source),$0
+    )
+})
+}
+public func bookSourceName(source: BookSource) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_bookshelf_ffi_fn_func_book_source_name(
+        FfiConverterTypeBookSource_lower(source),$0
+    )
+})
+}
+public func bookSourcePill(source: BookSource) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_bookshelf_ffi_fn_func_book_source_pill(
+        FfiConverterTypeBookSource_lower(source),$0
+    )
+})
+}
+public func bookSources() -> [SourceInfo]  {
+    return try!  FfiConverterSequenceTypeSourceInfo.lift(try! rustCall() {
+    uniffi_bookshelf_ffi_fn_func_book_sources($0
+    )
+})
+}
+public func editMark(who: EditedBy) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_bookshelf_ffi_fn_func_edit_mark(
+        FfiConverterTypeEditedBy_lower(who),$0
+    )
+})
+}
+public func editedLine(book: BookInfo, viewerUserId: String, dateFormat: DateFormat, utcOffsetMinutes: Int32)throws  -> String?  {
+    return try  FfiConverterOptionString.lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
+    uniffi_bookshelf_ffi_fn_func_edited_line(
+        FfiConverterTypeBookInfo_lower(book),
+        FfiConverterString.lower(viewerUserId),
+        FfiConverterTypeDateFormat_lower(dateFormat),
+        FfiConverterInt32.lower(utcOffsetMinutes),$0
+    )
+})
+}
+public func editedPill(book: BookInfo, viewerUserId: String) -> String?  {
+    return try!  FfiConverterOptionString.lift(try! rustCall() {
+    uniffi_bookshelf_ffi_fn_func_edited_pill(
+        FfiConverterTypeBookInfo_lower(book),
+        FfiConverterString.lower(viewerUserId),$0
+    )
+})
+}
+public func replaceButton(who: [EditedBy], ticked: UInt32) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_bookshelf_ffi_fn_func_replace_button(
+        FfiConverterSequenceTypeEditedBy.lower(who),
+        FfiConverterUInt32.lower(ticked),$0
+    )
+})
+}
+public func replaceTail(who: [EditedBy]) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_bookshelf_ffi_fn_func_replace_tail(
+        FfiConverterSequenceTypeEditedBy.lower(who),$0
+    )
+})
+}
+public func replaceWarning(edits: [ReplacedEdit]) -> String?  {
+    return try!  FfiConverterOptionString.lift(try! rustCall() {
+    uniffi_bookshelf_ffi_fn_func_replace_warning(
+        FfiConverterSequenceTypeReplacedEdit.lower(edits),$0
+    )
+})
+}
 public func manual() -> Manual  {
     return try!  FfiConverterTypeManual_lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_manual($0
     )
 })
 }
-/**
- * The user manual as one platform's app shows it: the text every app
- * shares plus that platform's own (its keys, menus and folders).
- */
 public func manualFor(platform: Platform) -> Manual  {
     return try!  FfiConverterTypeManual_lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_manual_for(
@@ -6463,9 +7042,6 @@ public func manualFor(platform: Platform) -> Manual  {
     )
 })
 }
-/**
- * The keyboard shortcuts list for one platform, in the order it's shown.
- */
 public func shortcuts(platform: Platform) -> [ShortcutGroup]  {
     return try!  FfiConverterSequenceTypeShortcutGroup.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_shortcuts(
@@ -6473,20 +7049,12 @@ public func shortcuts(platform: Platform) -> [ShortcutGroup]  {
     )
 })
 }
-/**
- * Sends the core's log messages to `logger` from now on. Call once at
- * startup; calling again replaces the logger.
- */
 public func setLogger(logger: Logger)  {try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_set_logger(
         FfiConverterCallbackInterfaceLogger_lower(logger),$0
     )
 }
 }
-/**
- * The shades of accent `hex` for a light or dark window. Anything that
- * isn't a `#rrggbb` color gets the default blue's.
- */
 public func accentColors(hex: String, dark: Bool) -> AccentPalette  {
     return try!  FfiConverterTypeAccentPalette_lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_accent_colors(
@@ -6495,29 +7063,18 @@ public func accentColors(hex: String, dark: Bool) -> AccentPalette  {
     )
 })
 }
-/**
- * The accent colors offered in Settings, the default (blue) first.
- */
 public func accents() -> [Accent]  {
     return try!  FfiConverterSequenceTypeAccent.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_accents($0
     )
 })
 }
-/**
- * How long typing has to pause, in milliseconds, before the writing page
- * saves.
- */
 public func autosaveMs() -> UInt32  {
     return try!  FfiConverterUInt32.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_autosave_ms($0
     )
 })
 }
-/**
- * Questions shown on an empty writing page, one per line, depending on
- * the entry's shelf.
- */
 public func prompts(shelf: Shelf) -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_prompts(
@@ -6525,10 +7082,6 @@ public func prompts(shelf: Shelf) -> String  {
     )
 })
 }
-/**
- * Words are whatever sits between spaces, Markdown marks included. The
- * same count as `SaveResult.words`.
- */
 public func wordCount(text: String) -> UInt32  {
     return try!  FfiConverterUInt32.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_word_count(
@@ -6536,9 +7089,6 @@ public func wordCount(text: String) -> UInt32  {
     )
 })
 }
-/**
- * The writing page's measurements for a profile's settings.
- */
 public func writerLayout(settings: ProfileSettings) -> PageLayout  {
     return try!  FfiConverterTypePageLayout_lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_writer_layout(
@@ -6546,12 +7096,6 @@ public func writerLayout(settings: ProfileSettings) -> PageLayout  {
     )
 })
 }
-/**
- * What pressing `action` does to `text` with `sel_start..sel_end`
- * selected (equal: just the caret), in UTF-16 code units. `None` means
- * leave the text and selection alone. Offsets past the end count as the
- * end.
- */
 public func formatEdit(text: String, selStart: UInt32, selEnd: UInt32, action: FormatAction) -> TextEdit?  {
     return try!  FfiConverterOptionTypeTextEdit.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_format_edit(
@@ -6562,11 +7106,6 @@ public func formatEdit(text: String, selStart: UInt32, selEnd: UInt32, action: F
     )
 })
 }
-/**
- * Whether, with nothing selected, `action` acts on the word around the
- * caret. The app finds that word with its own word rules and passes it
- * in as the selection. Line actions just take the caret's line.
- */
 public func formatExpandsToWord(action: FormatAction) -> Bool  {
     return try!  FfiConverterBool.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_format_expands_to_word(
@@ -6574,15 +7113,6 @@ public func formatExpandsToWord(action: FormatAction) -> Bool  {
     )
 })
 }
-/**
- * What pressing `key` does with `sel_start..sel_end` selected (equal: just
- * the caret), in UTF-16 code units: Enter carries a list on, Tab and
- * Shift+Tab nest and un-nest its items (the rules are in the core's
- * `text::lists`). `None`: not a list key here, so the key does what it
- * always does. An edit replacing nothing with nothing: the key was the
- * list's but there's nothing to do, so swallow it and leave the text
- * alone. Offsets past the end count as the end.
- */
 public func listKeyEdit(text: String, selStart: UInt32, selEnd: UInt32, key: ListKey) -> TextEdit?  {
     return try!  FfiConverterOptionTypeTextEdit.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_list_key_edit(
@@ -6593,10 +7123,6 @@ public func listKeyEdit(text: String, selStart: UInt32, selEnd: UInt32, key: Lis
     )
 })
 }
-/**
- * Markdown highlighting for the writing page. Each line is highlighted on
- * its own, so after an edit only the lines it touched need restyling.
- */
 public func markdownSpans(text: String) -> [StyleSpan]  {
     return try!  FfiConverterSequenceTypeStyleSpan.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_markdown_spans(
@@ -6604,10 +7130,6 @@ public func markdownSpans(text: String) -> [StyleSpan]  {
     )
 })
 }
-/**
- * Markdown laid out as blocks, for the reading page. HTML is never
- * interpreted: it comes through as the text that was typed.
- */
 public func renderMarkdown(text: String) -> [Block]  {
     return try!  FfiConverterSequenceTypeBlock.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_render_markdown(
@@ -6631,160 +7153,241 @@ private let initializationResult: InitializationResult = {
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_core_version() != 48680) {
+    if (uniffi_bookshelf_ffi_checksum_func_core_version() != 7368) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_display_path() != 8760) {
+    if (uniffi_bookshelf_ffi_checksum_func_display_path() != 7307) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_matches() != 47768) {
+    if (uniffi_bookshelf_ffi_checksum_func_matches() != 19827) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_query_terms() != 59918) {
+    if (uniffi_bookshelf_ffi_checksum_func_query_terms() != 41801) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_validate_email() != 17322) {
+    if (uniffi_bookshelf_ffi_checksum_func_validate_email() != 2568) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_manual() != 52123) {
+    if (uniffi_bookshelf_ffi_checksum_func_book_field_label() != 6794) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_manual_for() != 55133) {
+    if (uniffi_bookshelf_ffi_checksum_func_book_source_marker() != 37710) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_shortcuts() != 44278) {
+    if (uniffi_bookshelf_ffi_checksum_func_book_source_name() != 18590) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_set_logger() != 34411) {
+    if (uniffi_bookshelf_ffi_checksum_func_book_source_pill() != 44358) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_accent_colors() != 545) {
+    if (uniffi_bookshelf_ffi_checksum_func_book_sources() != 31040) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_accents() != 48702) {
+    if (uniffi_bookshelf_ffi_checksum_func_edit_mark() != 42653) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_autosave_ms() != 31011) {
+    if (uniffi_bookshelf_ffi_checksum_func_edited_line() != 65360) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_prompts() != 32744) {
+    if (uniffi_bookshelf_ffi_checksum_func_edited_pill() != 12744) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_word_count() != 58624) {
+    if (uniffi_bookshelf_ffi_checksum_func_replace_button() != 22368) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_writer_layout() != 48246) {
+    if (uniffi_bookshelf_ffi_checksum_func_replace_tail() != 11860) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_format_edit() != 48266) {
+    if (uniffi_bookshelf_ffi_checksum_func_replace_warning() != 22625) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_format_expands_to_word() != 10693) {
+    if (uniffi_bookshelf_ffi_checksum_func_manual() != 49124) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_list_key_edit() != 61337) {
+    if (uniffi_bookshelf_ffi_checksum_func_manual_for() != 29147) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_markdown_spans() != 60121) {
+    if (uniffi_bookshelf_ffi_checksum_func_shortcuts() != 14455) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_render_markdown() != 48977) {
+    if (uniffi_bookshelf_ffi_checksum_func_set_logger() != 40026) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_add_to_shelf() != 53563) {
+    if (uniffi_bookshelf_ffi_checksum_func_accent_colors() != 63136) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_back_up_now() != 24850) {
+    if (uniffi_bookshelf_ffi_checksum_func_accents() != 45357) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_backup_status() != 39250) {
+    if (uniffi_bookshelf_ffi_checksum_func_autosave_ms() != 40270) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_change_token() != 40647) {
+    if (uniffi_bookshelf_ffi_checksum_func_prompts() != 37645) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_close() != 15393) {
+    if (uniffi_bookshelf_ffi_checksum_func_word_count() != 36019) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_create_profile() != 20320) {
+    if (uniffi_bookshelf_ffi_checksum_func_writer_layout() != 42809) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_data_dir() != 10022) {
+    if (uniffi_bookshelf_ffi_checksum_func_format_edit() != 62414) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_delete_profile() != 1051) {
+    if (uniffi_bookshelf_ffi_checksum_func_format_expands_to_word() != 33491) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_entry() != 54418) {
+    if (uniffi_bookshelf_ffi_checksum_func_list_key_edit() != 46345) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_existing_entry() != 50861) {
+    if (uniffi_bookshelf_ffi_checksum_func_markdown_spans() != 34916) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_export_markdown() != 41124) {
+    if (uniffi_bookshelf_ffi_checksum_func_render_markdown() != 2418) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_profiles() != 1246) {
+    if (uniffi_bookshelf_ffi_checksum_method_searchhandle_cancel() != 2871) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_read_again() != 24972) {
+    if (uniffi_bookshelf_ffi_checksum_method_searchhandle_is_finished() != 35327) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_remove_entry() != 60608) {
+    if (uniffi_bookshelf_ffi_checksum_method_searchhandle_latest() != 7506) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_rename_profile() != 48894) {
+    if (uniffi_bookshelf_ffi_checksum_method_searchhandle_next_update() != 170) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_rescue_body() != 9603) {
+    if (uniffi_bookshelf_ffi_checksum_method_sourcematch_comparison() != 41514) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_restore_entry() != 10387) {
+    if (uniffi_bookshelf_ffi_checksum_method_sourcematch_edits_among() != 31540) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_save_body() != 62163) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_add_book() != 6688) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_save_search_result() != 56379) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_add_to_shelf() != 16725) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_search_books() != 46885) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_apply_source_match() != 53368) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_search_cover_thumbnail() != 44198) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_back_up_now() != 14149) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_set_backup_folder() != 1091) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_backup_status() != 19817) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_set_dates() != 35240) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_book() != 25517) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_set_profile_email() != 65164) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_book_history() != 35817) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_settings() != 43200) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_change_token() != 6378) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_shelf() != 32868) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_close() != 5211) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_update_settings() != 59916) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_create_profile() != 62533) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_removedentry_summary_id() != 34641) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_data_dir() != 60830) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_removedentry_title() != 1911) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_delete_profile() != 22397) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_constructor_journal_open_at() != 48660) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_edit_book() != 36524) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_constructor_journal_open_default() != 23238) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_entry() != 46006) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_logger_log() != 19338) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_existing_entry() != 6357) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_method_journal_export_markdown() != 60248) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_method_journal_find_source_match() != 46453) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_method_journal_profiles() != 50616) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_method_journal_read_again() != 15011) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_method_journal_remove_entry() != 31504) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_method_journal_rename_profile() != 31703) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_method_journal_rescue_body() != 33724) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_method_journal_restore_entry() != 52101) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_method_journal_save_body() != 61594) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_method_journal_save_search_result() != 20511) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_method_journal_search_books() != 22432) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_method_journal_search_cover_thumbnail() != 31282) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_method_journal_search_sources() != 60333) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_method_journal_search_thumbnail() != 33414) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_method_journal_set_backup_folder() != 30532) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_method_journal_set_dates() != 19104) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_method_journal_set_profile_email() != 46469) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_method_journal_set_search_sources() != 55976) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_method_journal_settings() != 54836) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_method_journal_shelf() != 19274) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_method_journal_start_search() != 59041) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_method_journal_update_settings() != 43468) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_method_removedentry_summary_id() != 64462) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_method_removedentry_title() != 11275) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_constructor_journal_open_at() != 4612) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_constructor_journal_open_default() != 41092) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_method_logger_log() != 49165) {
         return InitializationResult.apiChecksumMismatch
     }
 

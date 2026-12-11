@@ -1,68 +1,44 @@
-//! Markdown -> a small, neutral block model, shared by every front end (the
-//! GTK app turns it into Pango markup; the Mac and Windows apps into their
-//! own text types). Line breaks in the source are kept, since this is a
-//! reading journal, not a web page, and HTML you typed is never interpreted:
-//! it comes through as the literal text you typed.
-//!
-//! The model is flat: lists are items with a depth, not a tree. A few parts
-//! of it (`loose`, `ItemText`, `ListEnd`) exist only so the GTK app can keep
-//! its exact spacing; other views can lean on them or ignore them.
-
 use pulldown_cmark::{Event, HeadingLevel, Options, Parser, Tag, TagEnd};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Block {
-    /// `#` to `######`; `level` is 1 to 6.
-    Heading { level: u8, runs: Vec<Run> },
-    /// A paragraph. A blank line follows it.
-    Paragraph { runs: Vec<Run> },
-    /// A list item: its marker, indented `depth` levels (0 = top level), and
-    /// the text right after the marker. In a tight list (no blank lines
-    /// between items) that's usually the whole item. In a loose list the
-    /// text is the item's first paragraph and `loose` is set: a blank line
-    /// follows it. Anything else in the item (more paragraphs, a code block,
-    /// a nested list) follows as its own blocks, until the next item or the
-    /// list's `ListEnd`.
+    Heading {
+        level: u8,
+        runs: Vec<Run>,
+    },
+    Paragraph {
+        runs: Vec<Run>,
+    },
     ListItem {
         depth: usize,
         marker: Marker,
         runs: Vec<Run>,
         loose: bool,
     },
-    /// More of a tight list item's text, after a block inside the item
-    /// (say, a code block). Rare; it continues the item without a gap.
-    ItemText { runs: Vec<Run> },
-    /// A list ended. `depth` is the ended list's depth, so 0 means the whole
-    /// list is over.
-    ListEnd { depth: usize },
-    /// A fenced or indented code block, as written (usually ending in `\n`).
-    CodeBlock { text: String },
-    /// A raw HTML block, as written. Shown as text, never as HTML.
-    Html { text: String },
-    /// `---`, `***` or `___` on its own line.
+    ItemText {
+        runs: Vec<Run>,
+    },
+    ListEnd {
+        depth: usize,
+    },
+    CodeBlock {
+        text: String,
+    },
+    Html {
+        text: String,
+    },
     Rule,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Marker {
     Bullet,
-    /// The item's number: a numbered list counts up from its first number.
     Number(u64),
 }
 
-/// A stretch of text with one set of styles. A `\n` in `text` is a line
-/// break the writer typed. Inline HTML is plain text here too.
-///
-/// A run's text may be empty: an empty span (`*![](x.png)*`), or a marker
-/// between two like spans side by side (`**a**__b__`), carrying only the
-/// styles that run on across it. Markup renderers close tags there; other
-/// views can skip empty runs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Run {
     pub text: String,
-    /// Outermost first, in the order they were written (`***x***` is
-    /// italic around bold). Most views only need `has`; the order lets
-    /// markup renderers nest their tags the way the source did.
     pub styles: Vec<Style>,
 }
 
@@ -71,7 +47,6 @@ pub enum Style {
     Bold,
     Italic,
     Strike,
-    /// Inline code. Always innermost.
     Code,
 }
 
@@ -93,22 +68,13 @@ pub fn blocks(md: &str) -> Vec<Block> {
 #[derive(Default)]
 struct Builder {
     blocks: Vec<Block>,
-    /// Inline text not yet placed in a block.
     runs: Vec<Run>,
-    /// The styles open right now, outermost first.
     styles: Vec<Style>,
-    /// `runs.len()` when each open style started, to spot empty spans.
     opened: Vec<usize>,
-    /// How many of the open styles have stayed open since the last run.
     kept: usize,
-    /// Each open list's next number (`None` for bullets).
     lists: Vec<Option<u64>>,
-    /// The last block is a list item that hasn't had a block inside it yet,
-    /// so bare text (and a first paragraph) belongs to it.
     item_open: bool,
-    /// The paragraph being read is a loose item's first one.
     para_in_item: bool,
-    /// Text of the code or HTML block being read.
     raw: Option<String>,
 }
 
@@ -203,7 +169,6 @@ impl Builder {
             Event::Code(text) => self.text(&text, true),
             Event::InlineHtml(text) => self.text(&text, false),
             Event::SoftBreak | Event::HardBreak => self.text("\n", false),
-            // Links and images show their text; block quotes their contents.
             _ => {}
         }
     }
@@ -214,8 +179,6 @@ impl Builder {
     }
 
     fn close(&mut self) {
-        // A span with nothing in it (an image with no alt text, say) still
-        // gets an empty run, so markup renderers keep its tags.
         if self.opened.pop() == Some(self.runs.len()) {
             self.push("", self.styles.clone(), false);
         }
@@ -228,20 +191,15 @@ impl Builder {
         if code {
             styles.push(Style::Code);
         }
-        // Code spans are always their own run.
         self.push(text, styles, !code);
     }
 
     fn push(&mut self, text: &str, styles: Vec<Style>, merge: bool) {
         if let Some(last) = self.runs.last_mut() {
-            // Neighbouring text in the same spans is one run (the parser
-            // splits text at every `[`, `<`, ...).
             if merge && last.styles == styles && self.kept == styles.len() {
                 last.text.push_str(text);
                 return;
             }
-            // Spans that closed and opened again in between (`**a**__b__`)
-            // get an empty run with only the spans that carried on.
             if self.kept < shared(&last.styles, &styles) {
                 self.runs.push(Run {
                     text: String::new(),
@@ -256,15 +214,11 @@ impl Builder {
         self.kept = self.styles.len();
     }
 
-    /// A block begins: any bare text so far is done, and an item's later
-    /// text no longer sits next to its marker.
     fn start_block(&mut self) {
         self.flush_bare();
         self.item_open = false;
     }
 
-    /// Places text that isn't in a paragraph or heading: a tight list
-    /// item's.
     fn flush_bare(&mut self) {
         if self.runs.is_empty() {
             return;
@@ -278,13 +232,10 @@ impl Builder {
     }
 }
 
-/// How many styles, outermost first, two runs have in common.
 fn shared(a: &[Style], b: &[Style]) -> usize {
     a.iter().zip(b).take_while(|(x, y)| x == y).count()
 }
 
-/// Adds runs read separately to a block's runs. Every span closed in
-/// between, so like spans either side are kept apart.
 fn append(runs: &mut Vec<Run>, more: Vec<Run>) {
     if let (Some(last), Some(first)) = (runs.last(), more.first()) {
         if shared(&last.styles, &first.styles) > 0 {
@@ -406,7 +357,6 @@ mod tests {
         );
     }
 
-    /// (depth, marker, text) of each item, in order.
     fn items(md: &str) -> Vec<(usize, Marker, String)> {
         blocks(md)
             .into_iter()
@@ -428,8 +378,6 @@ mod tests {
 
     #[test]
     fn items_nested_by_the_list_keys_read_as_nested() {
-        // What Tab makes (bookshelf_core::text::lists): an item nested at
-        // the text of the one above, two columns past `- `, three past `1. `.
         let b = Marker::Bullet;
         let n = Marker::Number;
         assert_eq!(
@@ -468,14 +416,11 @@ mod tests {
             vec![(0, b, "a".into()), (1, b, "b".into())],
             "a tab nests too"
         );
-        // A first item moved in by its marker's width is still a list.
         assert_eq!(items("  - a\n  - b\n").len(), 2);
-        // Task boxes are shown as typed.
         assert_eq!(
             items("- [ ] a\n  - [x] b\n"),
             vec![(0, b, "[ ] a".into()), (1, b, "[x] b".into())]
         );
-        // An item ended by Enter on an empty one: the text after is a paragraph.
         assert_eq!(
             blocks("- a\n\nafter\n").last(),
             Some(&Block::Paragraph {

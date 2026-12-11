@@ -1,19 +1,8 @@
-//! The Rust side of the macOS and Windows apps. UniFFI generates their Swift
-//! and C# bindings from what's exported here (see `scripts/gen-bindings.sh`).
-//!
-//! Every call is synchronous; the apps make them off their UI thread. Keep
-//! this layer thin: logic belongs in `bookshelf-core`, where all three apps
-//! share it and it's tested. What this layer adds is the boundary: plain
-//! records and enums, checks on what comes in, and errors as sentences.
-//!
-//! Across the boundary, text offsets are UTF-16 code units, calendar dates
-//! are `YYYY-MM-DD` strings, timestamps are Unix milliseconds and ids are
-//! strings.
-
 use std::path::Path;
 
 use bookshelf_core::{models, paths, present};
 
+mod books;
 mod help;
 mod journal;
 mod logging;
@@ -25,6 +14,7 @@ mod validate;
 #[cfg(test)]
 mod journal_tests;
 
+pub use books::*;
 pub use help::*;
 pub use journal::*;
 pub use logging::*;
@@ -34,50 +24,22 @@ pub use types::*;
 
 uniffi::setup_scaffolding!();
 
-/// Errors as the apps see them. Every `message` is a sentence for people,
-/// ready to show as is ("That name is already taken.").
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 pub enum CoreError {
-    /// The journal file couldn't be read or written.
     #[error("{message}")]
-    Database {
-        /// The sentence to show.
-        message: String,
-    },
-    /// Open Library couldn't be reached, or answered with an error.
+    Database { message: String },
     #[error("{message}")]
-    Network {
-        /// The sentence to show.
-        message: String,
-    },
-    /// A file or folder couldn't be read or written.
+    Network { message: String },
     #[error("{message}")]
-    Io {
-        /// The sentence to show.
-        message: String,
-    },
-    /// No such profile, entry or book (it may have just been deleted).
+    Io { message: String },
     #[error("{message}")]
-    NotFound {
-        /// The sentence to show.
-        message: String,
-    },
-    /// Something passed in was refused: a blank or taken name, a bad
-    /// email or date, a folder that isn't one.
+    NotFound { message: String },
     #[error("{message}")]
-    Invalid {
-        /// The sentence to show.
-        message: String,
-    },
-    /// The journal was made by a newer Bookshelf, with a format (`found`)
-    /// newer than this one understands (`supported`). Ask for an update.
+    Invalid { message: String },
     #[error("{message}")]
     NewerJournal {
-        /// The journal's format version.
         found: u32,
-        /// The newest format this build understands.
         supported: u32,
-        /// The sentence to show.
         message: String,
     },
 }
@@ -109,34 +71,26 @@ impl From<bookshelf_core::rusqlite::Error> for CoreError {
 
 type Result<T> = std::result::Result<T, CoreError>;
 
-/// The words of a shelf search, lowercased. No words means no search.
 #[uniffi::export]
 pub fn query_terms(query: String) -> Vec<String> {
     present::query_terms(&query)
 }
 
-/// Whether a shelf entry matches a search: every word of `terms` (from
-/// `query_terms`) appears somewhere in its `haystack`, in any order.
 #[uniffi::export]
 pub fn matches(haystack: String, terms: Vec<String>) -> bool {
     present::matches(&haystack, &terms)
 }
 
-/// Checks an email address as typed: `None` for blank, the trimmed address
-/// if it's usable, or an `Invalid` error to show under the field.
 #[uniffi::export]
 pub fn validate_email(email: String) -> Result<Option<String>> {
     Ok(models::validate_email(&email)?)
 }
 
-/// A path for people, with the home folder shown as `~` (`home` is the
-/// user's home folder, if the app wants that).
 #[uniffi::export]
 pub fn display_path(path: String, home: Option<String>) -> String {
     paths::display_path(Path::new(&path), home.as_deref().map(Path::new))
 }
 
-/// The core's version, so an app can show what it's running on.
 #[uniffi::export]
 pub fn core_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()

@@ -1,21 +1,14 @@
 import AppKit
 
-/// The writing font and the variants Markdown needs. When a family has no
-/// bold or italic face, the regular one stands in and is marked synthetic,
-/// so the styler thickens or slants it instead.
 public struct WritingFonts: Equatable {
     public var regular: NSFont
     public var bold: NSFont
     public var italic: NSFont
     public var boldItalic: NSFont
-    /// For `code`: a monospaced face, or the writing font if it's one.
     public var code: NSFont
-    /// No bold face: bold is drawn by thickening the strokes.
     public var syntheticBold: Bool
-    /// No italic face: italic is drawn slanted.
     public var syntheticItalic: Bool
 
-    /// The variants of `regular`'s family.
     @MainActor
     public init(regular: NSFont, code: NSFont? = nil) {
         let bold = Self.variant(of: regular, .boldFontMask)
@@ -31,7 +24,6 @@ public struct WritingFonts: Equatable {
         syntheticItalic = italic == nil
     }
 
-    /// `font`'s family member with `trait`, if the family has one.
     @MainActor
     private static func variant(of font: NSFont, _ trait: NSFontTraitMask) -> NSFont? {
         let manager = NSFontManager.shared
@@ -39,7 +31,6 @@ public struct WritingFonts: Equatable {
         return manager.traits(of: converted).contains(trait) ? converted : nil
     }
 
-    /// The face for a run of text.
     func face(bold: Bool, italic: Bool) -> NSFont {
         switch (bold, italic) {
         case (false, false): regular
@@ -50,12 +41,9 @@ public struct WritingFonts: Equatable {
     }
 }
 
-/// Everything about how the writing page sets its text, apart from color.
 public struct WritingLook: Equatable {
     public var fonts: WritingFonts
-    /// Space between the wrapped rows of one line, in points.
     public var lineSpacing: CGFloat
-    /// Space below a line when another line of text follows it, in points.
     public var paragraphSpacing: CGFloat
 
     public init(fonts: WritingFonts, lineSpacing: CGFloat, paragraphSpacing: CGFloat) {
@@ -64,16 +52,10 @@ public struct WritingLook: Equatable {
         self.paragraphSpacing = paragraphSpacing
     }
 
-    /// The paragraph style of a line with another line of text after it:
-    /// `paragraphSpacing` below it.
     public var paragraphStyle: NSParagraphStyle {
         style(spacingBelow: paragraphSpacing)
     }
 
-    /// The paragraph style of a blank line, and of the line before one: no
-    /// space below. A blank line is the gap between paragraphs, so it takes
-    /// one line's height, as in iA Writer, rather than a line plus spacing
-    /// below it and below the line before.
     public var blankLineStyle: NSParagraphStyle {
         style(spacingBelow: 0)
     }
@@ -86,7 +68,6 @@ public struct WritingLook: Equatable {
         return style
     }
 
-    /// How much bigger a heading of `level` (1 to 6) is than the text.
     public static func headingScale(_ level: Int) -> CGFloat {
         switch level {
         case 1: 1.4
@@ -97,30 +78,18 @@ public struct WritingLook: Equatable {
     }
 }
 
-/// The writing page's colors. Each is worked out when it's drawn, for the
-/// window's appearance at that moment (light, dark, increased contrast),
-/// so switching appearance recolors the page without restyling anything.
 public struct WritingPalette {
-    /// The text.
     public var text: NSColor = .textColor
-    /// Markdown marks (`**`, `#`, `- `), dimmed so the words stand out.
     public var marks: NSColor = Self.ink(0.4, highContrast: 0.62)
-    /// Quoted lines.
     public var quote: NSColor = Self.ink(0.72, highContrast: 0.86)
-    /// Behind `code`.
     public var codeBackground: NSColor = Self.ink(0.07, highContrast: 0.14)
-    /// Everything but the current sentence, in focus mode.
     public var dimmed: NSColor = Self.ink(0.3, highContrast: 0.5)
-    /// The questions on an empty page.
     public var prompt: NSColor = .placeholderTextColor
 
     public init() {}
 
-    /// The text color at `alpha`, or at `highContrast` when the person has
-    /// asked for more contrast.
     public static func ink(_ alpha: CGFloat, highContrast: CGFloat) -> NSColor {
         NSColor(name: nil) { appearance in
-            // Accessibility › Display › Increase Contrast.
             let high = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
             var ink = NSColor.black
             appearance.performAsCurrentDrawingAppearance {

@@ -1,10 +1,3 @@
-//! The journal as the apps use it, end to end, without the network.
-//!
-//! Books are added from a `SearchResult` that already has a description and
-//! no `cover_url`: `service::fetch_book_details` only asks Open Library
-//! when the description is missing, and a cover is only downloaded when
-//! there's a URL, so nothing is fetched.
-
 use std::path::Path;
 use std::sync::Arc;
 
@@ -33,9 +26,9 @@ fn fixture() -> Fixture {
     }
 }
 
-/// A search result that needs nothing from the network.
 fn offline_book(key: &str, title: &str) -> SearchResult {
     SearchResult {
+        source: BookSource::OpenLibrary,
         external_id: key.into(),
         title: title.into(),
         subtitle: None,
@@ -46,8 +39,10 @@ fn offline_book(key: &str, title: &str) -> SearchResult {
         published_date: Some("1965".into()),
         page_count: Some(412),
         cover_url: None,
+        thumbnail_url: None,
         cover_id: None,
         edition_key: None,
+        description_from: None,
     }
 }
 
@@ -86,8 +81,6 @@ fn entries(view: &ShelfView) -> Vec<&ShelfEntry> {
 fn is_invalid(e: &CoreError) -> bool {
     matches!(e, CoreError::Invalid { .. })
 }
-
-// ---------------------------------------------------------------- opening
 
 #[test]
 fn opening_needs_an_absolute_folder() {
@@ -133,7 +126,6 @@ fn close_checkpoints_and_can_be_called_twice() {
     f.journal.close().unwrap();
     assert_eq!(std::fs::metadata(&wal).unwrap().len(), 0);
     f.journal.close().unwrap();
-    // Still usable: a late autosave lands.
     f.journal
         .rename_profile(f.user.id.clone(), "Ave".into())
         .unwrap();
@@ -156,7 +148,6 @@ fn the_change_token_moves_with_every_write() {
     let b = f.journal.change_token().unwrap();
     assert_ne!(a, b);
 
-    // A write on another connection (as a backup or another process makes).
     let other =
         bookshelf_core::db::open(&Path::new(&f.journal.data_dir()).join("bookshelf.sqlite3"))
             .unwrap();
@@ -168,13 +159,10 @@ fn the_change_token_moves_with_every_write() {
 
 #[test]
 fn the_default_folder_comes_from_the_platform() {
-    // Only works out the folder: opening it would touch the real one.
     let stable = bookshelf_core::paths::platform_data_dir(Channel::Stable.into()).unwrap();
     let preview = bookshelf_core::paths::platform_data_dir(Channel::Preview.into()).unwrap();
     assert_ne!(stable, preview);
 }
-
-// --------------------------------------------------------------- profiles
 
 #[test]
 fn profiles_with_and_without_email() {
@@ -190,7 +178,6 @@ fn profiles_with_and_without_email() {
         .unwrap();
     assert_eq!(blank.email, None);
 
-    // A bad email makes nothing.
     let e = f
         .journal
         .create_profile("Kim".into(), Some("nope".into()))
@@ -285,7 +272,7 @@ fn ids_are_checked_at_the_door() {
     ));
     assert!(is_invalid(
         &f.journal
-            .search_books(bad.clone(), "dune".into())
+            .search_books(bad.clone(), "dune".into(), SearchBy::Anything, vec![])
             .unwrap_err()
     ));
     assert!(is_invalid(
@@ -293,8 +280,6 @@ fn ids_are_checked_at_the_door() {
     ));
     assert_eq!(f.journal.profiles().unwrap().len(), 1);
 }
-
-// --------------------------------------------------------------- settings
 
 #[test]
 fn settings_round_trip_through_the_enums() {
@@ -343,8 +328,6 @@ fn settings_round_trip_through_the_enums() {
         }
     );
 
-    // Stored as the strings the GTK app reads, and the fields the apps
-    // don't see are left alone.
     let conn =
         bookshelf_core::db::open(&Path::new(&f.journal.data_dir()).join("bookshelf.sqlite3"))
             .unwrap();
@@ -376,7 +359,6 @@ fn settings_round_trip_through_the_enums() {
         ("en", "12h")
     );
 
-    // Values from a newer version (or a hand edit) read as the defaults.
     stored.theme = "sepia".into();
     stored.writing_font = "comic".into();
     stored.date_format = "julian".into();
@@ -393,7 +375,6 @@ fn settings_round_trip_through_the_enums() {
     assert_eq!(read.writing_size, 28);
     assert_eq!(read.line_spacing, LineSpacing::Airy, "known values stay");
 
-    // Refused: what Settings can't produce.
     for bad in [
         ProfileSettings {
             writing_size: 9,
@@ -423,8 +404,6 @@ fn settings_round_trip_through_the_enums() {
         Err(CoreError::NotFound { .. })
     ));
 }
-
-// ---------------------------------------------------------------- shelves
 
 #[test]
 fn adding_books_to_each_shelf() {
@@ -456,7 +435,6 @@ fn adding_books_to_each_shelf() {
     assert_eq!(later.shelf, Shelf::Eventually);
     assert_eq!((later.started, later.finished), (None, None));
 
-    // Unknown profile or book: not found, not a database error.
     let missing = "00000000-0000-0000-0000-000000000000".to_string();
     assert!(matches!(
         f.journal
@@ -502,7 +480,6 @@ fn saving_a_book_twice_gives_the_same_book() {
             .unwrap(),
         Some(id)
     );
-    // Someone else's entry isn't theirs.
     let sam = f.journal.create_profile("Sam".into(), None).unwrap();
     assert_eq!(f.journal.existing_entry(sam.id, a.id).unwrap(), None);
 }
@@ -540,8 +517,6 @@ fn search_results_are_checked() {
         assert!(is_invalid(&err));
     }
     let missing = "00000000-0000-0000-0000-000000000000".to_string();
-    // Thumbnails: a cover id is checked, and so is the profile, before
-    // any request.
     assert!(is_invalid(
         &f.journal
             .search_cover_thumbnail(user.clone(), 0)
@@ -561,17 +536,20 @@ fn search_results_are_checked() {
             .save_search_result(missing.clone(), offline_book("/works/OL1W", "Dune")),
         Err(CoreError::NotFound { .. })
     ));
-    // Nothing to search for: no request.
     assert!(f
         .journal
-        .search_books(user.clone(), "   ".into())
+        .search_books(user.clone(), "   ".into(), SearchBy::Anything, vec![])
         .unwrap()
+        .results
         .is_empty());
     assert!(is_invalid(
-        &f.journal.search_books(user, "a".repeat(301)).unwrap_err()
+        &f.journal
+            .search_books(user, "a".repeat(301), SearchBy::Anything, vec![])
+            .unwrap_err()
     ));
     assert!(matches!(
-        f.journal.search_books(missing, "dune".into()),
+        f.journal
+            .search_books(missing, "dune".into(), SearchBy::Anything, vec![]),
         Err(CoreError::NotFound { .. })
     ));
 }
@@ -581,7 +559,6 @@ fn a_cover_that_cant_be_fetched_is_logged_not_fatal() {
     let f = fixture();
     let seen = crate::logging::tests::captured();
     let mut book = offline_book("/works/OL9W", "Dune");
-    // Not https, so it's refused before any request is made.
     book.cover_url = Some("http://example.invalid/cover.jpg".into());
     let saved = f
         .journal
@@ -652,14 +629,12 @@ fn the_shelf_view() {
     assert!(r[0].meta.ends_with("· day 1"), "{}", r[0].meta);
     assert!(f.shelf(Shelf::Eventually).rows.is_empty());
 
-    // The date follows the profile's setting.
     let mut s = f.journal.settings(f.user.id.clone()).unwrap();
     s.date_format = DateFormat::YearMonthDay;
     f.journal.update_settings(s).unwrap();
     let view = f.shelf(Shelf::Finished);
     assert_eq!(entries(&view)[1].meta, "Finished 2024-03-04");
 
-    // Search with the shelf's own haystacks.
     let terms = query_terms("SPICE herbert".into());
     let found: Vec<&str> = entries(&view)
         .into_iter()
@@ -683,7 +658,6 @@ fn the_shelf_checks_today_and_the_offset() {
             .shelf(user.clone(), Shelf::Reading, today(), 24 * 60)
             .unwrap_err()
     ));
-    // "Day N" counts from the day passed in.
     f.add("/works/OL1W", "Dune", Shelf::Reading);
     let tomorrow = (Local::now().date_naive() + chrono::Days::new(1)).to_string();
     let view = f
@@ -691,7 +665,6 @@ fn the_shelf_checks_today_and_the_offset() {
         .shelf(user.clone(), Shelf::Reading, tomorrow, -300)
         .unwrap();
     assert!(entries(&view)[0].meta.ends_with("· day 2"));
-    // "Added" is the local date at the offset passed in.
     f.add("/works/OL2W", "Emma", Shelf::Eventually);
     for offset in [-720, 0, 840] {
         let view = f
@@ -701,8 +674,6 @@ fn the_shelf_checks_today_and_the_offset() {
         assert!(entries(&view)[0].meta.starts_with("Added "));
     }
 }
-
-// ---------------------------------------------------------------- entries
 
 #[test]
 fn dates_are_validated_and_move_the_entry() {
@@ -748,10 +719,8 @@ fn dates_are_validated_and_move_the_entry() {
                 .unwrap_err()
         ));
     }
-    // Refused changes leave the entry as it was.
     assert_eq!(f.journal.entry(id.clone()).unwrap().days, Some(10));
 
-    // The text is kept when the dates change.
     f.journal.save_body(id.clone(), "Kept.".into()).unwrap();
     let e = f.journal.set_dates(id.clone(), None, None).unwrap();
     assert_eq!(e.shelf, Shelf::Eventually);
@@ -859,12 +828,9 @@ fn removed_entries_can_be_restored() {
 
     f.journal.restore_entry(removed.clone()).unwrap();
     assert_eq!(f.journal.entry(id.clone()).unwrap(), before);
-    // A second Undo is harmless.
     f.journal.restore_entry(removed).unwrap();
     assert_eq!(f.shelf(Shelf::Finished).total, 1);
 }
-
-// ------------------------------------------------------------------- data
 
 #[test]
 fn backups_in_the_default_and_a_chosen_folder() {
@@ -896,7 +862,6 @@ fn backups_in_the_default_and_a_chosen_folder() {
     assert!(Path::new(&made).is_file());
     assert_eq!(f.journal.backup_status().unwrap().latest, Some(today()));
 
-    // Refused: not absolute, not there, not a folder.
     for bad in [
         "backups".to_string(),
         String::new(),
@@ -909,7 +874,6 @@ fn backups_in_the_default_and_a_chosen_folder() {
     }
     assert!(f.journal.backup_status().unwrap().is_custom);
 
-    // A chosen folder that goes away (a drive unplugged) pauses backups.
     drop(chosen);
     let status = f.journal.backup_status().unwrap();
     assert!(!status.available);
@@ -944,7 +908,6 @@ fn export_writes_markdown_files() {
     assert!(dune.ends_with("Sand.\n"), "{dune}");
     assert!(folder.join("emma.md").is_file());
 
-    // Again: nothing is overwritten.
     let again = f
         .journal
         .export_markdown(f.user.id.clone(), parent.clone())
@@ -984,4 +947,590 @@ fn the_page_layout_from_a_profiles_settings() {
     let f = fixture();
     let s = f.journal.settings(f.user.id.clone()).unwrap();
     assert_eq!(writer_layout(s).column_width, 720);
+}
+
+fn png(width: u32, height: u32) -> Vec<u8> {
+    let mut out = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR".to_vec();
+    out.extend(width.to_be_bytes());
+    out.extend(height.to_be_bytes());
+    out.extend([8, 6, 0, 0, 0, 0, 0, 0, 0]);
+    out
+}
+
+fn form(book: &BookInfo) -> BookEdit {
+    BookEdit {
+        title: book.title.clone(),
+        subtitle: book.subtitle.clone(),
+        author: book.author.clone(),
+        publisher: book.publisher.clone(),
+        published_date: book.published_date.clone(),
+        page_count: book.page_count,
+        isbn: book.isbn.clone(),
+        description: book.description.clone(),
+        cover: CoverChange::Keep,
+    }
+}
+
+#[test]
+fn every_book_knows_its_source() {
+    let f = fixture();
+    let user = f.user.id.clone();
+    let inventaire = SearchResult {
+        source: BookSource::Inventaire,
+        ..offline_book("wd:Q190192", "Dune")
+    };
+    let a = f
+        .journal
+        .save_search_result(user.clone(), inventaire.clone())
+        .unwrap();
+    assert_eq!(a.source, BookSource::Inventaire);
+    assert!(!a.is_edited && a.edited_fields.is_empty() && a.edited_at_ms.is_none());
+    let again = f
+        .journal
+        .save_search_result(user.clone(), inventaire)
+        .unwrap();
+    assert_eq!(again.id, a.id);
+    let ol = f
+        .journal
+        .save_search_result(user.clone(), offline_book("wd:Q190192", "Dune"))
+        .unwrap();
+    assert_ne!(ol.id, a.id);
+    assert_eq!(ol.source, BookSource::OpenLibrary);
+    assert_eq!(f.journal.book(a.id).unwrap().source, BookSource::Inventaire);
+
+    assert_eq!(book_source_name(BookSource::OpenLibrary), "Open Library");
+    assert_eq!(book_source_name(BookSource::Inventaire), "Inventaire");
+    assert_eq!(book_source_pill(BookSource::Inventaire), "From Inventaire");
+    assert_eq!(book_source_pill(BookSource::AddedByHand), "Added by hand");
+    assert_eq!(book_field_label(BookField::PublishedDate), "year");
+    assert_eq!(book_field_label(BookField::Isbn), "ISBN");
+
+    for url in ["https://evil.example/c.jpg", "file:///etc/passwd", ""] {
+        let err = f
+            .journal
+            .search_thumbnail(user.clone(), url.into())
+            .unwrap_err();
+        assert!(is_invalid(&err), "{url}");
+    }
+    let empty = f
+        .journal
+        .search_books(user, " ".into(), SearchBy::Anything, vec![])
+        .unwrap();
+    assert!(empty.results.is_empty() && empty.finished);
+    assert!(empty
+        .sources
+        .iter()
+        .all(|s| s.state == SourceState::NothingFound));
+}
+
+#[test]
+fn a_book_edited_by_hand_says_so_everywhere() {
+    let f = fixture();
+    let summary = f.add("/works/OL1W", "Dune", Shelf::Reading);
+    let book = f.journal.entry(summary.clone()).unwrap().book;
+
+    let same = f
+        .journal
+        .edit_book(f.user.id.clone(), book.id.clone(), form(&book))
+        .unwrap();
+    assert!(!same.is_edited);
+
+    let mut edit = form(&book);
+    edit.title = "Dune Messiah".into();
+    edit.cover = CoverChange::FromBytes {
+        bytes: png(180, 270),
+    };
+    let edited = f
+        .journal
+        .edit_book(f.user.id.clone(), book.id.clone(), edit)
+        .unwrap();
+    assert_eq!(edited.title, "Dune Messiah");
+    assert!(edited.is_edited);
+    assert_eq!(edited.edited_fields, [BookField::Title, BookField::Cover]);
+    let at = edited.edited_at_ms.unwrap();
+    let cover = edited.cover_path.clone().unwrap();
+    assert!(Path::new(&cover).is_file());
+
+    let entry = f.journal.entry(summary.clone()).unwrap();
+    assert_eq!(entry.book, edited);
+    let card = entries(&f.shelf(Shelf::Reading))[0].clone();
+    assert!(card.is_edited);
+    assert_eq!(card.cover_path.as_deref(), Some(cover.as_str()));
+    let me = f.user.id.clone();
+    let line = edited_line(edited.clone(), me.clone(), DateFormat::Long, 0)
+        .unwrap()
+        .unwrap();
+    assert!(line.starts_with("You changed: title, cover · "), "{line}");
+    assert_eq!(
+        edited_pill(edited.clone(), me.clone()).as_deref(),
+        Some("Edited by you")
+    );
+    assert!(edited_line(edited.clone(), me.clone(), DateFormat::Long, 24 * 60 * 60).is_err());
+    assert_eq!(
+        edited_line(same.clone(), me, DateFormat::Long, 0).unwrap(),
+        None
+    );
+    assert!(at > 0);
+
+    let dir = tempfile::tempdir().unwrap();
+    let picked = dir.path().join("cover.png");
+    std::fs::write(&picked, png(90, 135)).unwrap();
+    let mut edit = form(&edited);
+    edit.cover = CoverChange::FromFile {
+        path: picked.to_string_lossy().into_owned(),
+    };
+    let again = f
+        .journal
+        .edit_book(f.user.id.clone(), book.id.clone(), edit)
+        .unwrap();
+    let new_cover = again.cover_path.clone().unwrap();
+    assert_ne!(new_cover, cover);
+    assert!(!Path::new(&cover).exists());
+    assert!(picked.exists(), "the user's file is left alone");
+
+    let refused = |change: fn(&mut BookEdit)| {
+        let mut edit = form(&again);
+        change(&mut edit);
+        f.journal
+            .edit_book(f.user.id.clone(), book.id.clone(), edit)
+            .unwrap_err()
+    };
+    let e = refused(|e| e.title = "  ".into());
+    assert!(is_invalid(&e));
+    assert_eq!(e.to_string(), "A book needs a title.");
+    assert!(is_invalid(&refused(|e| e.isbn = Some("123".into()))));
+    assert!(is_invalid(&refused(|e| e.page_count = Some(-1))));
+    assert!(is_invalid(&refused(|e| {
+        e.cover = CoverChange::FromBytes {
+            bytes: b"<svg/>".to_vec(),
+        }
+    })));
+    assert!(is_invalid(&refused(|e| {
+        e.cover = CoverChange::FromFile {
+            path: "relative.png".into(),
+        }
+    })));
+    assert_eq!(
+        f.journal.book(book.id.clone()).unwrap(),
+        again,
+        "nothing changed"
+    );
+    assert!(matches!(
+        f.journal.edit_book(
+            f.user.id.clone(),
+            "00000000-0000-0000-0000-000000000000".into(),
+            form(&again),
+        ),
+        Err(CoreError::NotFound { .. })
+    ));
+}
+
+#[test]
+fn a_source_match_ticks_gaps_and_applies_only_what_was_picked() {
+    let f = fixture();
+    let summary = f.add("/works/OL1W", "Dune", Shelf::Reading);
+    let book = f.journal.entry(summary).unwrap().book;
+    let mut edit = form(&book);
+    edit.published_date = Some("1966".into());
+    let book = f
+        .journal
+        .edit_book(f.user.id.clone(), book.id.clone(), edit)
+        .unwrap();
+
+    let candidate = bookshelf_core::models::NewBook {
+        provider: bookshelf_core::models::Provider::Inventaire,
+        external_id: "wd:Q190192".into(),
+        title: "Dune".into(),
+        subtitle: Some("Deluxe Edition".into()),
+        author: Some("Frank Herbert".into()),
+        published_date: Some("1990".into()),
+        page_count: Some(896),
+        ..Default::default()
+    };
+    let stored = bookshelf_core::models::get_book(&f.journal.conn(), &book.id).unwrap();
+    let sam = f.journal.create_profile("Sam".into(), None).unwrap();
+    let fields =
+        bookshelf_core::edits::compare_for(&f.journal.conn(), &stored, &candidate, &sam.id)
+            .unwrap();
+    let matched = Arc::new(SourceMatch::new(
+        book.id.clone(),
+        candidate,
+        fields,
+        &f.journal.paths,
+    ));
+
+    let shown = matched.comparison();
+    assert_eq!(shown.source, BookSource::Inventaire);
+    assert_eq!(shown.found_title, "Dune: Deluxe Edition");
+    assert!(shown.has_changes);
+    let row = |field| shown.fields.iter().find(|r| r.field == field).unwrap();
+    assert!(row(BookField::Title).same && !row(BookField::Title).offered);
+    assert!(row(BookField::Subtitle).offered && row(BookField::Subtitle).ticked);
+    let year = row(BookField::PublishedDate);
+    assert!(year.offered && year.edited && !year.ticked);
+    assert_eq!(
+        year.editor,
+        Some(crate::books::EditedBy::Named {
+            name: f.user.name.clone()
+        })
+    );
+    assert_eq!(row(BookField::Subtitle).editor, None);
+    assert!(row(BookField::PageCount).offered && !row(BookField::PageCount).ticked);
+
+    let picked = vec![BookField::Subtitle, BookField::PublishedDate];
+    assert_eq!(
+        matched.edits_among(picked.clone()),
+        [BookField::PublishedDate]
+    );
+    assert!(matched.edits_among(vec![BookField::Subtitle]).is_empty());
+
+    let applied = f
+        .journal
+        .apply_source_match(f.user.id.clone(), matched, picked)
+        .unwrap();
+    assert_eq!(applied.subtitle.as_deref(), Some("Deluxe Edition"));
+    assert_eq!(applied.published_date.as_deref(), Some("1990"));
+    assert_eq!(applied.page_count, Some(412), "not picked");
+    assert!(!applied.is_edited, "the year is the source's now");
+    assert_eq!(applied.edited_at_ms, None);
+    assert_eq!(
+        applied.source,
+        BookSource::OpenLibrary,
+        "the book's source stays"
+    );
+}
+
+#[test]
+fn the_sources_are_listed_with_notes_and_markers() {
+    let sources = book_sources();
+    let names: Vec<&str> = sources.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            "Open Library",
+            "Inventaire",
+            "Library of Congress",
+            "German National Library",
+            "French National Library",
+            "Crossref",
+            "HathiTrust",
+        ]
+    );
+    let usual: Vec<BookSource> = sources
+        .iter()
+        .filter(|s| s.usual)
+        .map(|s| s.source)
+        .collect();
+    assert_eq!(usual, [BookSource::OpenLibrary, BookSource::Inventaire]);
+    assert_eq!(sources[0].marker, SourceMarker::Dot);
+    assert_eq!(sources[1].marker, SourceMarker::Square);
+    assert!(sources[2..]
+        .iter()
+        .all(|s| s.marker == SourceMarker::Outline));
+    assert_eq!(
+        sources[2].note,
+        "US library catalogue · slow, up to 30 s · no covers"
+    );
+    assert_eq!(sources[6].note, "ISBN searches only");
+    assert!(!sources.iter().any(|s| s.source == BookSource::AddedByHand));
+    assert_eq!(
+        book_source_marker(BookSource::AddedByHand),
+        SourceMarker::Hidden
+    );
+}
+
+#[test]
+fn a_profile_picks_the_sources_it_searches() {
+    let f = fixture();
+    let user = f.user.id.clone();
+    assert_eq!(
+        f.journal.search_sources(user.clone()).unwrap(),
+        [BookSource::OpenLibrary, BookSource::Inventaire]
+    );
+    f.journal
+        .set_search_sources(
+            user.clone(),
+            vec![
+                BookSource::HathiTrust,
+                BookSource::OpenLibrary,
+                BookSource::AddedByHand,
+            ],
+        )
+        .unwrap();
+    assert_eq!(
+        f.journal.search_sources(user.clone()).unwrap(),
+        [BookSource::OpenLibrary, BookSource::HathiTrust]
+    );
+    assert!(is_invalid(
+        &f.journal
+            .set_search_sources(user.clone(), vec![])
+            .unwrap_err()
+    ));
+    assert!(is_invalid(
+        &f.journal
+            .set_search_sources(user.clone(), vec![BookSource::AddedByHand])
+            .unwrap_err()
+    ));
+    let other = f.journal.create_profile("Blake".into(), None).unwrap();
+    assert_eq!(f.journal.search_sources(other.id).unwrap().len(), 2);
+
+    f.journal
+        .set_search_sources(user.clone(), vec![BookSource::HathiTrust])
+        .unwrap();
+    let found = f
+        .journal
+        .search_books(user, "dune".into(), SearchBy::Anything, vec![])
+        .unwrap();
+    assert!(found.finished && found.results.is_empty());
+    assert_eq!(
+        found.sources,
+        [SourceStatus {
+            source: BookSource::HathiTrust,
+            state: SourceState::Skipped {
+                reason: "Needs an ISBN".into()
+            },
+        }]
+    );
+}
+
+#[test]
+fn a_search_in_the_background_reports_each_source() {
+    let f = fixture();
+    let user = f.user.id.clone();
+    let handle = f
+        .journal
+        .start_search(
+            user.clone(),
+            "9780441013593".into(),
+            SearchBy::Isbn,
+            vec![BookSource::LibraryOfCongress],
+        )
+        .unwrap();
+    let mut last = None;
+    while let Some(update) = handle.next_update() {
+        last = Some(update);
+    }
+    let last = last.unwrap();
+    assert!(last.finished && handle.is_finished());
+    assert_eq!(
+        last.sources[0].state,
+        SourceState::Skipped {
+            reason: "Can't search by ISBN".into()
+        }
+    );
+    assert_eq!(handle.latest(), last);
+    assert!(handle.next_update().is_none(), "nothing more");
+
+    let blank = f
+        .journal
+        .start_search(user.clone(), "  ".into(), SearchBy::Title, vec![])
+        .unwrap();
+    while blank.next_update().is_some() {}
+    let states: Vec<_> = blank
+        .latest()
+        .sources
+        .into_iter()
+        .map(|s| s.state)
+        .collect();
+    assert_eq!(
+        states,
+        [SourceState::NothingFound, SourceState::NothingFound]
+    );
+
+    let cancelled = f
+        .journal
+        .start_search(user.clone(), "".into(), SearchBy::Anything, vec![])
+        .unwrap();
+    cancelled.cancel();
+    assert!(cancelled.next_update().is_none());
+
+    assert!(is_invalid(
+        &f.journal
+            .start_search(user, "a".repeat(301), SearchBy::Anything, vec![])
+            .err()
+            .unwrap()
+    ));
+}
+
+#[test]
+fn a_book_added_by_hand() {
+    let f = fixture();
+    let user = f.user.id.clone();
+    let edit = BookEdit {
+        title: "Grandma's Recipes".into(),
+        subtitle: None,
+        author: Some("Ann Example".into()),
+        publisher: None,
+        published_date: Some("1971".into()),
+        page_count: Some(88),
+        isbn: None,
+        description: Some("Handwritten.".into()),
+        cover: CoverChange::FromBytes {
+            bytes: png(180, 270),
+        },
+    };
+    let book = f.journal.add_book(user.clone(), edit.clone()).unwrap();
+    assert_eq!(book.source, BookSource::AddedByHand);
+    assert!(!book.is_edited && book.edited_fields.is_empty());
+    assert!(book.cover_path.is_some());
+    let summary = f
+        .journal
+        .add_to_shelf(user.clone(), book.id.clone(), Shelf::Reading)
+        .unwrap();
+    assert_eq!(f.journal.entry(summary).unwrap().book.id, book.id);
+
+    let blank = BookEdit {
+        title: " ".into(),
+        ..edit.clone()
+    };
+    assert!(is_invalid(
+        &f.journal.add_book(user.clone(), blank).unwrap_err()
+    ));
+    let history = f
+        .journal
+        .book_history(user.clone(), book.id.clone(), DateFormat::Long, 0)
+        .unwrap();
+    assert_eq!(history.len(), 1);
+    assert_eq!(history[0].text, "You added this book by hand");
+    let fake = SearchResult {
+        source: BookSource::AddedByHand,
+        ..offline_book("x", "X")
+    };
+    assert!(is_invalid(
+        &f.journal
+            .save_search_result(user.clone(), fake)
+            .unwrap_err()
+    ));
+    assert!(is_invalid(
+        &f.journal
+            .find_source_match(user, book.id, BookSource::AddedByHand)
+            .err()
+            .unwrap()
+    ));
+}
+
+#[test]
+fn another_profiles_edit_names_them_until_they_are_gone() {
+    let f = fixture();
+    let summary = f.add("/works/OL1W", "Dune", Shelf::Reading);
+    let book = f.journal.entry(summary.clone()).unwrap().book;
+    let sam = f.journal.create_profile("Sam".into(), None).unwrap();
+    let mut edit = form(&book);
+    edit.publisher = Some("Ace".into());
+    let edited = f
+        .journal
+        .edit_book(sam.id.clone(), book.id.clone(), edit)
+        .unwrap();
+    assert_eq!(
+        edited.editors,
+        [BookEditor {
+            user_id: Some(sam.id.clone()),
+            name: Some("Sam".into())
+        }]
+    );
+
+    let seen = f.journal.entry(summary.clone()).unwrap().book;
+    let me = f.user.id.clone();
+    assert_eq!(
+        edited_pill(seen.clone(), me.clone()).as_deref(),
+        Some("Edited by Sam")
+    );
+    assert_eq!(
+        edited_pill(seen.clone(), sam.id.clone()).as_deref(),
+        Some("Edited by you")
+    );
+    let line = edited_line(seen, me.clone(), DateFormat::Long, 0)
+        .unwrap()
+        .unwrap();
+    assert!(line.starts_with("Sam changed: publisher · "), "{line}");
+
+    let card = entries(&f.shelf(Shelf::Reading))[0].clone();
+    assert_eq!(card.edited_words.as_deref(), Some("Edited by Sam"));
+
+    f.journal.delete_profile(sam.id.clone()).unwrap();
+    let card = entries(&f.shelf(Shelf::Reading))[0].clone();
+    assert_eq!(card.edited_words.as_deref(), Some("Edited"));
+    let orphan = f.journal.entry(summary).unwrap().book;
+    assert_eq!(
+        orphan.editors,
+        [BookEditor {
+            user_id: None,
+            name: None
+        }]
+    );
+    assert_eq!(
+        edited_pill(orphan.clone(), me.clone()).as_deref(),
+        Some("Edited")
+    );
+    let line = edited_line(orphan, me, DateFormat::Long, 0)
+        .unwrap()
+        .unwrap();
+    assert!(line.starts_with("Changed: publisher · "), "{line}");
+}
+
+#[test]
+fn two_editors_make_multiple_editors_and_a_history() {
+    let f = fixture();
+    let summary = f.add("/works/OL1W", "Dune", Shelf::Reading);
+    let book = f.journal.entry(summary.clone()).unwrap().book;
+    let me = f.user.id.clone();
+    let sam = f.journal.create_profile("Sam".into(), None).unwrap();
+
+    let mut edit = form(&book);
+    edit.title = "Dune (1965)".into();
+    let book = f
+        .journal
+        .edit_book(me.clone(), book.id.clone(), edit)
+        .unwrap();
+    let mut edit = form(&book);
+    edit.publisher = Some("Ace".into());
+    let book = f
+        .journal
+        .edit_book(sam.id.clone(), book.id.clone(), edit)
+        .unwrap();
+
+    assert_eq!(book.editors.len(), 2);
+    assert_eq!(
+        edited_pill(book.clone(), me.clone()).as_deref(),
+        Some("Multiple editors")
+    );
+    let line = edited_line(book.clone(), me.clone(), DateFormat::Long, 0)
+        .unwrap()
+        .unwrap();
+    assert!(
+        line.starts_with("Sam and you changed: title, publisher · "),
+        "{line}"
+    );
+    let card = entries(&f.shelf(Shelf::Reading))[0].clone();
+    assert_eq!(card.edited_words.as_deref(), Some("Multiple editors"));
+
+    let history = f
+        .journal
+        .book_history(me.clone(), book.id.clone(), DateFormat::Long, 0)
+        .unwrap();
+    let texts: Vec<&str> = history.iter().map(|h| h.text.as_str()).collect();
+    assert_eq!(texts, ["Sam changed publisher", "You changed title"]);
+    assert!(history[0].at_ms >= history[1].at_ms);
+
+    assert_eq!(
+        replace_warning(vec![
+            ReplacedEdit {
+                name: "Title".into(),
+                who: EditedBy::You
+            },
+            ReplacedEdit {
+                name: "Publisher".into(),
+                who: EditedBy::Named { name: "Sam".into() }
+            },
+        ])
+        .as_deref(),
+        Some("This replaces 2 edits by you and Sam: Title, Publisher.")
+    );
+    assert_eq!(
+        replace_button(
+            vec![EditedBy::You, EditedBy::Named { name: "Sam".into() }],
+            3
+        ),
+        "Replace 2 edits and use 3"
+    );
 }
