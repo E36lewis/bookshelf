@@ -56,6 +56,23 @@ pub(crate) fn edited_pill(words: &str) -> gtk::Box {
     pill
 }
 
+pub(crate) fn edited_pill_button(words: &str) -> gtk::Button {
+    let name = history_button_name(words);
+    let button = gtk::Button::builder()
+        .child(&edited_pill(words))
+        .valign(gtk::Align::Center)
+        .halign(gtk::Align::Start)
+        .tooltip_text(&name)
+        .css_classes(["flat", "pill-button"])
+        .build();
+    button.update_property(&[gtk::accessible::Property::Label(&name)]);
+    button
+}
+
+fn history_button_name(words: &str) -> String {
+    format!("{words}. Show the edit history")
+}
+
 pub(crate) fn edited_badge(words: &str) -> gtk::Box {
     let badge = gtk::Box::builder()
         .halign(gtk::Align::End)
@@ -133,6 +150,14 @@ mod tests {
         assert_eq!(
             state_words(&SourceState::Unavailable(&offline)),
             "Unavailable"
+        );
+    }
+
+    #[test]
+    fn the_history_pill_says_what_it_opens() {
+        assert_eq!(
+            history_button_name("Multiple editors"),
+            "Multiple editors. Show the edit history"
         );
     }
 }

@@ -9,7 +9,7 @@ use bookshelf_core::{db, present, service};
 use gtk::glib;
 
 use crate::search::decode_thumbnail;
-use crate::{cover_file_picture, friendly, on_thread, pills, sources_for, wrap, Ctx};
+use crate::{cover_file_picture, friendly, on_thread, pills, sources_for, weakly, wrap, Ctx};
 
 pub(crate) type Finder = Arc<
     dyn Fn(Provider) -> bookshelf_core::Result<Option<(NewBook, Vec<FieldComparison>)>>
@@ -25,8 +25,9 @@ struct Tick {
     check: gtk::CheckButton,
 }
 
-#[derive(Clone)]
-struct Ui {
+type Ui = Rc<Parts>;
+
+struct Parts {
     ctx: Rc<Ctx>,
     user_id: String,
     book_id: String,
@@ -251,7 +252,7 @@ pub(crate) fn open_with(
         .child(&toolbar)
         .build();
 
-    let ui = Ui {
+    let ui: Ui = Rc::new(Parts {
         ctx: ctx.clone(),
         user_id: user_id.to_owned(),
         book_id: book.id.clone(),
@@ -269,16 +270,15 @@ pub(crate) fn open_with(
         error,
         go: go.clone(),
         dialog: dialog.downgrade(),
-    };
+    });
 
     for (provider, chip) in &buttons {
-        let ui = ui.clone();
         let provider = *provider;
-        chip.connect_toggled(move |c| {
+        chip.connect_toggled(weakly(&ui, move |ui, c: &gtk::ToggleButton| {
             if c.is_active() {
-                look_up(&ui, provider);
+                look_up(ui, provider);
             }
-        });
+        }));
     }
     {
         let dialog = dialog.downgrade();
@@ -289,13 +289,12 @@ pub(crate) fn open_with(
         });
     }
     {
-        let ui = ui.clone();
-        let on_updated = Rc::new(on_updated);
-        go.connect_clicked(move |_| apply(&ui, on_updated.clone()));
+        let on_updated: Rc<dyn Fn(Book, Provider)> = Rc::new(on_updated);
+        go.connect_clicked(weakly(&ui, move |ui, _| apply(ui, on_updated.clone())));
     }
     {
-        let generation = ui.generation.clone();
-        dialog.connect_closed(move |_| generation.set(generation.get() + 1));
+        let ui = ui.clone();
+        dialog.connect_closed(move |_| ui.generation.set(ui.generation.get() + 1));
     }
 
     dialog.present(Some(near));
@@ -403,8 +402,7 @@ fn show_comparison(ui: &Ui, provider: Provider, candidate: NewBook, rows: &[Fiel
                 provider.name(),
                 row.field.label()
             ))]);
-            let ui_for_check = ui.clone();
-            check.connect_toggled(move |_| refresh_button(&ui_for_check));
+            check.connect_toggled(weakly(ui, |ui, _| refresh_button(ui)));
             ui.table.attach(&check, 0, line, 1, 1);
             ticks.push(Tick {
                 field: row.field,
