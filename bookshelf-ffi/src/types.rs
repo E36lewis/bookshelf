@@ -356,6 +356,7 @@ pub struct BookInfo {
     pub cover_path: Option<String>,
     pub source: BookSource,
     pub is_edited: bool,
+    pub has_history: bool,
     pub edited_fields: Vec<BookField>,
     pub edited_at_ms: Option<i64>,
     pub editors: Vec<BookEditor>,
@@ -389,12 +390,14 @@ impl BookInfo {
                 editors.push(BookEditor { user_id, name });
             }
         }
-        Ok(Self::new(b, paths, editors))
+        let has_history = history::has_changes(conn, &b.id)?;
+        Ok(Self::new(b, paths, editors, has_history))
     }
 
-    pub(crate) fn new(b: models::Book, paths: &AppPaths, editors: Vec<BookEditor>) -> Self {
+    fn new(b: models::Book, paths: &AppPaths, editors: Vec<BookEditor>, has_history: bool) -> Self {
         Self {
             editors,
+            has_history,
             description_credit: b.description_credit().map(str::to_owned),
             cover_path: cover_file(paths, b.cover_path.as_deref()),
             source: b.source().into(),

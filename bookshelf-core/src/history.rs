@@ -61,19 +61,13 @@ pub fn record(
     user_id: &str,
     kind: ChangeKind,
     fields: EditedFields,
+    at: DateTime<Utc>,
 ) -> Result<()> {
     let (kind, provider) = kind.to_stored();
     conn.execute(
         "INSERT INTO book_changes (book_id, user_id, kind, provider, fields, at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-        params![
-            book_id,
-            user_id,
-            kind,
-            provider,
-            fields.to_stored(),
-            Utc::now()
-        ],
+        params![book_id, user_id, kind, provider, fields.to_stored(), at],
     )?;
     Ok(())
 }
@@ -102,8 +96,20 @@ pub struct Names {
 
 impl Names {
     pub fn load(conn: &Connection, viewer: &str, changes: &[BookChange]) -> Result<Self> {
+        Self::load_ids(
+            conn,
+            viewer,
+            changes.iter().filter_map(|c| c.user_id.as_deref()),
+        )
+    }
+
+    fn load_ids<'a>(
+        conn: &Connection,
+        viewer: &str,
+        ids: impl Iterator<Item = &'a str>,
+    ) -> Result<Self> {
         let mut known = HashMap::new();
-        for id in changes.iter().filter_map(|c| c.user_id.as_deref()) {
+        for id in ids {
             if id == viewer || known.contains_key(id) {
                 continue;
             }
@@ -173,6 +179,52 @@ pub fn book_editors(conn: &Connection, book: &Book, viewer: &str) -> Result<Opti
     Ok(editors_from(&current_editor_ids(book, &changes), &names))
 }
 
+pub fn shelf_editors<'a>(
+    conn: &Connection,
+    books: impl IntoIterator<Item = &'a Book>,
+    viewer: &str,
+) -> Result<HashMap<String, Editors>> {
+    let edited: Vec<&Book> = books.into_iter().filter(|b| !b.edited.is_empty()).collect();
+    if edited.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let mut stmt = conn.prepare(
+        "SELECT c.book_id, c.user_id, c.kind, c.provider, c.fields, c.at
+         FROM book_changes c JOIN books b ON b.id = c.book_id
+         WHERE b.edited_fields != '' ORDER BY c.id DESC",
+    )?;
+    let rows = stmt.query_map([], |r| {
+        Ok((r.get::<_, String>("book_id")?, BookChange::from_row(r)?))
+    })?;
+    let mut by_book: HashMap<String, Vec<BookChange>> = HashMap::new();
+    for row in rows {
+        let (book_id, change) = row?;
+        by_book.entry(book_id).or_default().push(change);
+    }
+    let ids = edited
+        .iter()
+        .filter_map(|b| by_book.get(&b.id))
+        .flatten()
+        .filter_map(|c| c.user_id.as_deref());
+    let names = Names::load_ids(conn, viewer, ids)?;
+    let mut out = HashMap::new();
+    for book in edited {
+        let changes = by_book.get(&book.id).map(Vec::as_slice).unwrap_or_default();
+        if let Some(who) = editors_from(&current_editor_ids(book, changes), &names) {
+            out.insert(book.id.clone(), who);
+        }
+    }
+    Ok(out)
+}
+
+pub fn has_changes(conn: &Connection, book_id: &str) -> Result<bool> {
+    Ok(conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM book_changes WHERE book_id = ?1)",
+        [book_id],
+        |r| r.get(0),
+    )?)
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HistoryEntry {
     pub who: Editor,
@@ -180,6 +232,7 @@ pub struct HistoryEntry {
 }
 
 pub fn book_history(conn: &Connection, book_id: &str, viewer: &str) -> Result<Vec<HistoryEntry>> {
+    models::get_book(conn, book_id)?;
     let changes = changes(conn, book_id)?;
     let names = Names::load(conn, viewer, &changes)?;
     Ok(changes
@@ -369,5 +422,78 @@ mod tests {
         let changes = changes(&f.conn, &added.id).unwrap();
         assert!(by_hand_edit(&changes, BookField::Author));
         assert!(!by_hand_edit(&changes, BookField::Publisher));
+    }
+
+    #[test]
+    fn the_shelf_finds_the_same_editors_in_one_query() {
+        let f = fixture();
+        let ann = models::create_user(&f.conn, "Ann", None).unwrap();
+        let sam = models::create_user(&f.conn, "Sam", None).unwrap();
+        let dune = book(&f);
+        let mut e = edit(&dune);
+        e.title = "Dune (1965)".into();
+        let dune = change(&f, &ann.id, &dune.id, e);
+        let mut e = edit(&dune);
+        e.author = Some("F. Herbert".into());
+        let dune = change(&f, &sam.id, &dune.id, e);
+        let plain = models::find_or_create_book(
+            &f.conn,
+            &NewBook {
+                provider: Provider::OpenLibrary,
+                external_id: "/works/OL2W".into(),
+                title: "Emma".into(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let added = edits::add_book(
+            &f.conn,
+            &f.paths,
+            &sam.id,
+            &BookEdit {
+                title: "Notes".into(),
+                ..BookEdit::default()
+            },
+        )
+        .unwrap();
+
+        let shelf = shelf_editors(&f.conn, [&dune, &plain, &added], &ann.id).unwrap();
+        assert_eq!(shelf.len(), 1);
+        assert_eq!(
+            shelf.get(&dune.id),
+            book_editors(&f.conn, &dune, &ann.id).unwrap().as_ref()
+        );
+        assert!(shelf_editors(&f.conn, [&plain], &ann.id)
+            .unwrap()
+            .is_empty());
+    }
+
+    #[test]
+    fn a_book_has_history_once_anyone_changes_or_adds_it() {
+        let f = fixture();
+        let ann = models::create_user(&f.conn, "Ann", None).unwrap();
+        let b = book(&f);
+        assert!(!has_changes(&f.conn, &b.id).unwrap());
+        let added = edits::add_book(
+            &f.conn,
+            &f.paths,
+            &ann.id,
+            &BookEdit {
+                title: "Notes".into(),
+                ..BookEdit::default()
+            },
+        )
+        .unwrap();
+        assert!(added.edited.is_empty());
+        assert!(has_changes(&f.conn, &added.id).unwrap());
+    }
+
+    #[test]
+    fn the_history_of_an_unknown_book_is_not_found() {
+        let f = fixture();
+        assert!(matches!(
+            book_history(&f.conn, "no-such-book", "ann"),
+            Err(Error::NotFound)
+        ));
     }
 }

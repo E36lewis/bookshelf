@@ -404,10 +404,10 @@ Hand edits:
   and its history row in one transaction; if that fails, the cover file
   is deleted). Bad details are refused whole: no book, no file.
 - `write`: writes a book's details, and where the description came
-  from. It doesn't write the history; its callers do. Its `stamp` flag
-  decides `edited_at`: a hand edit stamps it now (`true`); `apply_match`
-  keeps it as it was (`false`). Either way it is cleared once no field is
-  an edit.
+  from. It doesn't write the history; its callers do, with the time it
+  returns. Its `stamp` flag decides `edited_at`: a hand edit stamps it
+  now (`true`); `apply_match` keeps it as it was (`false`) and then fixes
+  it itself. Either way it is cleared once no field is an edit.
 
 Update from a source:
 
@@ -440,7 +440,9 @@ Update from a source:
   all its details count as edits, by "someone".
 - `apply_match`: takes, for a profile (`editor`), exactly the fields the
   user picked, and only those the source has a value for. A field taken
-  is no longer an edit (and taking the last one clears `edited_at`). A
+  is no longer an edit. Taking the last one clears `edited_at`; otherwise
+  `edited_at` becomes the time of the newest edit still in place, so the
+  "You changed …" line never shows the day of an edit that was replaced. A
   history row (`ChangeKind::Updated`, with the match's source) records
   the profile and the fields actually taken; nothing taken, no row. A
   description taken keeps where it came from (the match's
@@ -597,7 +599,9 @@ A row keeps its profile's id as plain text. When the profile is deleted,
     update is the source's.
 - `BookChange`: one row: the profile (`None` once it's deleted), the
   kind, the fields (an `edits::EditedFields`) and the time.
-- `record`: writes a row, dated now.
+- `record`: writes a row, dated `at`. The edit calls pass the same time
+  they stamped on the book, so a book's `edited_at` and its newest edit
+  row agree exactly.
 - `changes`: a book's rows, newest first. They are ordered by row id,
   not by time, so two changes in the same instant (or after the clock
   was set back) still come in the order they were made.
@@ -621,15 +625,28 @@ A row keeps its profile's id as plain text. When the profile is deleted,
   database. `None` when nothing is edited. This is what the pill, the
   shelf card and `present::edited_line` name. A book added by hand has no
   `edited_fields` until someone edits it, so it has no editors.
+- `shelf_editors`: `book_editors` for a whole shelf at once: the history
+  of every edited book in one query, and each profile's name looked up
+  once. Keyed by book id; books with no editors are left out. The shelf
+  in every app uses this.
+- `has_changes`: whether a book has any history row. A book added by
+  hand, or one whose edits were all replaced by a source, has a history
+  but no edits; the "Edit history…" menu item follows this, not the
+  edits.
 - `HistoryEntry` / `book_history`: a book's whole history for a viewer,
-  newest first, each row with its `Editor`. `present::change_line` and
+  newest first, each row with its `Editor`. A book that doesn't exist is
+  `Error::NotFound`, not an empty history. `present::change_line` and
   `present::change_day` turn it into words.
 
 Tests cover: one editor, then two ("Multiple editors", the most recent
 first), a detail belonging to whoever changed it last, a deleted profile
 reading as `Someone` with its rows kept, and a history listing an update
 from a source and an add by hand, newest first (the field taken from the
-source is no longer a hand edit; the fields added still are).
+source is no longer a hand edit; the fields added still are). Also: the
+shelf's one query gives the same editors as `book_editors` and skips
+books with none, a book added by hand has a history but no edits, and an
+unknown book's history is NotFound. In `edits.rs`, replacing the newest
+edit moves `edited_at` back to the edit that's left.
 
 ## bookshelf-core/src/html_to_markdown.rs
 

@@ -937,6 +937,9 @@ fn populate_list(
         tab.grid.remove(&child);
     }
 
+    let editors =
+        bookshelf_core::history::shelf_editors(&ctx.conn, rows.iter().map(|r| &r.book), user_id)
+            .unwrap_or_default();
     let view = present::shelf_view(&rows, tab.milestone, date_format, today, &chrono::Local);
     let mut haystacks = haystacks.borrow_mut();
     for row in view.rows {
@@ -945,7 +948,9 @@ fn populate_list(
             ShelfRow::Entry(mut entry) => {
                 let haystack = std::mem::take(&mut entry.haystack);
                 haystacks.insert(entry.item.summary.id.clone(), haystack);
-                tab.grid.append(&book_card(ctx, &entry, &tab.opened));
+                let edited = editors.get(&entry.item.book.id).map(|who| who.pill());
+                tab.grid
+                    .append(&book_card(ctx, &entry, edited, &tab.opened));
             }
         }
     }
@@ -992,6 +997,7 @@ fn card_label(text: &str, class: &str, lines: i32) -> gtk::Label {
 fn book_card(
     ctx: &Rc<Ctx>,
     entry: &ShelfEntry,
+    edited: Option<String>,
     opened: &Rc<RefCell<Option<String>>>,
 ) -> gtk::Button {
     let item = entry.item;
@@ -999,11 +1005,6 @@ fn book_card(
     let picture = cover_picture(ctx, &item.book, width, height);
     picture.set_halign(gtk::Align::Fill);
     picture.set_valign(gtk::Align::Fill);
-    let edited =
-        bookshelf_core::history::book_editors(&ctx.conn, &item.book, &item.summary.user_id)
-            .ok()
-            .flatten()
-            .map(|who| who.pill());
     let framed = gtk::Overlay::builder().child(&picture).build();
     if let Some(words) = &edited {
         framed.add_overlay(&pills::edited_badge(words));

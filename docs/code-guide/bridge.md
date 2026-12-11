@@ -433,8 +433,9 @@ Shelves and entries:
   entry's "day 12" counts from `today`, and an Eventually entry's "Added"
   date is the day it was added at that offset. Each edited book's pill
   words (`ShelfEntry::edited_words`) are worked out under the lock, for
-  this profile, from the edit history (`history::book_editors`); the
-  rows are laid out after the lock is let go.
+  this profile, from the edit history in one query
+  (`history::shelf_editors`); the rows are laid out after the lock is
+  let go.
 - `entry`: one entry with its book, for the book page and the writing
   page.
 - `existing_entry`: the profile's latest entry for a book, if it has one:
@@ -556,7 +557,8 @@ Editing a book:
   its own changes read "You"), newest first, as `HistoryLine`s: every
   hand edit, update from a source and add by hand, with who and which
   fields. Days are written in `date_format` on the local day
-  (`utc_offset_minutes`). A deleted profile's changes read "Someone".
+  (`utc_offset_minutes`). A deleted profile's changes read "Someone". A
+  book that doesn't exist is `CoreError::NotFound`.
   Edits made before journals kept a history show as one line per book.
 
 Data:
@@ -896,7 +898,11 @@ Records:
   the text is Wikipedia's; else `None`).
   - `load`: fills `editors` from the edit history: for each edited
     field, the profile that changed it last
-    (`history::current_editor_ids`), with its name looked up.
+    (`history::current_editor_ids`), with its name looked up. It also
+    sets `has_history`: whether the book has any history at all
+    (`history::has_changes`). That's true for a book added by hand, and
+    for one whose edits were all replaced by a source, even though
+    `is_edited` is false. The apps show "Edit history…" by it.
 - `BookEditor`: one profile whose edits a book has: `user_id` (`None`
   when that profile was deleted) and `name` (`None` when there is no
   profile to name). Pass the `BookInfo` to `edited_pill` and

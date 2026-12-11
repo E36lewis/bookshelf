@@ -496,7 +496,7 @@ The layout of a book's page. At the top sit the cover, the title, the subtitle, 
 - `CoverFrame`: the cover, or a stand-in with the title's first letter. It is decoration only (hidden from Narrator), because the title sits right beside it.
 - `Problem`: an error bar at the top, used when loading or saving fails.
 - `Pills` (a `WrapPanel`) and `ChangedLine`: "From Open Library" and, for an edited book, a filled pill with a pencil and "Edited by you" (or a "Multiple editors" button); then a line like "You changed: publisher, pages · Sep 20, 2026" or "Sam and you changed: …". Both are filled in from code.
-- The More menu: Edit details…, Update from a source…, Edit history… (only for an edited book), Read it again, and Remove from my shelf (Del).
+- The More menu: Edit details…, Update from a source…, Edit history… (only for a book with a history: edited, updated from a source or added by hand), Read it again, and Remove from my shelf (Del).
 - `DescriptionCredit`: a small line under the description inside "About this book", such as "Description from Wikipedia (CC BY-SA)". Hidden when there is nothing to credit.
 - Reading dates panel: a date picker, a Today button and a Clear button for Started and for Finished. A date is saved the moment it is picked. `DaysText` ("14 days") is a polite live region, so Narrator reads it when it changes.
 - `SummaryCard`: what was written, laid out like a finished page. Clicking (tapping) it opens the writer. When nothing is written yet, it shows "Nothing written yet. Select Write to begin." instead.

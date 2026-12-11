@@ -5341,6 +5341,7 @@ public record BookInfo (
     string? CoverPath, 
     BookSource Source, 
     bool IsEdited, 
+    bool HasHistory, 
     BookField[] EditedFields, 
     long? EditedAtMs, 
     BookEditor[] Editors, 
@@ -5365,6 +5366,7 @@ class FfiConverterTypeBookInfo: FfiConverterRustBuffer<BookInfo> {
             CoverPath: FfiConverterOptionalString.INSTANCE.Read(stream),
             Source: FfiConverterTypeBookSource.INSTANCE.Read(stream),
             IsEdited: FfiConverterBoolean.INSTANCE.Read(stream),
+            HasHistory: FfiConverterBoolean.INSTANCE.Read(stream),
             EditedFields: FfiConverterSequenceTypeBookField.INSTANCE.Read(stream),
             EditedAtMs: FfiConverterOptionalInt64.INSTANCE.Read(stream),
             Editors: FfiConverterSequenceTypeBookEditor.INSTANCE.Read(stream),
@@ -5386,6 +5388,7 @@ class FfiConverterTypeBookInfo: FfiConverterRustBuffer<BookInfo> {
             + FfiConverterOptionalString.INSTANCE.AllocationSize(value.CoverPath)
             + FfiConverterTypeBookSource.INSTANCE.AllocationSize(value.Source)
             + FfiConverterBoolean.INSTANCE.AllocationSize(value.IsEdited)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.HasHistory)
             + FfiConverterSequenceTypeBookField.INSTANCE.AllocationSize(value.EditedFields)
             + FfiConverterOptionalInt64.INSTANCE.AllocationSize(value.EditedAtMs)
             + FfiConverterSequenceTypeBookEditor.INSTANCE.AllocationSize(value.Editors)
@@ -5405,6 +5408,7 @@ class FfiConverterTypeBookInfo: FfiConverterRustBuffer<BookInfo> {
             FfiConverterOptionalString.INSTANCE.Write(value.CoverPath, stream);
             FfiConverterTypeBookSource.INSTANCE.Write(value.Source, stream);
             FfiConverterBoolean.INSTANCE.Write(value.IsEdited, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.HasHistory, stream);
             FfiConverterSequenceTypeBookField.INSTANCE.Write(value.EditedFields, stream);
             FfiConverterOptionalInt64.INSTANCE.Write(value.EditedAtMs, stream);
             FfiConverterSequenceTypeBookEditor.INSTANCE.Write(value.Editors, stream);

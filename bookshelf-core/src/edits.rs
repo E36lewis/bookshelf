@@ -1,4 +1,4 @@
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use rusqlite::{params, Connection};
 
 use crate::history::{self, ChangeKind, Names};
@@ -384,7 +384,14 @@ pub fn save_new_book(
         };
         let tx = conn.unchecked_transaction()?;
         let saved = models::insert_book(&tx, book_id, &book, cover.as_deref())?;
-        history::record(&tx, book_id, editor, ChangeKind::AddedByHand, filled)?;
+        history::record(
+            &tx,
+            book_id,
+            editor,
+            ChangeKind::AddedByHand,
+            filled,
+            Utc::now(),
+        )?;
         tx.commit()?;
         Ok(saved)
     });
@@ -440,7 +447,7 @@ fn write_edit(
     for field in changed.fields() {
         edited.insert(field);
     }
-    write(
+    let at = write(
         &tx,
         book_id,
         &values,
@@ -449,7 +456,7 @@ fn write_edit(
         edited,
         true,
     )?;
-    history::record(&tx, book_id, editor, ChangeKind::Edited, changed)?;
+    history::record(&tx, book_id, editor, ChangeKind::Edited, changed, at)?;
     let saved = models::get_book(&tx, book_id)?;
     tx.commit()?;
     let old_cover = book
@@ -466,7 +473,7 @@ fn write(
     cover_url: Option<&str>,
     edited: EditedFields,
     stamp: bool,
-) -> Result<()> {
+) -> Result<DateTime<Utc>> {
     let now = Utc::now();
     let edited_at = if edited.is_empty() {
         "NULL"
@@ -504,7 +511,7 @@ fn write(
     if changed == 0 {
         return Err(Error::NotFound);
     }
-    Ok(())
+    Ok(now)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -610,7 +617,7 @@ pub fn apply_match(
         edited.remove(field);
         taken.insert(field);
     }
-    write(
+    let at = write(
         &tx,
         book_id,
         &values,
@@ -621,7 +628,20 @@ pub fn apply_match(
     )?;
     if !taken.is_empty() {
         let kind = ChangeKind::Updated(candidate.provider);
-        history::record(&tx, book_id, editor, kind, taken)?;
+        history::record(&tx, book_id, editor, kind, taken, at)?;
+        let changes = history::changes(&tx, book_id)?;
+        let newest = edited
+            .fields()
+            .into_iter()
+            .filter_map(|field| history::latest_for(&changes, field))
+            .map(|c| c.at)
+            .max();
+        if let Some(at) = newest {
+            tx.execute(
+                "UPDATE books SET edited_at = ?2 WHERE id = ?1",
+                params![book_id, at],
+            )?;
+        }
     }
     let saved = models::get_book(&tx, book_id)?;
     tx.commit()?;
@@ -1042,6 +1062,37 @@ mod tests {
         let b = apply_match(&conn, &paths, "reader", &b.id, &library, &picked, None).unwrap();
         assert_eq!(b.description_source(), Provider::GermanNationalLibrary);
         assert_eq!(b.description_credit(), None);
+    }
+
+    #[test]
+    fn the_edit_time_follows_the_edits_that_are_left() {
+        let (_dir, paths, conn) = setup();
+        let book = saved(&conn);
+        let mut edit = form(&book);
+        edit.published_date = Some("1966".into());
+        let book = edit_book(&conn, &paths, "reader", &book.id, &edit).unwrap();
+        let year_at = book.edited_at;
+        let mut edit = form(&book);
+        edit.author = Some("Herbert".into());
+        let book = edit_book(&conn, &paths, "reader", &book.id, &edit).unwrap();
+        assert!(book.edited_at >= year_at);
+
+        let picked = [BookField::Author];
+        let b = apply_match(
+            &conn,
+            &paths,
+            "reader",
+            &book.id,
+            &candidate(),
+            &picked,
+            None,
+        )
+        .unwrap();
+        assert_eq!(b.edited.fields(), [BookField::PublishedDate]);
+        assert_eq!(
+            b.edited_at, year_at,
+            "the year's edit is the newest one left"
+        );
     }
 
     #[test]

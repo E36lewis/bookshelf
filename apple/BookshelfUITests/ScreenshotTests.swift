@@ -265,6 +265,13 @@ final class ScreenshotTests: XCTestCase {
         keep(app, "44-edit-history", look)
         done.click()
         XCTAssertTrue(done.waitForNonExistence(timeout: 5))
+
+        shared.click()
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        XCTAssertTrue(done.waitForNonExistence(timeout: 5))
+        sleep(1)
+        XCTAssertTrue(shared.exists, "Esc closes the history, not the book")
     }
 
     // MARK: The book grid
