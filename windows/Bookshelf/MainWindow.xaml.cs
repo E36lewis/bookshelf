@@ -495,6 +495,11 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    internal void RetitleBook(string id, string title)
+    {
+        if (_titled == id) PageTitle.Text = title;
+    }
+
     private async Task ShowBookTitleAsync(string id)
     {
         try

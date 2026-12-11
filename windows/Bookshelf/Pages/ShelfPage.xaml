@@ -20,86 +20,100 @@
                 Click="OnCardClick"
                 Style="{StaticResource BookCardStyle}"
                 Tag="{x:Bind SummaryId}">
-                <StackPanel AutomationProperties.AccessibilityView="Raw" Spacing="2">
-                    <Border
-                        Width="104"
-                        Height="156"
-                        Margin="0,0,0,12"
-                        HorizontalAlignment="Center"
-                        Background="{ThemeResource JournalCoverStandInBrush}"
-                        BorderBrush="{ThemeResource JournalRuleBrush}"
-                        BorderThickness="1"
-                        CornerRadius="4,6,6,4"
-                        Shadow="{StaticResource CoverShadow}"
-                        Translation="0,0,8">
-                        <Grid>
-                            <Grid Visibility="{x:Bind PlaceholderVisibility, Mode=OneWay}">
-                                <Rectangle Width="6" HorizontalAlignment="Left" Fill="{ThemeResource JournalAccentFillBrush}" Opacity="0.8" />
-                                <TextBlock
-                                    HorizontalAlignment="Center"
-                                    VerticalAlignment="Center"
-                                    FontFamily="{x:Bind HeadingFont}"
-                                    FontSize="42"
-                                    Foreground="{ThemeResource JournalMutedBrush}"
-                                    Text="{x:Bind Initial}" />
+                <Grid AutomationProperties.AccessibilityView="Raw">
+                    <StackPanel Spacing="2">
+                        <Border
+                            Width="104"
+                            Height="156"
+                            Margin="0,0,0,12"
+                            HorizontalAlignment="Center"
+                            Background="{ThemeResource JournalCoverStandInBrush}"
+                            BorderBrush="{ThemeResource JournalRuleBrush}"
+                            BorderThickness="1"
+                            CornerRadius="4,6,6,4"
+                            Shadow="{StaticResource CoverShadow}"
+                            Translation="0,0,8">
+                            <Grid>
+                                <Grid Visibility="{x:Bind PlaceholderVisibility, Mode=OneWay}">
+                                    <Rectangle Width="6" HorizontalAlignment="Left" Fill="{ThemeResource JournalAccentFillBrush}" Opacity="0.8" />
+                                    <TextBlock
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        FontFamily="{x:Bind HeadingFont}"
+                                        FontSize="42"
+                                        Foreground="{ThemeResource JournalMutedBrush}"
+                                        Text="{x:Bind Initial}" />
+                                </Grid>
+                                <Image Source="{x:Bind Cover, Mode=OneWay}" Stretch="UniformToFill" />
                             </Grid>
-                            <Image Source="{x:Bind Cover, Mode=OneWay}" Stretch="UniformToFill" />
-                        </Grid>
+                        </Border>
+                        <TextBlock
+                            FontFamily="{x:Bind HeadingFont}"
+                            FontSize="16"
+                            FontWeight="Bold"
+                            LineHeight="20"
+                            MaxLines="2"
+                            Text="{x:Bind Title}"
+                            TextAlignment="Center"
+                            TextTrimming="CharacterEllipsis"
+                            TextWrapping="Wrap" />
+                        <TextBlock
+                            FontSize="14"
+                            Foreground="{ThemeResource JournalMutedBrush}"
+                            MaxLines="1"
+                            Text="{x:Bind Author}"
+                            TextAlignment="Center"
+                            TextTrimming="CharacterEllipsis"
+                            Visibility="{x:Bind AuthorVisibility}" />
+                        <TextBlock
+                            Margin="0,4,0,0"
+                            CharacterSpacing="30"
+                            FontSize="10.7"
+                            FontWeight="Bold"
+                            Foreground="{ThemeResource JournalAccentTextBrush}"
+                            MaxLines="1"
+                            Text="{x:Bind MetaCaps}"
+                            TextAlignment="Center"
+                            TextTrimming="CharacterEllipsis"
+                            Visibility="{x:Bind MetaVisibility}" />
+                        <TextBlock
+                            Margin="0,8,0,0"
+                            FontFamily="{x:Bind HeadingFont}"
+                            FontSize="13.2"
+                            Foreground="{ThemeResource JournalExcerptBrush}"
+                            LineHeight="14.5"
+                            LineStackingStrategy="BlockLineHeight"
+                            MaxLines="3"
+                            Text="{x:Bind Excerpt}"
+                            TextAlignment="Center"
+                            TextTrimming="CharacterEllipsis"
+                            TextWrapping="Wrap"
+                            Visibility="{x:Bind ExcerptVisibility}" />
+                        <TextBlock
+                            Margin="0,8,0,0"
+                            FontSize="13.2"
+                            FontStyle="Italic"
+                            Foreground="{ThemeResource JournalMutedBrush}"
+                            MaxLines="1"
+                            Text="{x:Bind EmptyNote}"
+                            TextAlignment="Center"
+                            TextTrimming="CharacterEllipsis"
+                            TextWrapping="Wrap"
+                            Visibility="{x:Bind EmptyNoteVisibility}" />
+                    </StackPanel>
+                    <Border
+                        Margin="0,-6,-6,0"
+                        AutomationProperties.Name="{x:Bind EditedName}"
+                        Style="{StaticResource EditBadgeStyle}"
+                        ToolTipService.ToolTip="{x:Bind EditedName}"
+                        Visibility="{x:Bind EditedVisibility}">
+                        <FontIcon
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource FilledPillIconStyle}"
+                            Glyph="&#xE70F;" />
                     </Border>
-                    <TextBlock
-                        FontFamily="{x:Bind HeadingFont}"
-                        FontSize="16"
-                        FontWeight="Bold"
-                        LineHeight="20"
-                        MaxLines="2"
-                        Text="{x:Bind Title}"
-                        TextAlignment="Center"
-                        TextTrimming="CharacterEllipsis"
-                        TextWrapping="Wrap" />
-                    <TextBlock
-                        FontSize="14"
-                        Foreground="{ThemeResource JournalMutedBrush}"
-                        MaxLines="1"
-                        Text="{x:Bind Author}"
-                        TextAlignment="Center"
-                        TextTrimming="CharacterEllipsis"
-                        Visibility="{x:Bind AuthorVisibility}" />
-                    <TextBlock
-                        Margin="0,4,0,0"
-                        CharacterSpacing="30"
-                        FontSize="10.7"
-                        FontWeight="Bold"
-                        Foreground="{ThemeResource JournalAccentTextBrush}"
-                        MaxLines="1"
-                        Text="{x:Bind MetaCaps}"
-                        TextAlignment="Center"
-                        TextTrimming="CharacterEllipsis"
-                        Visibility="{x:Bind MetaVisibility}" />
-                    <TextBlock
-                        Margin="0,8,0,0"
-                        FontFamily="{x:Bind HeadingFont}"
-                        FontSize="13.2"
-                        Foreground="{ThemeResource JournalExcerptBrush}"
-                        LineHeight="14.5"
-                        LineStackingStrategy="BlockLineHeight"
-                        MaxLines="3"
-                        Text="{x:Bind Excerpt}"
-                        TextAlignment="Center"
-                        TextTrimming="CharacterEllipsis"
-                        TextWrapping="Wrap"
-                        Visibility="{x:Bind ExcerptVisibility}" />
-                    <TextBlock
-                        Margin="0,8,0,0"
-                        FontSize="13.2"
-                        FontStyle="Italic"
-                        Foreground="{ThemeResource JournalMutedBrush}"
-                        MaxLines="1"
-                        Text="{x:Bind EmptyNote}"
-                        TextAlignment="Center"
-                        TextTrimming="CharacterEllipsis"
-                        TextWrapping="Wrap"
-                        Visibility="{x:Bind EmptyNoteVisibility}" />
-                </StackPanel>
+                </Grid>
             </Button>
         </DataTemplate>
 

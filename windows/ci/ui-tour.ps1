@@ -510,6 +510,19 @@ Step 'Ctrl+3: Someday' {
     Wait-Name 'ShelfHeading' 'Someday' | Out-Null
     Snap '03-someday'
 }
+Step 'An edited book: its card, its pills and what changed' {
+    Keys '^1'
+    Wait-Name 'ShelfHeading' 'Reading now' | Out-Null
+    $card = Shelf-Cards | Where-Object { $_.Current.Name -like 'Piranesi*' } | Select-Object -First 1
+    if (-not $card) { throw 'no Piranesi on Reading' }
+    if ($card.Current.Name -notlike '*Edited by you*') { throw "Piranesi's card says '$($card.Current.Name)'" }
+    Open-Book '^1' 'Piranesi'
+    Wait-Name 'BookChanged' 'You changed: publisher, pages*' | Out-Null
+    Snap '04c-book-edited'
+    Check-Names 'an edited book'
+    Keys '%{LEFT}'
+    Wait-Name 'ShelfHeading' 'Reading now' | Out-Null
+}
 Step 'Open a book' {
     Keys '^2'
     Wait-Name 'ShelfHeading' 'Finished' | Out-Null
@@ -621,6 +634,10 @@ Step 'Ctrl+N: add a book' {
     Start-Sleep -Seconds 1
     Snap '14b-add-book-results'
     Check-Names 'Add a book, with results'
+    Click-Id 'AdvancedSearch'
+    Find-Id 'EveryTimeSources' | Out-Null
+    Snap '14c-add-book-advanced'
+    Check-Names 'Advanced search'
     Keys '{ESC}'
 }
 Step 'Delete, then Undo' {

@@ -2,6 +2,7 @@
     x:Class="Bookshelf.Pages.BookPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Bookshelf.Controls"
     xmlns:pages="using:Bookshelf.Pages"
     Foreground="{ThemeResource JournalInkBrush}">
 
@@ -128,6 +129,17 @@
                             Foreground="{ThemeResource JournalMutedBrush}"
                             IsTextSelectionEnabled="True"
                             TextWrapping="Wrap" />
+                        <controls:WrapPanel
+                            x:Name="Pills"
+                            Margin="0,6,0,0"
+                            AutomationProperties.AutomationId="BookPills" />
+                        <TextBlock
+                            x:Name="ChangedLine"
+                            AutomationProperties.AutomationId="BookChanged"
+                            FontSize="12"
+                            Foreground="{ThemeResource JournalMutedBrush}"
+                            TextWrapping="Wrap"
+                            Visibility="Collapsed" />
                     </StackPanel>
 
                     <StackPanel
@@ -169,6 +181,25 @@
                             <FontIcon FontSize="14" Glyph="&#xE712;" />
                             <Button.Flyout>
                                 <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                    <MenuFlyoutItem
+                                        x:Name="EditDetailsItem"
+                                        AutomationProperties.AutomationId="EditDetails"
+                                        Click="OnEditDetails"
+                                        Text="Edit details…">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE70F;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem
+                                        x:Name="UpdateItem"
+                                        AutomationProperties.AutomationId="UpdateFromSource"
+                                        Click="OnUpdateFromSource"
+                                        Text="Update from a source…">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE895;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutSeparator />
                                     <MenuFlyoutItem Click="OnReadAgain" Text="Read it again">
                                         <MenuFlyoutItem.Icon>
                                             <FontIcon Glyph="&#xE72C;" />
@@ -197,12 +228,20 @@
                     HorizontalContentAlignment="Left"
                     CornerRadius="16"
                     Header="About this book">
-                    <TextBlock
-                        x:Name="Description"
-                        FontSize="15"
-                        IsTextSelectionEnabled="True"
-                        LineHeight="22"
-                        TextWrapping="Wrap" />
+                    <StackPanel Spacing="10">
+                        <TextBlock
+                            x:Name="Description"
+                            FontSize="15"
+                            IsTextSelectionEnabled="True"
+                            LineHeight="22"
+                            TextWrapping="Wrap" />
+                        <TextBlock
+                            x:Name="DescriptionCredit"
+                            AutomationProperties.AutomationId="DescriptionCredit"
+                            Style="{StaticResource CaptionSecondaryStyle}"
+                            TextWrapping="Wrap"
+                            Visibility="Collapsed" />
+                    </StackPanel>
                 </Expander>
 
                 <TextBlock

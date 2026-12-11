@@ -179,12 +179,12 @@ Rules that cut across files:
 |---|---|
 | `Bookshelf/Program.cs`, `App.xaml(.cs)`, `StartupLog.cs`, `SingleInstance.cs`, `AppFolders.cs` | entry point, logged startup, one window, channel and folders; `App.xaml` holds the styles |
 | `Bookshelf/MainWindow.xaml(.cs)` | the window: top bar (back, add, shelf tabs, search, settings), navigation |
-| `Bookshelf/Pages/*` | `ProfilesPage`, `ShelfPage` (+`ShelfItems` cards), `BookPage`, `WriterPage`, `ReaderPage`, `SettingsPage`, `ManualPage`, `ProblemPage`, `BookshelfPage` base |
-| `Bookshelf/Dialogs/*` | `AddBookDialog` (search + results), `AddBookFlow` (dialog sequence), `ShortcutsDialog` |
+| `Bookshelf/Pages/*` | `ProfilesPage`, `ShelfPage` (+`ShelfItems` cards, pencil badge on edited books), `BookPage` (source and "Edited by you" pills, edited line, Wikipedia credit, ⋮ menu: edit, update from a source, read again, remove), `WriterPage`, `ReaderPage`, `SettingsPage`, `ManualPage`, `ProblemPage`, `BookshelfPage` base |
+| `Bookshelf/Dialogs/*` | `AddBookDialog` (live search of many sources via `SearchHandle`, per-source pills, Advanced panel: search by, sources, "search these every time"; backups when nothing is found), `AddBookFlow` (one dialog at a time: search or add by hand, then the shelf), `BookFormDialog` (Edit details / Add the book by hand, cover picker), `UpdateDialog` (update from a source: compare and tick), `ShortcutsDialog` |
 | `Bookshelf/WritingBox.cs`, `Writing/Typewriter.cs`, `Writing/WritingColors.cs` | RichEditBox writing editor, focus-mode scroll, colours |
-| `Bookshelf/Controls/*` | `CardRowLayout`, `MarkdownRenderer`, `SettingsCard`, `ShelfTabs` |
-| `Bookshelf/Services/*` | `Session` (open journal, profile, shelves), `Covers`, `Backups`, `DialogHost`, `Keys`, `Look`, `ScreenReader` |
-| `Bookshelf.Core/` | UI-free C# (unit-tested on Linux CI): `JournalService`, `AppState`, `DemoJournal`, `Wording`, `ShortcutKeys`, `CoreLog`, `CoreValues`, `ChannelNames`, `Editing/*` (undo, diff, word/sentence bounds, list keys, spacing, timings) |
+| `Bookshelf/Controls/*` | `CardRowLayout`, `MarkdownRenderer`, `SettingsCard`, `ShelfTabs`, `SourcePills` (source markers, source/edited/status pills), `WrapPanel` |
+| `Bookshelf/Services/*` | `Session` (open journal, profile, shelves), `Covers` (cached cover images, 20 MB cap like the core's), `Backups`, `DialogHost` (one ContentDialog at a time), `Keys`, `Look`, `ScreenReader` |
+| `Bookshelf.Core/` | UI-free C# (unit-tested on Linux CI): `JournalService` (every core call, off the UI thread; `UpdatesAsync` loops a `SearchHandle`), `AppState`, `DemoJournal` (offline demo books and search), `Wording` (shelf, search, source, book and update words; `BookForm` → `BookEdit`), `ShortcutKeys`, `CoreLog`, `CoreValues`, `ChannelNames`, `Editing/*` (undo, diff, word/sentence bounds, list keys, spacing, timings) |
 | `Bookshelf.Core.Tests/` | xUnit tests for `Bookshelf.Core` |
 | `ci/ui-tour.ps1`, `ci/RealInput.cs` | CI UI tour with real input + screenshots |
 | `installer/` | Inno Setup `Bookshelf.iss`, `build-installer.ps1` |

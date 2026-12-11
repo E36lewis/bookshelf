@@ -8,7 +8,7 @@ namespace Bookshelf.Services;
 
 internal static class Covers
 {
-    private const long MaxBytes = 15 * 1024 * 1024;
+    public const long MaxBytes = 20 * 1024 * 1024;
 
     private const long MaxPixels = 40_000_000;
 
@@ -30,6 +30,12 @@ internal static class Covers
     }
 
     public static Task<ImageSource?> FromBytesAsync(byte[] bytes, int width) => DecodeAsync(bytes, width);
+
+    public static async Task<ImageSource?> PickedAsync(string path, int width)
+    {
+        var bytes = await Task.Run(() => Read(path));
+        return bytes is null ? null : await DecodeAsync(bytes, width);
+    }
 
     private static async Task<ImageSource?> DecodeAsync(byte[] bytes, int width)
     {

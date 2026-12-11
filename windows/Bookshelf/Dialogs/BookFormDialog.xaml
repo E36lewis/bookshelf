@@ -1,0 +1,143 @@
+<ContentDialog
+    x:Class="Bookshelf.Dialogs.BookFormDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    CloseButtonText="Cancel"
+    DefaultButton="Primary"
+    PrimaryButtonClick="OnSave"
+    PrimaryButtonText="Save"
+    Style="{StaticResource DefaultContentDialogStyle}">
+
+    <ContentDialog.Resources>
+        <x:Double x:Key="ContentDialogMaxWidth">760</x:Double>
+    </ContentDialog.Resources>
+
+    <StackPanel Width="600" Spacing="14">
+        <TextBlock
+            x:Name="Note"
+            Style="{StaticResource CaptionSecondaryStyle}"
+            TextWrapping="Wrap" />
+        <InfoBar
+            x:Name="Problem"
+            IsClosable="False"
+            IsOpen="False"
+            Severity="Error" />
+        <Grid ColumnSpacing="24">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Width="112" Spacing="8">
+                <Border
+                    Width="112"
+                    Height="168"
+                    AutomationProperties.AccessibilityView="Raw"
+                    Background="{ThemeResource JournalCoverStandInBrush}"
+                    BorderBrush="{ThemeResource JournalRuleBrush}"
+                    BorderThickness="1"
+                    CornerRadius="4,7,7,4">
+                    <Grid>
+                        <Grid x:Name="CoverStandIn">
+                            <Rectangle Width="6" HorizontalAlignment="Left" Fill="{ThemeResource JournalAccentFillBrush}" Opacity="0.8" />
+                            <TextBlock
+                                x:Name="CoverInitial"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                FontSize="44"
+                                Foreground="{ThemeResource JournalMutedBrush}" />
+                        </Grid>
+                        <Image x:Name="CoverImage" Stretch="UniformToFill" />
+                    </Grid>
+                </Border>
+                <Button
+                    x:Name="ChooseCover"
+                    HorizontalAlignment="Center"
+                    AutomationProperties.AutomationId="ChooseCover"
+                    AutomationProperties.Name="Choose a cover image"
+                    Click="OnChooseCover"
+                    Content="Choose image…"
+                    Style="{StaticResource PillButtonStyle}" />
+                <HyperlinkButton
+                    x:Name="NoCover"
+                    HorizontalAlignment="Center"
+                    AutomationProperties.Name="No cover"
+                    Click="OnNoCover"
+                    Content="No cover"
+                    FontSize="12" />
+                <TextBlock
+                    x:Name="CoverState"
+                    AutomationProperties.LiveSetting="Polite"
+                    Style="{StaticResource CaptionSecondaryStyle}"
+                    TextAlignment="Center"
+                    TextWrapping="Wrap" />
+            </StackPanel>
+            <Grid Grid.Column="1" ColumnSpacing="12" RowSpacing="10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBox
+                    x:Name="TitleBox"
+                    Grid.ColumnSpan="2"
+                    AutomationProperties.AutomationId="BookFormTitle"
+                    MaxLength="500"
+                    Style="{StaticResource FieldTextBoxStyle}" />
+                <TextBox
+                    x:Name="SubtitleBox"
+                    Grid.Row="1"
+                    Grid.ColumnSpan="2"
+                    MaxLength="500"
+                    Style="{StaticResource FieldTextBoxStyle}" />
+                <TextBox
+                    x:Name="AuthorBox"
+                    Grid.Row="2"
+                    Grid.ColumnSpan="2"
+                    MaxLength="500"
+                    Style="{StaticResource FieldTextBoxStyle}" />
+                <TextBox
+                    x:Name="PublisherBox"
+                    Grid.Row="3"
+                    MaxLength="500"
+                    Style="{StaticResource FieldTextBoxStyle}" />
+                <TextBox
+                    x:Name="YearBox"
+                    Grid.Row="3"
+                    Grid.Column="1"
+                    MaxLength="500"
+                    Style="{StaticResource FieldTextBoxStyle}" />
+                <TextBox
+                    x:Name="PagesBox"
+                    Grid.Row="4"
+                    InputScope="Number"
+                    MaxLength="500"
+                    Style="{StaticResource FieldTextBoxStyle}" />
+                <TextBox
+                    x:Name="IsbnBox"
+                    Grid.Row="4"
+                    Grid.Column="1"
+                    MaxLength="500"
+                    Style="{StaticResource FieldTextBoxStyle}" />
+            </Grid>
+        </Grid>
+        <TextBox
+            x:Name="AboutBox"
+            Height="120"
+            AcceptsReturn="True"
+            MaxLength="20000"
+            ScrollViewer.VerticalScrollBarVisibility="Auto"
+            Style="{StaticResource FieldTextBoxStyle}"
+            TextWrapping="Wrap" />
+        <TextBlock
+            x:Name="Explainer"
+            Style="{StaticResource CaptionSecondaryStyle}"
+            Text="Saving marks the book “Edited by you” and each changed detail “✎ Your edit”. Nothing replaces them on its own: “Update from a source…” never ticks them, and warns you before you replace one."
+            TextWrapping="Wrap" />
+    </StackPanel>
+</ContentDialog>

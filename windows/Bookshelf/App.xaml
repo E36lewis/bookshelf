@@ -619,6 +619,99 @@
                     </Setter.Value>
                 </Setter>
             </Style>
+
+            <Style x:Key="PillStyle" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource JournalCardBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource JournalEdgeBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="12" />
+                <Setter Property="Padding" Value="9,3,10,4" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style x:Key="FilledPillStyle" TargetType="Border" BasedOn="{StaticResource PillStyle}">
+                <Setter Property="Background" Value="{ThemeResource JournalSelectedFillBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource JournalSelectedFillBrush}" />
+            </Style>
+            <Style x:Key="PillTextStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Foreground" Value="{ThemeResource JournalInkBrush}" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style x:Key="PillQuietTextStyle" TargetType="TextBlock" BasedOn="{StaticResource PillTextStyle}">
+                <Setter Property="FontWeight" Value="Normal" />
+                <Setter Property="Foreground" Value="{ThemeResource JournalMutedBrush}" />
+            </Style>
+            <Style x:Key="FilledPillTextStyle" TargetType="TextBlock" BasedOn="{StaticResource PillTextStyle}">
+                <Setter Property="Foreground" Value="{ThemeResource JournalSelectedTextBrush}" />
+            </Style>
+            <Style x:Key="FilledPillIconStyle" TargetType="FontIcon">
+                <Setter Property="FontSize" Value="11" />
+                <Setter Property="Foreground" Value="{ThemeResource JournalSelectedTextBrush}" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style x:Key="MarkerDotStyle" TargetType="Ellipse">
+                <Setter Property="Width" Value="8" />
+                <Setter Property="Height" Value="8" />
+                <Setter Property="Fill" Value="{ThemeResource JournalInkBrush}" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style x:Key="MarkerSquareStyle" TargetType="Rectangle">
+                <Setter Property="Width" Value="8" />
+                <Setter Property="Height" Value="8" />
+                <Setter Property="Fill" Value="{ThemeResource JournalAccentFillBrush}" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style x:Key="MarkerRingStyle" TargetType="Ellipse">
+                <Setter Property="Width" Value="8" />
+                <Setter Property="Height" Value="8" />
+                <Setter Property="Stroke" Value="{ThemeResource JournalMutedBrush}" />
+                <Setter Property="StrokeThickness" Value="1.5" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style x:Key="SourceCardStyle" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource JournalCardBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource JournalRuleBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="10" />
+                <Setter Property="Padding" Value="10,4,10,6" />
+            </Style>
+            <Style x:Key="ThumbFrameStyle" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource JournalCoverStandInBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource JournalRuleBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="2,4,4,2" />
+                <Setter Property="HorizontalAlignment" Value="Left" />
+            </Style>
+            <Style x:Key="EditBadgeStyle" TargetType="Border">
+                <Setter Property="Width" Value="22" />
+                <Setter Property="Height" Value="22" />
+                <Setter Property="CornerRadius" Value="11" />
+                <Setter Property="Background" Value="{ThemeResource JournalSelectedFillBrush}" />
+                <Setter Property="HorizontalAlignment" Value="Right" />
+                <Setter Property="VerticalAlignment" Value="Top" />
+            </Style>
+            <Style x:Key="PillToggleButtonStyle" TargetType="ToggleButton">
+                <Setter Property="Background" Value="{ThemeResource JournalButtonFillBrush}" />
+                <Setter Property="Foreground" Value="{ThemeResource JournalButtonTextBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource JournalEdgeBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="17" />
+                <Setter Property="Height" Value="34" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="MinHeight" Value="0" />
+                <Setter Property="Padding" Value="14,0,16,1" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="UseSystemFocusVisuals" Value="True" />
+                <Setter Property="FocusVisualMargin" Value="-4" />
+                <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource JournalFocusBrush}" />
+                <Setter Property="FocusVisualPrimaryThickness" Value="2" />
+                <Setter Property="FocusVisualSecondaryThickness" Value="0" />
+                <Setter Property="Template" Value="{StaticResource JournalToggleTemplate}" />
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>
