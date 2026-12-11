@@ -183,7 +183,7 @@ public sealed class AppLogicTests : IDisposable
 
     private static BookInfo Book() => new(
         "b", "Dune", null, null, null, "Ace", "Sand, and the people of it.", "1965", 412, null,
-        BookSource.OpenLibrary, false, [], null, [], null);
+        BookSource.OpenLibrary, false, false, [], null, [], null);
 
     private static BookSearch Searched(SearchResult[] results, params (BookSource Source, SourceState State)[] states) =>
         new(results, states.Select(s => new SourceStatus(s.Source, s.State)).ToArray(), true);
