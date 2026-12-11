@@ -280,11 +280,12 @@ impl Values {
 pub fn edit_book(
     conn: &Connection,
     paths: &AppPaths,
+    editor: &str,
     book_id: &str,
     edit: &BookEdit,
 ) -> Result<Book> {
     let new_cover = prepare_edit(paths, book_id, edit)?;
-    save_edit(conn, paths, book_id, edit, new_cover)
+    save_edit(conn, paths, editor, book_id, edit, new_cover)
 }
 
 pub fn prepare_edit(paths: &AppPaths, book_id: &str, edit: &BookEdit) -> Result<Option<String>> {
@@ -298,12 +299,21 @@ pub fn prepare_edit(paths: &AppPaths, book_id: &str, edit: &BookEdit) -> Result<
 pub fn save_edit(
     conn: &Connection,
     paths: &AppPaths,
+    editor: &str,
     book_id: &str,
     edit: &BookEdit,
     new_cover: Option<String>,
 ) -> Result<Book> {
-    let saved = checked(edit)
-        .and_then(|wanted| write_edit(conn, book_id, &wanted, &edit.cover, new_cover.as_deref()));
+    let saved = checked(edit).and_then(|wanted| {
+        write_edit(
+            conn,
+            editor,
+            book_id,
+            &wanted,
+            &edit.cover,
+            new_cover.as_deref(),
+        )
+    });
     match saved {
         Ok((book, old_cover)) => {
             if let Some(old) = old_cover {
@@ -364,6 +374,7 @@ pub fn save_new_book(
 
 fn write_edit(
     conn: &Connection,
+    editor: &str,
     book_id: &str,
     wanted: &Values,
     cover: &CoverEdit,
@@ -412,7 +423,7 @@ fn write_edit(
         cover_path.as_deref(),
         cover_url.as_deref(),
         edited,
-        true,
+        Some(editor),
     )?;
     let saved = models::get_book(&tx, book_id)?;
     tx.commit()?;
@@ -429,21 +440,26 @@ fn write(
     cover_path: Option<&str>,
     cover_url: Option<&str>,
     edited: EditedFields,
-    user_edit: bool,
+    editor: Option<&str>,
 ) -> Result<()> {
     let now = Utc::now();
     let edited_at = if edited.is_empty() {
         "NULL"
-    } else if user_edit {
+    } else if editor.is_some() {
         "?13"
     } else {
         "edited_at"
+    };
+    let (edited_by, editor) = if edited.is_empty() {
+        ("?14", None)
+    } else {
+        ("COALESCE(?14, edited_by)", editor)
     };
     let sql = format!(
         "UPDATE books SET title = ?2, subtitle = ?3, author = ?4, publisher = ?5,
             published_date = ?6, page_count = ?7, isbn = ?8, description = ?9,
             cover_path = ?10, cover_url = ?11, edited_fields = ?12,
-            edited_at = {edited_at}, updated_at = ?13
+            edited_at = {edited_at}, edited_by = {edited_by}, updated_at = ?13
          WHERE id = ?1"
     );
     let changed = conn.execute(
@@ -462,6 +478,7 @@ fn write(
             cover_url,
             edited.to_stored(),
             now,
+            editor,
         ],
     )?;
     if changed == 0 {
@@ -554,7 +571,7 @@ pub fn apply_match(
         cover_path.as_deref(),
         cover_url.as_deref(),
         edited,
-        false,
+        None,
     )?;
     let saved = models::get_book(&tx, book_id)?;
     tx.commit()?;
@@ -687,12 +704,12 @@ mod tests {
         assert!(book.edited.is_empty());
         assert_eq!(book.edited_at, None);
 
-        let same = edit_book(&conn, &paths, &book.id, &form(&book)).unwrap();
+        let same = edit_book(&conn, &paths, "reader", &book.id, &form(&book)).unwrap();
         assert!(same.edited.is_empty());
         assert_eq!(same.updated_at, book.updated_at);
         let mut edit = form(&book);
         edit.author = Some("  Frank   Herbert ".into());
-        let same = edit_book(&conn, &paths, &book.id, &edit).unwrap();
+        let same = edit_book(&conn, &paths, "reader", &book.id, &edit).unwrap();
         assert!(same.edited.is_empty());
 
         let mut edit = form(&book);
@@ -700,7 +717,7 @@ mod tests {
         edit.page_count = Some(256);
         edit.isbn = Some("978-0-441-17269-7".into());
         edit.subtitle = Some("  ".into());
-        let b = edit_book(&conn, &paths, &book.id, &edit).unwrap();
+        let b = edit_book(&conn, &paths, "reader", &book.id, &edit).unwrap();
         assert_eq!(b.title, "Dune Messiah");
         assert_eq!(b.page_count, Some(256));
         assert_eq!(b.isbn.as_deref(), Some("9780441172697"));
@@ -713,7 +730,7 @@ mod tests {
 
         let mut edit = form(&b);
         edit.author = None;
-        let b = edit_book(&conn, &paths, &book.id, &edit).unwrap();
+        let b = edit_book(&conn, &paths, "reader", &book.id, &edit).unwrap();
         assert_eq!(b.author, None);
         assert!(b.edited.contains(BookField::Author));
         assert!(b.edited.contains(BookField::Title), "earlier edits stay");
@@ -729,7 +746,7 @@ mod tests {
         let refused = |change: fn(&mut BookEdit)| {
             let mut edit = form(&book);
             change(&mut edit);
-            edit_book(&conn, &paths, &book.id, &edit)
+            edit_book(&conn, &paths, "reader", &book.id, &edit)
                 .unwrap_err()
                 .user_message()
         };
@@ -744,7 +761,7 @@ mod tests {
             .unwrap()
             .next()
             .is_none());
-        let missing = edit_book(&conn, &paths, "nope", &form(&book)).unwrap_err();
+        let missing = edit_book(&conn, &paths, "reader", "nope", &form(&book)).unwrap_err();
         assert!(matches!(missing, Error::NotFound));
     }
 
@@ -757,7 +774,7 @@ mod tests {
 
         let mut edit = form(&book);
         edit.cover = CoverEdit::Image(png(180, 270));
-        let b = edit_book(&conn, &paths, &book.id, &edit).unwrap();
+        let b = edit_book(&conn, &paths, "reader", &book.id, &edit).unwrap();
         let file = b.cover_path.clone().unwrap();
         assert!(
             file.starts_with(&book.id) && file.ends_with(".png"),
@@ -778,10 +795,10 @@ mod tests {
 
         let mut edit = form(&b);
         edit.cover = CoverEdit::Remove;
-        let b = edit_book(&conn, &paths, &book.id, &edit).unwrap();
+        let b = edit_book(&conn, &paths, "reader", &book.id, &edit).unwrap();
         assert_eq!((b.cover_path, b.cover_url), (None, None));
         assert!(!paths.cover_file(&file).exists());
-        let again = edit_book(&conn, &paths, &book.id, &edit).unwrap();
+        let again = edit_book(&conn, &paths, "reader", &book.id, &edit).unwrap();
         assert_eq!(again.updated_at, b.updated_at);
     }
 
@@ -865,7 +882,7 @@ mod tests {
         let mut edit = form(&book);
         edit.published_date = Some("1966".into());
         edit.cover = CoverEdit::Remove;
-        edit_book(&conn, &paths, &book.id, &edit).unwrap();
+        edit_book(&conn, &paths, "reader", &book.id, &edit).unwrap();
 
         let update = models::BookUpdate {
             title: Some("Dune (work)".into()),
@@ -912,7 +929,7 @@ mod tests {
         let mut edit = form(&book);
         edit.published_date = Some("1966".into());
         edit.isbn = Some("9780441013593".into());
-        let book = edit_book(&conn, &paths, &book.id, &edit).unwrap();
+        let book = edit_book(&conn, &paths, "reader", &book.id, &edit).unwrap();
 
         let rows = compare(&book, &candidate());
         assert_eq!(rows.len(), BookField::ALL.len());
@@ -956,7 +973,7 @@ mod tests {
         let mut edit = form(&book);
         edit.published_date = Some("1966".into());
         edit.author = Some("Herbert".into());
-        let book = edit_book(&conn, &paths, &book.id, &edit).unwrap();
+        let book = edit_book(&conn, &paths, "reader", &book.id, &edit).unwrap();
         let edited_at = book.edited_at;
 
         let picked = [

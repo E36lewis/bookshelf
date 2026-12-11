@@ -287,8 +287,46 @@ pub fn set_user_email(conn: &Connection, id: &str, email: &str) -> Result<()> {
 }
 
 pub fn delete_user(conn: &Connection, id: &str) -> Result<()> {
-    conn.execute("DELETE FROM users WHERE id = ?1", [id])?;
+    let tx = conn.unchecked_transaction()?;
+    tx.execute(
+        "UPDATE books SET edited_by = NULL WHERE edited_by = ?1",
+        [id],
+    )?;
+    tx.execute("DELETE FROM users WHERE id = ?1", [id])?;
+    tx.commit()?;
     Ok(())
+}
+
+pub fn book_editor(conn: &Connection, book: &Book, viewer_id: &str) -> Result<Option<Editor>> {
+    if book.edited.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(match book.edited_by.as_deref() {
+        Some(id) if id == viewer_id => Editor::You,
+        Some(id) => match get_user(conn, id) {
+            Ok(user) => Editor::Named(user.name),
+            Err(Error::NotFound) => Editor::Someone,
+            Err(e) => return Err(e),
+        },
+        None => Editor::Someone,
+    }))
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Editor {
+    You,
+    Named(String),
+    Someone,
+}
+
+impl Editor {
+    pub fn pill(&self) -> String {
+        match self {
+            Editor::You => "Edited by you".to_owned(),
+            Editor::Named(name) => format!("Edited by {name}"),
+            Editor::Someone => "Edited".to_owned(),
+        }
+    }
 }
 
 pub fn app_setting(conn: &Connection, key: &str) -> Result<Option<String>> {
@@ -528,6 +566,7 @@ pub struct Book {
     pub updated_at: DateTime<Utc>,
     pub edited: EditedFields,
     pub edited_at: Option<DateTime<Utc>>,
+    pub edited_by: Option<String>,
 }
 
 impl Book {
@@ -554,6 +593,7 @@ impl Book {
             updated_at: r.get("updated_at")?,
             edited: EditedFields::from_stored(&r.get::<_, String>("edited_fields")?),
             edited_at: r.get("edited_at")?,
+            edited_by: r.get("edited_by")?,
         })
     }
 }

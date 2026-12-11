@@ -688,6 +688,7 @@ mod tests {
             updated_at: chrono::Utc::now(),
             edited: Default::default(),
             edited_at: None,
+            edited_by: None,
         }
     }
 

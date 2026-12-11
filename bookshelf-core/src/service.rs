@@ -251,7 +251,7 @@ mod tests {
             cover: edits::CoverEdit::Remove,
             ..Default::default()
         };
-        edits::edit_book(&conn, &paths, &book.id, &edit).unwrap();
+        edits::edit_book(&conn, &paths, "reader", &book.id, &edit).unwrap();
         let file = format!("{}.jpg", book.id);
         std::fs::write(paths.cover_file(&file), b"late").unwrap();
         assert!(!record_cover(&conn, &paths, &book.id, &file).unwrap());

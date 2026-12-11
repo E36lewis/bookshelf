@@ -628,7 +628,7 @@ public protocol JournalProtocol: AnyObject, Sendable {
     
     func deleteProfile(userId: String) throws 
     
-    func editBook(bookId: String, edit: BookEdit) throws  -> BookInfo
+    func editBook(userId: String, bookId: String, edit: BookEdit) throws  -> BookInfo
     
     func entry(summaryId: String) throws  -> EntryDetail
     
@@ -845,10 +845,11 @@ open func deleteProfile(userId: String)throws   {try rustCallWithError(FfiConver
 }
 }
     
-open func editBook(bookId: String, edit: BookEdit)throws  -> BookInfo  {
+open func editBook(userId: String, bookId: String, edit: BookEdit)throws  -> BookInfo  {
     return try  FfiConverterTypeBookInfo_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_edit_book(
             self.uniffiCloneHandle(),
+        FfiConverterString.lower(userId),
         FfiConverterString.lower(bookId),
         FfiConverterTypeBookEdit_lower(edit),$0
     )
@@ -1904,10 +1905,12 @@ public struct BookInfo: Equatable, Hashable {
     public var isEdited: Bool
     public var editedFields: [BookField]
     public var editedAtMs: Int64?
+    public var editedBy: String?
+    public var editedByName: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(id: String, title: String, subtitle: String?, author: String?, isbn: String?, publisher: String?, description: String?, publishedDate: String?, pageCount: Int64?, coverPath: String?, source: BookSource, isEdited: Bool, editedFields: [BookField], editedAtMs: Int64?) {
+    public init(id: String, title: String, subtitle: String?, author: String?, isbn: String?, publisher: String?, description: String?, publishedDate: String?, pageCount: Int64?, coverPath: String?, source: BookSource, isEdited: Bool, editedFields: [BookField], editedAtMs: Int64?, editedBy: String?, editedByName: String?) {
         self.id = id
         self.title = title
         self.subtitle = subtitle
@@ -1922,6 +1925,8 @@ public struct BookInfo: Equatable, Hashable {
         self.isEdited = isEdited
         self.editedFields = editedFields
         self.editedAtMs = editedAtMs
+        self.editedBy = editedBy
+        self.editedByName = editedByName
     }
 
     
@@ -1953,7 +1958,9 @@ public struct FfiConverterTypeBookInfo: FfiConverterRustBuffer {
                 source: FfiConverterTypeBookSource.read(from: &buf), 
                 isEdited: FfiConverterBool.read(from: &buf), 
                 editedFields: FfiConverterSequenceTypeBookField.read(from: &buf), 
-                editedAtMs: FfiConverterOptionInt64.read(from: &buf)
+                editedAtMs: FfiConverterOptionInt64.read(from: &buf), 
+                editedBy: FfiConverterOptionString.read(from: &buf), 
+                editedByName: FfiConverterOptionString.read(from: &buf)
         )
     }
 
@@ -1972,6 +1979,8 @@ public struct FfiConverterTypeBookInfo: FfiConverterRustBuffer {
         FfiConverterBool.write(value.isEdited, into: &buf)
         FfiConverterSequenceTypeBookField.write(value.editedFields, into: &buf)
         FfiConverterOptionInt64.write(value.editedAtMs, into: &buf)
+        FfiConverterOptionString.write(value.editedBy, into: &buf)
+        FfiConverterOptionString.write(value.editedByName, into: &buf)
     }
 }
 
@@ -6555,13 +6564,21 @@ public func bookSources() -> [SourceInfo]  {
     )
 })
 }
-public func editedLine(fields: [BookField], editedAtMs: Int64, dateFormat: DateFormat, utcOffsetMinutes: Int32)throws  -> String  {
-    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
+public func editedLine(book: BookInfo, viewerUserId: String, dateFormat: DateFormat, utcOffsetMinutes: Int32)throws  -> String?  {
+    return try  FfiConverterOptionString.lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_func_edited_line(
-        FfiConverterSequenceTypeBookField.lower(fields),
-        FfiConverterInt64.lower(editedAtMs),
+        FfiConverterTypeBookInfo_lower(book),
+        FfiConverterString.lower(viewerUserId),
         FfiConverterTypeDateFormat_lower(dateFormat),
         FfiConverterInt32.lower(utcOffsetMinutes),$0
+    )
+})
+}
+public func editedPill(book: BookInfo, viewerUserId: String) -> String?  {
+    return try!  FfiConverterOptionString.lift(try! rustCall() {
+    uniffi_bookshelf_ffi_fn_func_edited_pill(
+        FfiConverterTypeBookInfo_lower(book),
+        FfiConverterString.lower(viewerUserId),$0
     )
 })
 }
@@ -6719,7 +6736,10 @@ private let initializationResult: InitializationResult = {
     if (uniffi_bookshelf_ffi_checksum_func_book_sources() != 31040) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_edited_line() != 30124) {
+    if (uniffi_bookshelf_ffi_checksum_func_edited_line() != 65360) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_func_edited_pill() != 12744) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_bookshelf_ffi_checksum_func_manual() != 49124) {
@@ -6818,7 +6838,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_bookshelf_ffi_checksum_method_journal_delete_profile() != 22397) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_edit_book() != 31101) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_edit_book() != 36524) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_bookshelf_ffi_checksum_method_journal_entry() != 46006) {

@@ -1028,7 +1028,10 @@ fn a_book_edited_by_hand_says_so_everywhere() {
     let summary = f.add("/works/OL1W", "Dune", Shelf::Reading);
     let book = f.journal.entry(summary.clone()).unwrap().book;
 
-    let same = f.journal.edit_book(book.id.clone(), form(&book)).unwrap();
+    let same = f
+        .journal
+        .edit_book(f.user.id.clone(), book.id.clone(), form(&book))
+        .unwrap();
     assert!(!same.is_edited);
 
     let mut edit = form(&book);
@@ -1036,7 +1039,10 @@ fn a_book_edited_by_hand_says_so_everywhere() {
     edit.cover = CoverChange::FromBytes {
         bytes: png(180, 270),
     };
-    let edited = f.journal.edit_book(book.id.clone(), edit).unwrap();
+    let edited = f
+        .journal
+        .edit_book(f.user.id.clone(), book.id.clone(), edit)
+        .unwrap();
     assert_eq!(edited.title, "Dune Messiah");
     assert!(edited.is_edited);
     assert_eq!(edited.edited_fields, [BookField::Title, BookField::Cover]);
@@ -1049,9 +1055,21 @@ fn a_book_edited_by_hand_says_so_everywhere() {
     let card = entries(&f.shelf(Shelf::Reading))[0].clone();
     assert!(card.is_edited);
     assert_eq!(card.cover_path.as_deref(), Some(cover.as_str()));
-    let line = edited_line(edited.edited_fields.clone(), at, DateFormat::Long, 0).unwrap();
+    let me = f.user.id.clone();
+    let line = edited_line(edited.clone(), me.clone(), DateFormat::Long, 0)
+        .unwrap()
+        .unwrap();
     assert!(line.starts_with("You changed: title, cover · "), "{line}");
-    assert!(edited_line(vec![], at, DateFormat::Long, 24 * 60 * 60).is_err());
+    assert_eq!(
+        edited_pill(edited.clone(), me.clone()).as_deref(),
+        Some("Edited by you")
+    );
+    assert!(edited_line(edited.clone(), me.clone(), DateFormat::Long, 24 * 60 * 60).is_err());
+    assert_eq!(
+        edited_line(same.clone(), me, DateFormat::Long, 0).unwrap(),
+        None
+    );
+    assert!(at > 0);
 
     let dir = tempfile::tempdir().unwrap();
     let picked = dir.path().join("cover.png");
@@ -1060,7 +1078,10 @@ fn a_book_edited_by_hand_says_so_everywhere() {
     edit.cover = CoverChange::FromFile {
         path: picked.to_string_lossy().into_owned(),
     };
-    let again = f.journal.edit_book(book.id.clone(), edit).unwrap();
+    let again = f
+        .journal
+        .edit_book(f.user.id.clone(), book.id.clone(), edit)
+        .unwrap();
     let new_cover = again.cover_path.clone().unwrap();
     assert_ne!(new_cover, cover);
     assert!(!Path::new(&cover).exists());
@@ -1069,7 +1090,9 @@ fn a_book_edited_by_hand_says_so_everywhere() {
     let refused = |change: fn(&mut BookEdit)| {
         let mut edit = form(&again);
         change(&mut edit);
-        f.journal.edit_book(book.id.clone(), edit).unwrap_err()
+        f.journal
+            .edit_book(f.user.id.clone(), book.id.clone(), edit)
+            .unwrap_err()
     };
     let e = refused(|e| e.title = "  ".into());
     assert!(is_invalid(&e));
@@ -1092,8 +1115,11 @@ fn a_book_edited_by_hand_says_so_everywhere() {
         "nothing changed"
     );
     assert!(matches!(
-        f.journal
-            .edit_book("00000000-0000-0000-0000-000000000000".into(), form(&again)),
+        f.journal.edit_book(
+            f.user.id.clone(),
+            "00000000-0000-0000-0000-000000000000".into(),
+            form(&again),
+        ),
         Err(CoreError::NotFound { .. })
     ));
 }
@@ -1105,7 +1131,10 @@ fn a_source_match_ticks_gaps_and_applies_only_what_was_picked() {
     let book = f.journal.entry(summary).unwrap().book;
     let mut edit = form(&book);
     edit.published_date = Some("1966".into());
-    let book = f.journal.edit_book(book.id.clone(), edit).unwrap();
+    let book = f
+        .journal
+        .edit_book(f.user.id.clone(), book.id.clone(), edit)
+        .unwrap();
 
     let candidate = bookshelf_core::models::NewBook {
         provider: bookshelf_core::models::Provider::Inventaire,
@@ -1359,4 +1388,46 @@ fn a_book_added_by_hand() {
             .err()
             .unwrap()
     ));
+}
+
+#[test]
+fn another_profiles_edit_names_them_until_they_are_gone() {
+    let f = fixture();
+    let summary = f.add("/works/OL1W", "Dune", Shelf::Reading);
+    let book = f.journal.entry(summary.clone()).unwrap().book;
+    let sam = f.journal.create_profile("Sam".into(), None).unwrap();
+    let mut edit = form(&book);
+    edit.publisher = Some("Ace".into());
+    let edited = f
+        .journal
+        .edit_book(sam.id.clone(), book.id.clone(), edit)
+        .unwrap();
+    assert_eq!(edited.edited_by.as_deref(), Some(sam.id.as_str()));
+
+    let seen = f.journal.entry(summary.clone()).unwrap().book;
+    let me = f.user.id.clone();
+    assert_eq!(
+        edited_pill(seen.clone(), me.clone()).as_deref(),
+        Some("Edited by Sam")
+    );
+    assert_eq!(
+        edited_pill(seen.clone(), sam.id.clone()).as_deref(),
+        Some("Edited by you")
+    );
+    let line = edited_line(seen, me.clone(), DateFormat::Long, 0)
+        .unwrap()
+        .unwrap();
+    assert!(line.starts_with("Sam changed: publisher · "), "{line}");
+
+    f.journal.delete_profile(sam.id.clone()).unwrap();
+    let orphan = f.journal.entry(summary).unwrap().book;
+    assert_eq!(orphan.edited_by, None);
+    assert_eq!(
+        edited_pill(orphan.clone(), me.clone()).as_deref(),
+        Some("Edited")
+    );
+    let line = edited_line(orphan, me, DateFormat::Long, 0)
+        .unwrap()
+        .unwrap();
+    assert!(line.starts_with("Changed: publisher · "), "{line}");
 }

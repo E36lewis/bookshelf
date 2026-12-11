@@ -386,7 +386,7 @@ void uniffi_bookshelf_ffi_fn_method_journal_delete_profile(uint64_t ptr, RustBuf
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_EDIT_BOOK
 #define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_EDIT_BOOK
-RustBuffer uniffi_bookshelf_ffi_fn_method_journal_edit_book(uint64_t ptr, RustBuffer book_id, RustBuffer edit, RustCallStatus *_Nonnull out_status
+RustBuffer uniffi_bookshelf_ffi_fn_method_journal_edit_book(uint64_t ptr, RustBuffer user_id, RustBuffer book_id, RustBuffer edit, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_ENTRY
@@ -588,7 +588,12 @@ RustBuffer uniffi_bookshelf_ffi_fn_func_book_sources(RustCallStatus *_Nonnull ou
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_EDITED_LINE
 #define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_EDITED_LINE
-RustBuffer uniffi_bookshelf_ffi_fn_func_edited_line(RustBuffer fields, int64_t edited_at_ms, RustBuffer date_format, int32_t utc_offset_minutes, RustCallStatus *_Nonnull out_status
+RustBuffer uniffi_bookshelf_ffi_fn_func_edited_line(RustBuffer book, RustBuffer viewer_user_id, RustBuffer date_format, int32_t utc_offset_minutes, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_EDITED_PILL
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_EDITED_PILL
+RustBuffer uniffi_bookshelf_ffi_fn_func_edited_pill(RustBuffer book, RustBuffer viewer_user_id, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_MANUAL
@@ -992,6 +997,12 @@ uint16_t uniffi_bookshelf_ffi_checksum_func_book_sources(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_EDITED_LINE
 #define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_EDITED_LINE
 uint16_t uniffi_bookshelf_ffi_checksum_func_edited_line(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_EDITED_PILL
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_EDITED_PILL
+uint16_t uniffi_bookshelf_ffi_checksum_func_edited_pill(void
     
 );
 #endif

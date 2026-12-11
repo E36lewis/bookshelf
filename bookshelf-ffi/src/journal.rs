@@ -162,9 +162,9 @@ impl Journal {
             let conn = self.conn();
             let summary = models::get_summary(&conn, &summary_id)?;
             let book = models::get_book(&conn, &summary.book_id)?;
-            (summary, book)
+            (summary, BookInfo::load(&conn, book, &self.paths)?)
         };
-        Ok(EntryDetail::new(summary, book, &self.paths))
+        Ok(EntryDetail::new(summary, book))
     }
 
     pub fn existing_entry(&self, user_id: String, book_id: String) -> Result<Option<String>> {
@@ -214,9 +214,9 @@ impl Journal {
             };
             let saved = models::update_summary(&conn, &summary_id, &input)?;
             let book = models::get_book(&conn, &saved.book_id)?;
-            (saved, book)
+            (saved, BookInfo::load(&conn, book, &self.paths)?)
         };
-        Ok(EntryDetail::new(saved, book, &self.paths))
+        Ok(EntryDetail::new(saved, book))
     }
 
     pub fn save_body(&self, summary_id: String, body: String) -> Result<SaveResult> {
@@ -352,28 +352,36 @@ impl Journal {
                 book.cover_path = Some(file);
             }
         }
-        Ok(BookInfo::new(book, &self.paths))
+        BookInfo::load(&self.conn(), book, &self.paths)
     }
 
     pub fn book(&self, book_id: String) -> Result<BookInfo> {
         validate::id(&book_id)?;
         let book = models::get_book(&self.conn(), &book_id)?;
-        Ok(BookInfo::new(book, &self.paths))
+        BookInfo::load(&self.conn(), book, &self.paths)
     }
 
-    pub fn edit_book(&self, book_id: String, edit: BookEdit) -> Result<BookInfo> {
+    pub fn edit_book(&self, user_id: String, book_id: String, edit: BookEdit) -> Result<BookInfo> {
+        validate::id(&user_id)?;
         validate::id(&book_id)?;
         let edit = edit.into_core()?;
         let new_cover = edits::prepare_edit(&self.paths, &book_id, &edit)?;
-        let book = edits::save_edit(&self.conn(), &self.paths, &book_id, &edit, new_cover)?;
-        Ok(BookInfo::new(book, &self.paths))
+        let book = edits::save_edit(
+            &self.conn(),
+            &self.paths,
+            &user_id,
+            &book_id,
+            &edit,
+            new_cover,
+        )?;
+        BookInfo::load(&self.conn(), book, &self.paths)
     }
 
     pub fn add_book(&self, edit: BookEdit) -> Result<BookInfo> {
         let edit = edit.into_core()?;
         let (book_id, cover) = edits::prepare_new_book(&self.paths, &edit)?;
         let book = edits::save_new_book(&self.conn(), &self.paths, &book_id, &edit, cover)?;
-        Ok(BookInfo::new(book, &self.paths))
+        BookInfo::load(&self.conn(), book, &self.paths)
     }
 
     pub fn find_source_match(
@@ -421,7 +429,7 @@ impl Journal {
         if let (Err(_), Some(file)) = (&applied, &cover) {
             covers::remove(&self.paths, file);
         }
-        Ok(BookInfo::new(applied?, &self.paths))
+        BookInfo::load(&self.conn(), applied?, &self.paths)
     }
 
     pub fn backup_status(&self) -> Result<BackupStatus> {

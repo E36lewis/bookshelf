@@ -354,11 +354,31 @@ pub struct BookInfo {
     pub is_edited: bool,
     pub edited_fields: Vec<BookField>,
     pub edited_at_ms: Option<i64>,
+    pub edited_by: Option<String>,
+    pub edited_by_name: Option<String>,
 }
 
 impl BookInfo {
-    pub(crate) fn new(b: models::Book, paths: &AppPaths) -> Self {
+    pub(crate) fn load(
+        conn: &bookshelf_core::rusqlite::Connection,
+        b: models::Book,
+        paths: &AppPaths,
+    ) -> Result<Self> {
+        let name = match b.edited_by.as_deref().filter(|_| !b.edited.is_empty()) {
+            Some(id) => match models::get_user(conn, id) {
+                Ok(user) => Some(user.name),
+                Err(bookshelf_core::Error::NotFound) => None,
+                Err(e) => return Err(e.into()),
+            },
+            None => None,
+        };
+        Ok(Self::new(b, paths, name))
+    }
+
+    pub(crate) fn new(b: models::Book, paths: &AppPaths, edited_by_name: Option<String>) -> Self {
         Self {
+            edited_by: b.edited_by.clone().filter(|_| !b.edited.is_empty()),
+            edited_by_name,
             cover_path: cover_file(paths, b.cover_path.as_deref()),
             source: b.source().into(),
             is_edited: !b.edited.is_empty(),
@@ -395,12 +415,12 @@ pub struct EntryDetail {
 }
 
 impl EntryDetail {
-    pub(crate) fn new(s: models::Summary, book: models::Book, paths: &AppPaths) -> Self {
+    pub(crate) fn new(s: models::Summary, book: BookInfo) -> Self {
         Self {
             shelf: s.milestone().into(),
             summary_id: s.id,
             user_id: s.user_id,
-            book: BookInfo::new(book, paths),
+            book,
             started: s.started_on.map(|d| d.to_string()),
             finished: s.finished_on.map(|d| d.to_string()),
             days: s.days_to_complete,

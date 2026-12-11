@@ -907,6 +907,8 @@ static class _UniFFILib {
     
     
     
+    
+    
 
     static _UniFFILib() {
         _UniFFILib.uniffiCheckContractApiVersion();
@@ -1198,7 +1200,7 @@ static class _UniFFILib {
     [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
-     RustBuffer uniffi_bookshelf_ffi_fn_method_journal_edit_book(ulong @ptr,RustBuffer @bookId,RustBuffer @edit,ref UniffiRustCallStatus _uniffi_out_err
+     RustBuffer uniffi_bookshelf_ffi_fn_method_journal_edit_book(ulong @ptr,RustBuffer @userId,RustBuffer @bookId,RustBuffer @edit,ref UniffiRustCallStatus _uniffi_out_err
     );
 
     #if NET8_0_OR_GREATER
@@ -1638,7 +1640,18 @@ static class _UniFFILib {
     [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
-     RustBuffer uniffi_bookshelf_ffi_fn_func_edited_line(RustBuffer @fields,long @editedAtMs,RustBuffer @dateFormat,int @utcOffsetMinutes,ref UniffiRustCallStatus _uniffi_out_err
+     RustBuffer uniffi_bookshelf_ffi_fn_func_edited_line(RustBuffer @book,RustBuffer @viewerUserId,RustBuffer @dateFormat,int @utcOffsetMinutes,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_bookshelf_ffi_fn_func_edited_pill(RustBuffer @book,RustBuffer @viewerUserId,ref UniffiRustCallStatus _uniffi_out_err
     );
 
     #if NET8_0_OR_GREATER
@@ -2507,6 +2520,17 @@ static class _UniFFILib {
     [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ushort uniffi_bookshelf_ffi_checksum_func_edited_pill(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("bookshelf_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("bookshelf_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ushort uniffi_bookshelf_ffi_checksum_func_manual(
     );
 
@@ -3263,8 +3287,14 @@ static class _UniFFILib {
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_func_edited_line();
-            if (checksum != 30124) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_edited_line` checksum `30124`, library returned `{checksum}`");
+            if (checksum != 65360) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_edited_line` checksum `65360`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_func_edited_pill();
+            if (checksum != 12744) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_func_edited_pill` checksum `12744`, library returned `{checksum}`");
             }
         }
         {
@@ -3461,8 +3491,8 @@ static class _UniFFILib {
         }
         {
             var checksum = _UniFFILib.uniffi_bookshelf_ffi_checksum_method_journal_edit_book();
-            if (checksum != 31101) {
-                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_edit_book` checksum `31101`, library returned `{checksum}`");
+            if (checksum != 36524) {
+                throw new UniffiContractChecksumException($"Bookshelf.Ffi: uniffi bindings expected function `uniffi_bookshelf_ffi_checksum_method_journal_edit_book` checksum `36524`, library returned `{checksum}`");
             }
         }
         {
@@ -3922,7 +3952,7 @@ public interface IJournal {
     /// <exception cref="CoreException"></exception>
     void DeleteProfile(string @userId);
     /// <exception cref="CoreException"></exception>
-    BookInfo EditBook(string @bookId, BookEdit @edit);
+    BookInfo EditBook(string @userId, string @bookId, BookEdit @edit);
     /// <exception cref="CoreException"></exception>
     EntryDetail Entry(string @summaryId);
     /// <exception cref="CoreException"></exception>
@@ -4162,10 +4192,10 @@ public class Journal : IJournal, IDisposable {
     
     
     /// <exception cref="CoreException"></exception>
-    public BookInfo EditBook(string @bookId, BookEdit @edit) {
+    public BookInfo EditBook(string @userId, string @bookId, BookEdit @edit) {
         return CallWithPointer(thisPtr => FfiConverterTypeBookInfo.INSTANCE.Lift(
     _UniffiHelpers.RustCallWithError(FfiConverterTypeCoreError.INSTANCE, (ref UniffiRustCallStatus _status) =>
-    _UniFFILib.uniffi_bookshelf_ffi_fn_method_journal_edit_book(thisPtr, FfiConverterString.INSTANCE.Lower(@bookId), FfiConverterTypeBookEdit.INSTANCE.Lower(@edit), ref _status)
+    _UniFFILib.uniffi_bookshelf_ffi_fn_method_journal_edit_book(thisPtr, FfiConverterString.INSTANCE.Lower(@userId), FfiConverterString.INSTANCE.Lower(@bookId), FfiConverterTypeBookEdit.INSTANCE.Lower(@edit), ref _status)
 )));
     }
     
@@ -5121,7 +5151,9 @@ public record BookInfo (
     BookSource Source, 
     bool IsEdited, 
     BookField[] EditedFields, 
-    long? EditedAtMs
+    long? EditedAtMs, 
+    string? EditedBy, 
+    string? EditedByName
 ) {
 }
 
@@ -5143,7 +5175,9 @@ class FfiConverterTypeBookInfo: FfiConverterRustBuffer<BookInfo> {
             Source: FfiConverterTypeBookSource.INSTANCE.Read(stream),
             IsEdited: FfiConverterBoolean.INSTANCE.Read(stream),
             EditedFields: FfiConverterSequenceTypeBookField.INSTANCE.Read(stream),
-            EditedAtMs: FfiConverterOptionalInt64.INSTANCE.Read(stream)
+            EditedAtMs: FfiConverterOptionalInt64.INSTANCE.Read(stream),
+            EditedBy: FfiConverterOptionalString.INSTANCE.Read(stream),
+            EditedByName: FfiConverterOptionalString.INSTANCE.Read(stream)
         );
     }
 
@@ -5162,7 +5196,9 @@ class FfiConverterTypeBookInfo: FfiConverterRustBuffer<BookInfo> {
             + FfiConverterTypeBookSource.INSTANCE.AllocationSize(value.Source)
             + FfiConverterBoolean.INSTANCE.AllocationSize(value.IsEdited)
             + FfiConverterSequenceTypeBookField.INSTANCE.AllocationSize(value.EditedFields)
-            + FfiConverterOptionalInt64.INSTANCE.AllocationSize(value.EditedAtMs);
+            + FfiConverterOptionalInt64.INSTANCE.AllocationSize(value.EditedAtMs)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.EditedBy)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.EditedByName);
     }
 
     public override void Write(BookInfo value, BigEndianStream stream) {
@@ -5180,6 +5216,8 @@ class FfiConverterTypeBookInfo: FfiConverterRustBuffer<BookInfo> {
             FfiConverterBoolean.INSTANCE.Write(value.IsEdited, stream);
             FfiConverterSequenceTypeBookField.INSTANCE.Write(value.EditedFields, stream);
             FfiConverterOptionalInt64.INSTANCE.Write(value.EditedAtMs, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.EditedBy, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.EditedByName, stream);
     }
 }
 
@@ -9131,10 +9169,18 @@ public static class BookshelfFfiMethods {
 
 
     /// <exception cref="CoreException"></exception>
-    public static string EditedLine(BookField[] @fields, long @editedAtMs, DateFormat @dateFormat, int @utcOffsetMinutes) {
-        return FfiConverterString.INSTANCE.Lift(
+    public static string? EditedLine(BookInfo @book, string @viewerUserId, DateFormat @dateFormat, int @utcOffsetMinutes) {
+        return FfiConverterOptionalString.INSTANCE.Lift(
     _UniffiHelpers.RustCallWithError(FfiConverterTypeCoreError.INSTANCE, (ref UniffiRustCallStatus _status) =>
-    _UniFFILib.uniffi_bookshelf_ffi_fn_func_edited_line(FfiConverterSequenceTypeBookField.INSTANCE.Lower(@fields), FfiConverterInt64.INSTANCE.Lower(@editedAtMs), FfiConverterTypeDateFormat.INSTANCE.Lower(@dateFormat), FfiConverterInt32.INSTANCE.Lower(@utcOffsetMinutes), ref _status)
+    _UniFFILib.uniffi_bookshelf_ffi_fn_func_edited_line(FfiConverterTypeBookInfo.INSTANCE.Lower(@book), FfiConverterString.INSTANCE.Lower(@viewerUserId), FfiConverterTypeDateFormat.INSTANCE.Lower(@dateFormat), FfiConverterInt32.INSTANCE.Lower(@utcOffsetMinutes), ref _status)
+));
+    }
+
+
+    public static string? EditedPill(BookInfo @book, string @viewerUserId) {
+        return FfiConverterOptionalString.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_bookshelf_ffi_fn_func_edited_pill(FfiConverterTypeBookInfo.INSTANCE.Lower(@book), FfiConverterString.INSTANCE.Lower(@viewerUserId), ref _status)
 ));
     }
 

@@ -91,7 +91,7 @@ fn a_journal_in_the_first_format_is_migrated_and_reads_the_same() {
     let version: i64 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(version, 7);
+    assert_eq!(version, 8);
 
     let user = models::get_user(&conn, "u1").unwrap();
     assert_eq!(user.name, "Ann");
@@ -114,6 +114,7 @@ fn a_journal_in_the_first_format_is_migrated_and_reads_the_same() {
     assert_eq!(book.source(), models::Provider::OpenLibrary);
     assert!(book.edited.is_empty());
     assert_eq!(book.edited_at, None);
+    assert_eq!(book.edited_by, None);
 
     let s = models::get_summary(&conn, "m1").unwrap();
     assert_eq!(s.started_on, Some(day(2024, 7, 1)));
@@ -151,7 +152,7 @@ fn a_migrated_journal_keeps_edits_and_sources() {
         author: Some("F. Herbert".into()),
         ..Default::default()
     };
-    edits::edit_book(&conn, &paths, "b1", &edit).unwrap();
+    edits::edit_book(&conn, &paths, "reader", "b1", &edit).unwrap();
     let inventaire = models::find_or_create_book(
         &conn,
         &models::NewBook {
@@ -170,6 +171,7 @@ fn a_migrated_journal_keeps_edits_and_sources() {
     assert_eq!(book.author.as_deref(), Some("F. Herbert"));
     assert_eq!(book.edited.fields(), [edits::BookField::Author]);
     assert!(book.edited_at.is_some());
+    assert_eq!(book.edited_by.as_deref(), Some("reader"));
     let (stored, provider): (String, i64) = conn
         .query_row(
             "SELECT edited_fields, provider FROM books WHERE id = ?1",

@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use chrono::{DateTime, Datelike, NaiveDate, TimeZone, Utc};
 
 use crate::edits::BookField;
-use crate::models::{format_date, Milestone, SummaryWithBook};
+use crate::models::{format_date, Editor, Milestone, SummaryWithBook};
 
 pub const NOTHING_WRITTEN: &str = "Nothing written yet.";
 
@@ -149,6 +149,7 @@ fn local_date<Tz: TimeZone>(at: DateTime<Utc>, tz: &Tz) -> NaiveDate {
 }
 
 pub fn edited_line<Tz: TimeZone>(
+    who: &Editor,
     fields: &[BookField],
     edited_at: DateTime<Utc>,
     date_format: &str,
@@ -159,7 +160,12 @@ pub fn edited_line<Tz: TimeZone>(
     }
     let names: Vec<&str> = fields.iter().map(|f| f.label()).collect();
     let day = format_date(date_format, local_date(edited_at, tz));
-    format!("You changed: {} · {day}", names.join(", "))
+    let who = match who {
+        Editor::You => "You changed".to_owned(),
+        Editor::Named(name) => format!("{name} changed"),
+        Editor::Someone => "Changed".to_owned(),
+    };
+    format!("{who}: {} · {day}", names.join(", "))
 }
 
 pub fn excerpt(body: &str) -> String {
@@ -300,6 +306,7 @@ mod tests {
                 updated_at: t,
                 edited: Default::default(),
                 edited_at: None,
+                edited_by: None,
             },
         }
     }
@@ -380,16 +387,26 @@ mod tests {
         let at = utc(2026, 12, 10, 23, 30);
         let utc0 = FixedOffset::east_opt(0).unwrap();
         let fields = [BookField::Title, BookField::PublishedDate, BookField::Cover];
+        let you = Editor::You;
         assert_eq!(
-            edited_line(&fields, at, "long", &utc0),
+            edited_line(&you, &fields, at, "long", &utc0),
             "You changed: title, year, cover · Dec 10, 2026"
         );
         let east = FixedOffset::east_opt(3600).unwrap();
         assert_eq!(
-            edited_line(&fields[..1], at, "yyyy_mm_dd", &east),
+            edited_line(&you, &fields[..1], at, "yyyy_mm_dd", &east),
             "You changed: title · 2026-12-11"
         );
-        assert_eq!(edited_line(&[], at, "long", &utc0), "");
+        assert_eq!(edited_line(&you, &[], at, "long", &utc0), "");
+        let sam = Editor::Named("Sam".into());
+        assert_eq!(
+            edited_line(&sam, &fields[..1], at, "long", &utc0),
+            "Sam changed: title · Dec 10, 2026"
+        );
+        assert_eq!(
+            edited_line(&Editor::Someone, &fields[..1], at, "long", &utc0),
+            "Changed: title · Dec 10, 2026"
+        );
     }
 
     #[test]

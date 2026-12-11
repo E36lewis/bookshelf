@@ -91,6 +91,9 @@ const MIGRATIONS: &[&str] = &[
     r#"
     ALTER TABLE user_settings ADD COLUMN search_sources TEXT NOT NULL DEFAULT '';
     "#,
+    r#"
+    ALTER TABLE books ADD COLUMN edited_by TEXT;
+    "#,
 ];
 
 pub fn open(path: &Path) -> Result<Connection> {

@@ -1,12 +1,12 @@
 use std::sync::{Condvar, Mutex, MutexGuard};
 
 use bookshelf_core::edits::{self, CoverEdit};
-use bookshelf_core::models::{Marker, NewBook, Provider};
+use bookshelf_core::models::{Editor, Marker, NewBook, Provider};
 use bookshelf_core::paths::AppPaths;
 use bookshelf_core::sources::{self, Answer, Query, Search};
 use bookshelf_core::{covers, present};
 
-use crate::types::{cover_file, invalid, DateFormat, SearchResult};
+use crate::types::{cover_file, invalid, BookInfo, DateFormat, SearchResult};
 use crate::{validate, Result};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, uniffi::Enum)]
@@ -160,23 +160,43 @@ pub fn book_field_label(field: BookField) -> String {
     edits::BookField::from(field).label().to_string()
 }
 
+fn editor(book: &BookInfo, viewer_user_id: &str) -> Option<Editor> {
+    if !book.is_edited {
+        return None;
+    }
+    Some(match (&book.edited_by, &book.edited_by_name) {
+        (Some(id), _) if id == viewer_user_id => Editor::You,
+        (Some(_), Some(name)) => Editor::Named(name.clone()),
+        _ => Editor::Someone,
+    })
+}
+
+#[uniffi::export]
+pub fn edited_pill(book: BookInfo, viewer_user_id: String) -> Option<String> {
+    editor(&book, &viewer_user_id).map(|who| who.pill())
+}
+
 #[uniffi::export]
 pub fn edited_line(
-    fields: Vec<BookField>,
-    edited_at_ms: i64,
+    book: BookInfo,
+    viewer_user_id: String,
     date_format: DateFormat,
     utc_offset_minutes: i32,
-) -> Result<String> {
+) -> Result<Option<String>> {
     let tz = validate::utc_offset(utc_offset_minutes)?;
-    let at = chrono::DateTime::from_timestamp_millis(edited_at_ms)
+    let (Some(who), Some(at_ms)) = (editor(&book, &viewer_user_id), book.edited_at_ms) else {
+        return Ok(None);
+    };
+    let at = chrono::DateTime::from_timestamp_millis(at_ms)
         .ok_or_else(|| invalid("that time isn't valid"))?;
-    let fields: Vec<edits::BookField> = fields.into_iter().map(Into::into).collect();
-    Ok(present::edited_line(
+    let fields: Vec<edits::BookField> = book.edited_fields.into_iter().map(Into::into).collect();
+    Ok(Some(present::edited_line(
+        &who,
         &fields,
         at,
         date_format.as_stored(),
         &tz,
-    ))
+    )))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, uniffi::Enum)]
