@@ -155,16 +155,7 @@ public static class SourceText
 
 public static class BookText
 {
-    public const string EditedByYou = "Edited by you";
-
     public const string YourEdit = "✎ Your edit";
-
-    public const string WikipediaCredit = "Description from Wikipedia (CC BY-SA)";
-
-    public static bool CreditsWikipedia(BookInfo book) =>
-        book.Source == BookSource.Inventaire
-        && !string.IsNullOrWhiteSpace(book.Description)
-        && !book.EditedFields.Contains(BookField.Description);
 
     public static string Label(BookField field) => field switch
     {

@@ -22,11 +22,11 @@ internal static class SourcePills
     public static Border From(BookSource source) =>
         Pill(Marker(source), Text(BookshelfFfiMethods.BookSourcePill(source), "PillTextStyle"));
 
-    public static Border Edited()
+    public static Border Edited(string words)
     {
         var pencil = new FontIcon { Glyph = "\uE70F", Style = Resource("FilledPillIconStyle") };
         AutomationProperties.SetAccessibilityView(pencil, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-        return Pill(pencil, [Text(BookText.EditedByYou, "FilledPillTextStyle")], filled: true);
+        return Pill(pencil, [Text(words, "FilledPillTextStyle")], filled: true);
     }
 
     public static Border Status(SourceStatus status)

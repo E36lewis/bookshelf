@@ -126,7 +126,8 @@ public sealed class JournalService : IDisposable
 
     public Task<BookInfo> AddBookAsync(BookEdit edit) => Beside(() => _journal.AddBook(edit));
 
-    public Task<BookInfo> EditBookAsync(string bookId, BookEdit edit) => Beside(() => _journal.EditBook(bookId, edit));
+    public Task<BookInfo> EditBookAsync(string userId, string bookId, BookEdit edit) =>
+        Beside(() => _journal.EditBook(userId, bookId, edit));
 
     public Task<SourceMatch?> FindSourceMatchAsync(string userId, string bookId, BookSource source) =>
         Beside(() => _journal.FindSourceMatch(userId, bookId, source));
@@ -136,12 +137,17 @@ public sealed class JournalService : IDisposable
     public Task<BookInfo> ApplySourceMatchAsync(string userId, SourceMatch matched, BookField[] fields) =>
         Beside(() => _journal.ApplySourceMatch(userId, matched, fields));
 
-    public static Task<string> EditedLineAsync(BookInfo book, DateFormat format)
+    public static Task<string?> EditedLineAsync(BookInfo book, string viewerUserId, DateFormat format)
     {
-        if (!book.IsEdited || book.EditedAtMs is not { } ms) return Task.FromResult("");
+        if (!book.IsEdited || book.EditedAtMs is not { } ms) return Task.FromResult<string?>(null);
         var offset = (int)TimeZoneInfo.Local.GetUtcOffset(DateTimeOffset.FromUnixTimeMilliseconds(ms)).TotalMinutes;
-        return Task.Run(() => BookshelfFfiMethods.EditedLine(book.EditedFields, ms, format, offset));
+        return Task.Run(() => BookshelfFfiMethods.EditedLine(book, viewerUserId, format, offset));
     }
+
+    public static Task<string?> EditedPillAsync(BookInfo book, string viewerUserId) =>
+        book.IsEdited
+            ? Task.Run(() => BookshelfFfiMethods.EditedPill(book, viewerUserId))
+            : Task.FromResult<string?>(null);
 
     public Task<BookInfo> SaveSearchResultAsync(string userId, SearchResult result) =>
         Beside(() => _journal.SaveSearchResult(userId, result));

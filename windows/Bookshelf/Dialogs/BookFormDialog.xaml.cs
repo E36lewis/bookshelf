@@ -15,19 +15,21 @@ public sealed partial class BookFormDialog : ContentDialog
 
     private static readonly string[] ImageTypes = [".jpg", ".jpeg", ".png", ".gif", ".webp"];
 
+    private readonly string _userId;
     private readonly BookInfo? _book;
     private CoverChange _cover = new CoverChange.Keep();
     private bool _showingCover;
 
-    private BookFormDialog(BookInfo? book, BookForm form)
+    private BookFormDialog(string userId, BookInfo? book, BookForm form)
     {
         InitializeComponent();
+        _userId = userId;
         _book = book;
         Title = book is null ? "Add the book by hand" : "Edit details";
         PrimaryButtonText = book is null ? "Add" : "Save";
         Note.Text = book is null
             ? "Only the title is needed. The rest can wait."
-            : "Only changes your copy of this book";
+            : "Changes this book for everyone who uses Bookshelf on this computer.";
         Explainer.Visibility = book is null ? Visibility.Collapsed : Visibility.Visible;
         foreach (var (box, field) in Fields)
         {
@@ -67,14 +69,14 @@ public sealed partial class BookFormDialog : ContentDialog
 
     internal static async Task<BookInfo?> AddAsync(BookForm start)
     {
-        var dialog = new BookFormDialog(null, start);
+        var dialog = new BookFormDialog("", null, start);
         await DialogHost.ShowAsync(dialog);
         return dialog.Saved;
     }
 
-    internal static async Task<BookInfo?> EditAsync(BookInfo book)
+    internal static async Task<BookInfo?> EditAsync(string userId, BookInfo book)
     {
-        var dialog = new BookFormDialog(book, BookForm.From(book));
+        var dialog = new BookFormDialog(userId, book, BookForm.From(book));
         await DialogHost.ShowAsync(dialog);
         return dialog.Saved;
     }
@@ -102,7 +104,7 @@ public sealed partial class BookFormDialog : ContentDialog
             var edit = form.ToEdit(_cover);
             var journal = MainWindow.Instance.Session.Journal;
             Saved = _book is { } book
-                ? await journal.EditBookAsync(book.Id, edit)
+                ? await journal.EditBookAsync(_userId, book.Id, edit)
                 : await journal.AddBookAsync(edit);
         }
         catch (CoreException ex)

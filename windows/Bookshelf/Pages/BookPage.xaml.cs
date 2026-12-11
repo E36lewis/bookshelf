@@ -56,8 +56,8 @@ public sealed partial class BookPage : BookshelfPage
 
         Description.Text = book.Description ?? "";
         About.Visibility = string.IsNullOrWhiteSpace(book.Description) ? Visibility.Collapsed : Visibility.Visible;
-        DescriptionCredit.Text = BookText.WikipediaCredit;
-        DescriptionCredit.Visibility = BookText.CreditsWikipedia(book) ? Visibility.Visible : Visibility.Collapsed;
+        DescriptionCredit.Text = book.DescriptionCredit ?? "";
+        DescriptionCredit.Visibility = book.DescriptionCredit is null ? Visibility.Collapsed : Visibility.Visible;
         _ = ShowProvenanceAsync(book);
 
         ShowDates(entry);
@@ -68,24 +68,28 @@ public sealed partial class BookPage : BookshelfPage
     {
         Pills.Children.Clear();
         Pills.Children.Add(SourcePills.From(book.Source));
-        if (book.IsEdited) Pills.Children.Add(SourcePills.Edited());
-        var line = "";
+        SetText(ChangedLine, null);
+        var viewer = Session.Profile?.Id ?? "";
+        string? pill = null;
+        string? line = null;
         try
         {
-            line = await JournalService.EditedLineAsync(book, Session.Settings?.DateFormat ?? DateFormat.Long);
+            pill = await JournalService.EditedPillAsync(book, viewer);
+            line = await JournalService.EditedLineAsync(book, viewer, Session.Settings?.DateFormat ?? DateFormat.Long);
         }
         catch (CoreException ex)
         {
             StartupLog.Step($"No edited line: {ex.UserMessage()}");
         }
         if (!ReferenceEquals(_entry?.Book, book)) return;
+        if (pill is not null) Pills.Children.Add(SourcePills.Edited(pill));
         SetText(ChangedLine, line);
     }
 
     private async void OnEditDetails(object sender, RoutedEventArgs e)
     {
-        if (_entry is not { } entry) return;
-        if (await BookFormDialog.EditAsync(entry.Book) is null) return;
+        if (_entry is not { } entry || Session.Profile is not { } profile) return;
+        if (await BookFormDialog.EditAsync(profile.Id, entry.Book) is null) return;
         await ReloadAsync("Details saved");
     }
 

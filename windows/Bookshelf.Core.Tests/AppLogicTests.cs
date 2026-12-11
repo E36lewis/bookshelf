@@ -72,10 +72,19 @@ public sealed class AppLogicTests : IDisposable
         Assert.Equal(new[] { BookField.Publisher, BookField.PageCount }, edited.EditedFields);
         Assert.Equal(272L, edited.PageCount);
         Assert.Equal(BookSource.OpenLibrary, edited.Source);
-        Assert.StartsWith("You changed: publisher, pages · ", await JournalService.EditedLineAsync(edited, DateFormat.Long));
+        Assert.Equal("Edited by you", piranesi.EditedWords);
+        Assert.Null(edited.DescriptionCredit);
+        Assert.Equal("Edited by you", await JournalService.EditedPillAsync(edited, demo.Avery.Id));
+        Assert.Equal("Edited by Avery", await JournalService.EditedPillAsync(edited, demo.Sam.Id));
+        Assert.StartsWith("You changed: publisher, pages · ",
+            await JournalService.EditedLineAsync(edited, demo.Avery.Id, DateFormat.Long));
+        Assert.StartsWith("Avery changed: publisher, pages · ",
+            await JournalService.EditedLineAsync(edited, demo.Sam.Id, DateFormat.Long));
+        Assert.Null(dune.EditedWords);
 
         var middlemarch = finished.Rows.OfType<ShelfRow.Entry>().Single(e => e.Item.Title == "Middlemarch").Item;
-        Assert.True(BookText.CreditsWikipedia(await journal.BookAsync(middlemarch.BookId)));
+        Assert.Equal("Description from Wikipedia (CC BY-SA)",
+            (await journal.BookAsync(middlemarch.BookId)).DescriptionCredit);
 
         var sam = await journal.SettingsAsync(demo.Sam.Id);
         Assert.Equal(Theme.Dark, sam.Theme);
@@ -166,7 +175,7 @@ public sealed class AppLogicTests : IDisposable
 
     private static BookInfo Book() => new(
         "b", "Dune", null, null, null, "Ace", "Sand, and the people of it.", "1965", 412, null,
-        BookSource.OpenLibrary, false, [], null);
+        BookSource.OpenLibrary, false, [], null, null, null, null);
 
     private static BookSearch Searched(SearchResult[] results, params (BookSource Source, SourceState State)[] states) =>
         new(results, states.Select(s => new SourceStatus(s.Source, s.State)).ToArray(), true);
@@ -221,12 +230,6 @@ public sealed class AppLogicTests : IDisposable
     public void BookWords()
     {
         var book = Book();
-        Assert.False(BookText.CreditsWikipedia(book));
-        var fromInventaire = book with { Source = BookSource.Inventaire };
-        Assert.True(BookText.CreditsWikipedia(fromInventaire));
-        Assert.False(BookText.CreditsWikipedia(fromInventaire with { EditedFields = [BookField.Description], IsEdited = true }));
-        Assert.False(BookText.CreditsWikipedia(fromInventaire with { Description = " " }));
-
         Assert.Equal("Year", BookText.Label(BookField.PublishedDate));
         Assert.Equal("About", BookText.Label(BookField.Description));
         Assert.Equal("Title", BookText.FormLabel(BookField.Title, book));

@@ -182,7 +182,9 @@ public sealed class JournalServiceTests : IDisposable
         Assert.Equal(BookSource.AddedByHand, added.Source);
         Assert.False(added.IsEdited);
         Assert.Equal("Added by hand", BookshelfFfiMethods.BookSourcePill(added.Source));
-        Assert.Equal("", await JournalService.EditedLineAsync(added, DateFormat.Long));
+        Assert.Null(await JournalService.EditedLineAsync(added, avery.Id, DateFormat.Long));
+        Assert.Null(await JournalService.EditedPillAsync(added, avery.Id));
+        Assert.Null(added.DescriptionCredit);
         await journal.AddToShelfAsync(avery.Id, added.Id, Shelf.Reading);
 
         var refused = await Assert.ThrowsAsync<CoreException.Invalid>(
@@ -191,15 +193,18 @@ public sealed class JournalServiceTests : IDisposable
 
         var saved = await journal.SaveSearchResultAsync(avery.Id, OfflineBook("/works/OL3W", "Dune"));
         Assert.Equal("From Open Library", BookshelfFfiMethods.BookSourcePill(saved.Source));
-        var same = await journal.EditBookAsync(saved.Id, BookForm.From(saved).ToEdit(new CoverChange.Keep()));
+        var same = await journal.EditBookAsync(avery.Id, saved.Id, BookForm.From(saved).ToEdit(new CoverChange.Keep()));
         Assert.False(same.IsEdited);
         var edited = await journal.EditBookAsync(
-            saved.Id, (BookForm.From(saved) with { Title = "Dune (Ace)" }).ToEdit(new CoverChange.Keep()));
+            avery.Id, saved.Id, (BookForm.From(saved) with { Title = "Dune (Ace)" }).ToEdit(new CoverChange.Keep()));
         Assert.True(edited.IsEdited);
         Assert.Equal(new[] { BookField.Title }, edited.EditedFields);
         Assert.NotNull(edited.EditedAtMs);
         Assert.Equal("Dune (Ace)", (await journal.BookAsync(saved.Id)).Title);
-        Assert.StartsWith("You changed: title · ", await JournalService.EditedLineAsync(edited, DateFormat.Long));
+        Assert.Equal(avery.Id, edited.EditedBy);
+        Assert.StartsWith("You changed: title · ", await JournalService.EditedLineAsync(edited, avery.Id, DateFormat.Long));
+        var sam = await journal.CreateProfileAsync("Sam");
+        Assert.Equal("Edited by Avery", await JournalService.EditedPillAsync(edited, sam.Id));
 
         var shelf = await journal.ShelfAsync(avery.Id, Shelf.Reading);
         Assert.False(Assert.IsType<ShelfRow.Entry>(shelf.Rows[0]).Item.IsEdited);
