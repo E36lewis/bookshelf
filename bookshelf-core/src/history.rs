@@ -157,9 +157,9 @@ pub fn editors_from(ids: &[Option<String>], names: &Names) -> Option<Editors> {
             who.push(editor);
         }
     }
-    match (ids.len(), who.len()) {
-        (0, _) => None,
-        (1, _) => who.pop().map(Editors::One),
+    match who.len() {
+        0 => None,
+        1 => who.pop().map(Editors::One),
         _ => Some(Editors::Many(who)),
     }
 }

@@ -168,18 +168,24 @@ Fields and the "edited" note:
 - `book_field_label`: a field's name in a sentence, lowercase except
   "ISBN": "title", "year", "pages", "cover".
 - Books are shared by every profile, so an edit shows for all of them,
-  and the words name whose it is. Both functions below take the
-  `BookInfo` and the id of the profile looking at it
-  (`viewer_user_id`): the profile that made the edits reads "you",
-  another reads that profile's name (`edited_by_name`), and when no
-  profile is named (it was deleted, or the edits were made before
-  journals recorded who) the words name nobody.
+  and the words name whose it is. Each edited detail belongs to whoever
+  changed it last, so a book can have several editors
+  (`BookInfo::editors`). Both functions below take the `BookInfo` and
+  the id of the profile looking at it (`viewer_user_id`): that profile
+  reads "you", another reads that profile's name, and a profile that
+  isn't named (it was deleted) reads as nobody, or "someone" beside
+  others.
+- `editor`: the private helper behind both. It turns the book's
+  `editors` into the core's `Editors`: `One` when there is one editor,
+  `Many` (each person once, the most recent first) when there are more.
+  `None` when nothing is edited.
 - `edited_pill`: the book's pill: "Edited by you", "Edited by Sam",
-  "Edited". `None` when nothing is edited.
+  "Edited", or "Multiple editors". `None` when nothing is edited.
 - `edited_line`: the book page's note on the edits, from the book's
   `edited_fields` and `edited_at_ms`: "You changed: title, cover · Dec
-  10, 2026", "Sam changed: …", "Changed: …". The date is written as the
-  profile writes dates, on the local day (`utc_offset_minutes`, as for
+  10, 2026", "Sam changed: …", "Sam and you changed: …", "Changed: …".
+  The date is the last hand edit's, written as the profile writes
+  dates, on the local day (`utc_offset_minutes`, as for
   `Journal::shelf`). `None` when nothing is edited. A bad offset is an
   error even then.
 
@@ -254,35 +260,48 @@ Update from a source:
   (worth a row with a tick box: the source has a value and it differs;
   show only these), `edited` (the book's value is an edit, by this
   profile or another, so ticking it replaces that edit: warn; it was
-  called `edited_by_you` before books named their editor), and `ticked`
+  called `edited_by_you` before books named their editor), `ticked`
   (whether its box starts ticked: the book has nothing there and it
-  isn't an edit; an edit never starts ticked).
+  isn't an edit; an edit never starts ticked), and `editor` (whose edit
+  this field is, for the profile that asked: whoever changed it last;
+  `None` when it isn't an edit). Each row has its own editor, so one
+  comparison can name several people. `editor` defaults to `None`, so
+  older app code still builds.
 - `BookComparison`: the book next to a source's best match: `book_id`,
   `source`, `found_title` (the match's title and subtitle, "Halo: New
   Blood", to say which book was found), `fields` (every field in form
   order), `has_changes` (whether any field is offered; if not, the book
-  already says everything the source does),
+  already says everything the source does), and
   `incoming_cover_thumbnail_url` (a small version of the source's cover
-  for the cover row; pass it to `Journal::search_thumbnail`), and
-  `editor` (whose edits the book's are, for the profile that asked;
-  `None` when nothing is edited, which includes a book added by hand).
-- `EditedBy`: who made a book's edits, as one profile sees it: `You`,
-  `Named { name }` (another profile), or `Someone` (no profile named: a
-  profile since deleted, or edits made before journals recorded who).
-  The core's `Editor`.
+  for the cover row; pass it to `Journal::search_thumbnail`). It no
+  longer has one `editor` for the whole book: read each field's.
+- `EditedBy`: who made an edit, as one profile sees it: `You`,
+  `Named { name }` (another profile), or `Someone` (no profile named:
+  one since deleted). The core's `Editor`.
+- `ReplacedEdit`: one ticked field that is an edit: its `name` as the
+  app shows it ("Cover") and `who` made it (the row's `editor`).
 - The words for the comparison, written by the core so every app says
-  the same (pass `comparison.editor`):
+  the same, from each row's `editor`:
   - `edit_mark`: the mark on an edited row: "✎ Your edit", "✎ Sam’s
     edit", "✎ Edited".
-  - `replace_warning`: the warning, given the names of the ticked
-    fields that are edits (from `edits_among`, named as the app shows
-    them): "This replaces 2 of Sam’s edits: Cover, Title." `None` when
-    there are none.
-  - `replace_button`: the apply button, for how many fields are ticked
-    and how many of those are edits: "Use 3 ticked", "Replace my edit
-    and use 2", "Nothing ticked".
-  - `replace_tail`: the sentence after the warning: "What Sam wrote
-    there will be gone, though you can always edit it again."
+  - `replace_warning`: the warning, given a `ReplacedEdit` for each
+    ticked field that is an edit (from `edits_among`): "This replaces 2
+    of Sam’s edits: Cover, Title.", or "This replaces 2 edits by you and
+    Sam: Title, Publisher." when the edits are by different people.
+    `None` when there are none.
+  - `replace_button`: the apply button, given the editor of each ticked
+    edit (one per edit, so the list's length is how many are replaced)
+    and how many fields are ticked: "Use 3 ticked", "Replace my edit
+    and use 2", "Replace 2 edits and use 3" (by different people),
+    "Nothing ticked".
+  - `replace_tail`: the sentence after the warning, for the same list of
+    editors: "What Sam wrote there will be gone, though you can always
+    edit it again." Different people read "What was written…".
+- `HistoryLine`: one line of a book's history, from
+  `Journal::book_history`: `text` ("Sam changed author, cover", "You
+  took cover from Inventaire", "You added this book by hand"), `day`
+  (the local day, as the profile writes dates) and `at_ms` (when, for
+  sorting or grouping).
 - `SourceMatch`: a source's best match, kept whole inside the core
   between showing the comparison and applying it, so what's applied is
   exactly what was shown. Get one from `Journal::find_source_match`.
@@ -397,8 +416,9 @@ Profiles:
   email.
 - `delete_profile`: deletes a profile with its settings and entries.
   Books stay, since other profiles may have them, and so do the
-  profile's edits to them, which then name nobody ("Edited"). There's no
-  undo, so the apps ask first.
+  profile's edits to them and their history, which then name nobody
+  ("Edited", "Someone changed…"). There's no undo, so the apps ask
+  first.
 
 Settings:
 
@@ -413,7 +433,8 @@ Shelves and entries:
   entry's "day 12" counts from `today`, and an Eventually entry's "Added"
   date is the day it was added at that offset. Each edited book's pill
   words (`ShelfEntry::edited_words`) are worked out under the lock, for
-  this profile; the rows are laid out after the lock is let go.
+  this profile, from the edit history (`history::book_editors`); the
+  rows are laid out after the lock is let go.
 - `entry`: one entry with its book, for the book page and the writing
   page.
 - `existing_entry`: the profile's latest entry for a book, if it has one:
@@ -483,13 +504,16 @@ Book sources:
 Editing a book:
 
 - `book`: one saved book, as it is now. Every call that hands out a
-  `BookInfo` also looks up the editing profile's name, under the lock.
+  `BookInfo` also reads, under the lock, who last changed each edited
+  field (from the edit history) and those profiles' names.
 - `edit_book`: saves the edit form for a profile (`user_id`, the profile
   making the edit). Each field that differs from the book becomes an edit
-  (`BookInfo::edited_fields`), dated now, the book names this profile as
-  its editor (`edited_by`), and nothing fetched later replaces it on its
-  own. There is one editor per book: the last profile to edit any field
-  is named for all of them. Saving the form unchanged changes nothing.
+  (`BookInfo::edited_fields`), dated now, and nothing fetched later
+  replaces it on its own. The edit history records this profile and the
+  fields it changed, so those fields name this profile, and fields it
+  didn't touch keep naming whoever changed them before. A book whose
+  edits are by more than one profile reads "Multiple editors". Saving
+  the form unchanged changes nothing and records nothing.
   The whole edit is refused (`Invalid`, with a sentence to show) for a
   blank title, a field that's too long, a page count outside 1 to
   100,000, an ISBN without 10 or 13 digits, or a cover that isn't a
@@ -498,31 +522,42 @@ Editing a book:
   every profile, with the editor's name for the others. A description
   typed here never carries Wikipedia's credit. A picked cover file is
   read, checked and copied in without the lock.
-- `add_book`: adds a book by hand, with the same fields, checks and cover
-  rules as `edit_book` (a title is required). Its source is
-  `AddedByHand` (the pill reads "Added by hand", with no marker), with an
-  id of its own. Every field is the user's own, so it isn't shown as
-  edited (`edited_fields` is empty). "Update from a source…" works for it,
-  by its ISBN or its title and author, and never ticks what the user
-  entered. Add it to a shelf with `add_to_shelf`.
+- `add_book(user_id, edit)`: adds a book by hand for a profile, with the
+  same fields, checks and cover rules as `edit_book` (a title is
+  required). Its source is `AddedByHand` (the pill reads "Added by
+  hand", with no marker), with an id of its own. Every field is the
+  user's own, so it isn't shown as edited (`edited_fields` is empty).
+  The edit history records that this profile added it. "Update from a
+  source…" works for it, by its ISBN or its title and author, and never
+  ticks what the user entered: those fields count as edits by whoever
+  added them, until a source's value replaces them. Add it to a shelf
+  with `add_to_shelf`.
 - `find_source_match`: "Update from a source…", step one: a source's best
   match for a saved book (one added by hand too), compared field by
-  field. From the book's own source the match is looked up by its id;
-  otherwise, or if that finds nothing, by its ISBN, then its title and
-  author (all any source but Open Library is ever sent). `None` if the
-  source has no match. `AddedByHand` is no source, so it's `Invalid`. The
-  comparison's `editor` is worked out for `user_id`, so the words say
-  "your" or the other profile's name. The network calls are made without
-  the lock; call it off the UI thread.
+  field (the core's `compare_for`). From the book's own source the match
+  is looked up by its id; otherwise, or if that finds nothing, by its
+  ISBN, then its title and author (all any source but Open Library is
+  ever sent). `None` if the source has no match. `AddedByHand` is no
+  source, so it's `Invalid`. Each field's `editor` is worked out for
+  `user_id`, so the words say "your" or the other profile's name. The
+  network calls are made without the lock; call it off the UI thread.
 - `apply_source_match`: step two: takes exactly the ticked fields from
-  the match and returns the book as saved. A field taken stops being an
-  edit (warn first with `SourceMatch::edits_among`); once no edit is
-  left, the book names no editor. A description taken keeps where it
+  the match and returns the book as saved. The edit history records
+  `user_id` as the profile that took them, and from which source. A
+  field taken stops being an edit (warn first with
+  `SourceMatch::edits_among`); once no edit is left, the book has no
+  editors. A description taken keeps where it
   came from, so it carries Wikipedia's credit only if it is Wikipedia's.
   The book's source and id stay as they were. A ticked cover is
   downloaded first, without the lock; if it can't be had, nothing is
   applied and the error says why. If the database step fails after the
   download, the downloaded file is deleted again.
+- `book_history`: a book's edit history for a profile (`user_id`, so
+  its own changes read "You"), newest first, as `HistoryLine`s: every
+  hand edit, update from a source and add by hand, with who and which
+  fields. Days are written in `date_format` on the local day
+  (`utc_offset_minutes`). A deleted profile's changes read "Someone".
+  Edits made before journals kept a history show as one line per book.
 
 Data:
 
@@ -586,9 +621,12 @@ folder that goes away pausing backups, export never overwriting), and
 issue #43 (every book knowing its source, hand edits showing everywhere,
 a source match ticking gaps and applying only what was picked, the
 sources listed with notes and markers, picking sources per profile, a
-search in the background reporting each source, adding a book by hand,
-and another profile's edit naming them on the pill, the changed line
-and the shelf card until that profile is deleted, then "Edited").
+search in the background reporting each source, adding a book by hand
+(and its history line), another profile's edit naming them on the pill,
+the changed line and the shelf card until that profile is deleted, then
+"Edited", and two profiles' edits making "Multiple editors" on the pill
+and the shelf card, "Sam and you changed: …", a history newest first,
+and the mixed-editor warning and button).
 
 ## bookshelf-ffi/src/lib.rs
 
@@ -850,12 +888,19 @@ Records:
   detail is a hand edit; `edited_pill` words it), `edited_fields` (in
   form order; nothing fetched later replaces them unless the user picks
   it), `edited_at_ms` (when one was last changed, `None` when nothing is
-  edited; `edited_line` writes both out), `edited_by` (the id of the
-  profile that made the edits; `None` when nothing is edited or no
-  profile is named), `edited_by_name` (that profile's name, for the
-  others' words), and `description_credit` (the line to show under the
-  description, "Description from Wikipedia (CC BY-SA)", only when the
-  text is Wikipedia's; else `None`).
+  edited; `edited_line` writes both out), `editors` (whose the edits
+  are, a `BookEditor` per profile, the most recent first; empty when
+  nothing is edited; it replaces the old `edited_by` and
+  `edited_by_name`), and `description_credit` (the line to show under
+  the description, "Description from Wikipedia (CC BY-SA)", only when
+  the text is Wikipedia's; else `None`).
+  - `load`: fills `editors` from the edit history: for each edited
+    field, the profile that changed it last
+    (`history::current_editor_ids`), with its name looked up.
+- `BookEditor`: one profile whose edits a book has: `user_id` (`None`
+  when that profile was deleted) and `name` (`None` when there is no
+  profile to name). Pass the `BookInfo` to `edited_pill` and
+  `edited_line` rather than wording these yourself.
 - `EntryDetail`: one entry, a profile's reading of a book with what they
   wrote: its id (a "summary" in the database), the profile, the book, the
   start and finish dates, days from start to finish (when both are set),
@@ -874,7 +919,8 @@ Records:
   the search's `query_terms`), whether any detail is a hand edit (the
   card's pencil badge), and `edited_words` (the same words as
   `edited_pill`, for the profile whose shelf it is: "Edited by you",
-  "Edited by Sam", "Edited"; `None` when nothing is edited).
+  "Edited by Sam", "Edited", "Multiple editors"; `None` when nothing is
+  edited).
 - `SaveResult`: the word count of what was saved, for the status line.
 - `BackupStatus`: the backup folder (absolute), whether the user chose
   it, whether it's there right now (a chosen folder on an unplugged drive

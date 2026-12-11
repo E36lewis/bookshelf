@@ -175,7 +175,7 @@ fn editor(book: &BookInfo, viewer_user_id: &str) -> Option<Editors> {
             who.push(editor);
         }
     }
-    Some(if book.editors.len() > 1 {
+    Some(if who.len() > 1 {
         Editors::Many(who)
     } else {
         Editors::One(who.pop().unwrap_or(Editor::Someone))

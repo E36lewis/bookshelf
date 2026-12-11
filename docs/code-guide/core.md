@@ -279,15 +279,23 @@ Opens the journal database and keeps its schema up to date.
      (`open_library,crossref`; see `Provider::key`). Empty means the usual
      ones.
   8. Which profile made a book's edits: `edited_by`, a profile id, or
-     empty when none is recorded (edits made before this step, or by a
-     profile since deleted). Book details are shared
-     by every profile, so the others are told whose edit it is. It is
-     plain text, not a foreign key, so `models::delete_user` clears it
-     itself.
+     empty when none is recorded. One editor per book: the last profile
+     to edit any field. Step 10 moved these ids into the edit history
+     and dropped the column.
   9. Where a book's description came from: `description_from`, a
      provider number (see `Provider::as_stored`), or empty when it came
      from the book's own source. Only text from Wikipedia (through
      Inventaire) carries a credit, so the credit needs to know.
+  10. The edit history, `book_changes` (see `history.rs`): one row per
+      hand edit, update from a source, or book added by hand, with the
+      book, the profile, the kind of change, the source (for an update),
+      the fields and the time. `user_id` is plain text, not a foreign
+      key, so `models::delete_user` blanks it itself; rows go when their
+      book does. Every book that had edits gets one row for them, as an
+      edit by its `edited_by` profile, at its `edited_at` time (or
+      `updated_at` when that is missing). Then `books.edited_by` is
+      dropped. `edited_fields` and `edited_at` stay: they still say which
+      details are edits now; the history says whose.
 - `checkpoint`: folds the write-ahead log back into the main file and
   empties it. Call it when the app quits. A leftover log would otherwise
   be replayed onto whatever file sits at the same path next time, such as
@@ -299,8 +307,10 @@ Opens the journal database and keeps its schema up to date.
   so it is refused with `Error::NewerJournal`. Each step runs in its own
   transaction together with the version bump.
 
-Tests cover: a journal from a newer version is refused, and a checkpoint
-empties the log.
+Tests cover: a journal from a newer version is refused, an edit made
+before the history moves into it (with its profile, fields and time; a
+book with no edits gets no row, and the edited book still reads as
+edited), and a checkpoint empties the log.
 
 ## bookshelf-core/src/dnb.rs
 
@@ -327,11 +337,14 @@ hand, and "Update from a source…" (comparing a book with a source's best
 match and taking the fields the user picks).
 
 The key idea: each field the user changes is remembered
-(`books.edited_fields`), with the time of the last change
-(`books.edited_at`) and the profile that made it (`books.edited_by`).
-Books are shared by every profile, so an edit shows for all of them, and
-the others are told whose it is. There is one editor per book, not per
-field: the last profile to edit any field is named for all of them.
+(`books.edited_fields`), with the time of the last hand edit
+(`books.edited_at`). Who changed what is kept in the edit history (see
+`history.rs`): every hand edit, update from a source and book added by
+hand writes a row with the profile and the fields, in the same
+transaction as the change. Books are shared by every profile, so an
+edit shows for all of them, and each edited field names whoever changed
+it last. When the book's edits are by more than one profile, the book
+reads "Multiple editors".
 **Nothing fetched later replaces an edited field on its own.**
 Refreshes and cover downloads skip edited fields (see
 `models::update_book_details` and `models::set_cover_path`), and a
@@ -362,32 +375,39 @@ Hand edits:
   on one line) and refuses what's too long, a page count that isn't one,
   and an ISBN without 10 or 13 digits.
 - `edit_book`: saves one profile's changes (`editor` is the profile's
-  id). Each field that differs is marked as an edit, with the time, and
-  the book's `edited_by` becomes this profile. A new cover image is
-  checked and saved under a new name, so no app shows the old one from a
-  cache. A changed description is marked as typed by hand
+  id). Each field that differs is marked as an edit and `edited_at`
+  moves to now. A history row (`ChangeKind::Edited`) records the profile
+  and exactly the fields this save changed, so a field this profile
+  didn't touch keeps naming whoever changed it before. A new cover image
+  is checked and saved under a new name, so no app shows the old one
+  from a cache. A changed description is marked as typed by hand
   (`description_from`), so it never carries Wikipedia's credit. Saving
-  the form unchanged (or with only extra spacing) changes nothing, and
-  doesn't make this profile the editor.
+  the form unchanged (or with only extra spacing) changes nothing and
+  writes no history.
   It is built from two steps, for callers that hold a database lock (the
   FFI):
   - `prepare_edit`: the file step. Checks the edit and stores a new
     cover under its new name.
-  - `save_edit`: the database step. If the save fails, the new cover
-    file is deleted; if it succeeds, the old cover file is.
-- `add_book`: adds a book by hand from what the user entered (the same
-  fields and checks as the edit form, cover included). Its source is
-  "Added by hand" (`Provider::ByHand`) with a new id of its own, so it's
-  never mistaken for a source's book. It isn't marked as edited, because
-  nothing was changed: every field is the user's own anyway (`compare`
-  treats it that way). Two books with the same details are two books.
-  Again two steps: `prepare_new_book` (checks, picks the id, stores the
-  cover) and `save_new_book` (if it fails, the cover file is deleted).
-  Bad details are refused whole: no book, no file.
+  - `save_edit`: the database step (it takes the profile id too). If the
+    save fails, the new cover file is deleted; if it succeeds, the old
+    cover file is.
+- `add_book`: adds a book by hand for a profile (`editor`) from what the
+  user entered (the same fields and checks as the edit form, cover
+  included). Its source is "Added by hand" (`Provider::ByHand`) with a
+  new id of its own, so it's never mistaken for a source's book. It isn't
+  marked as edited, because nothing was changed: every field is the
+  user's own anyway (`compare` treats it that way). A history row
+  (`ChangeKind::AddedByHand`) names the profile and the fields it was
+  given (the cover counts when there is one). Two books with the same
+  details are two books. Again two steps: `prepare_new_book` (checks,
+  picks the id, stores the cover) and `save_new_book` (writes the book
+  and its history row in one transaction; if that fails, the cover file
+  is deleted). Bad details are refused whole: no book, no file.
 - `write`: writes a book's details, and where the description came
-  from. A user edit stamps `edited_at` now and sets `edited_by` to the
-  editing profile. Otherwise (`apply_match`) both are kept while any
-  field is still an edit, and cleared when none is.
+  from. It doesn't write the history; its callers do. Its `stamp` flag
+  decides `edited_at`: a hand edit stamps it now (`true`); `apply_match`
+  keeps it as it was (`false`). Either way it is cleared once no field is
+  an edit.
 
 Update from a source:
 
@@ -396,20 +416,33 @@ Update from a source:
   the source has (for the cover, the image's URL). `same` means both say
   the same (ignoring spacing, and an ISBN's form). `offered` means the
   source has a value and it differs. `edited` means the book's value is
-  an edit (by any profile). `ticked` means the box starts ticked:
-  offered, the book has nothing there, and it isn't an edit. **An edit
-  is never ticked for the user.** Whose edit it is comes from
-  `models::book_editor`; `present.rs` words the warning and the button
-  with it.
-- `compare`: the book next to a source's match, field by field, in `ALL`
-  order. Two covers are the same when they have the same URL, or neither
-  side has one. A book's cover counts as empty without a file, even if it
-  has a URL. A book added by hand counts as all the user's own, though
-  it names no editor (it has no `edited_fields`, so `book_editor` gives
-  none).
-- `apply_match`: takes exactly the fields the user picked, and only
-  those the source has a value for. A field taken is no longer an edit
-  (and taking the last one clears `edited_at` and `edited_by`). A
+  an edit (by any profile). `editor` says whose, as a `models::Editor`
+  for the profile looking: the profile of the newest history row that
+  touched this field (`history::latest_for`). It is `None` when the field
+  isn't an edit. `ticked` means the box starts ticked: offered, the book
+  has nothing there, and it isn't an edit. **An edit is never ticked for
+  the user.** Each field has its own editor, so one comparison can name
+  several people; `present.rs` words the warning and the button from the
+  editors of the ticked edits.
+- `compare(book, candidate, changes, names)`: the book next to a
+  source's match, field by field, in `ALL` order. `changes` is the
+  book's history (`history::changes`) and `names` turns its profile ids
+  into editors for the profile looking (`history::Names`). Two covers are
+  the same when they have the same URL, or neither side has one. A
+  book's cover counts as empty without a file, even if it has a URL.
+- `compare_for(conn, book, candidate, viewer)`: loads the history and
+  the names for `viewer`, then calls `compare`. This is what the apps
+  use.
+- A book added by hand: each detail it has counts as an edit (the
+  user's own words, never ticked) unless a source replaced it since
+  (`history::by_hand_edit`). Its editor is whoever added or last edited
+  that detail. A book added before the history existed has no rows, so
+  all its details count as edits, by "someone".
+- `apply_match`: takes, for a profile (`editor`), exactly the fields the
+  user picked, and only those the source has a value for. A field taken
+  is no longer an edit (and taking the last one clears `edited_at`). A
+  history row (`ChangeKind::Updated`, with the match's source) records
+  the profile and the fields actually taken; nothing taken, no row. A
   description taken keeps where it came from (the match's
   `description_source`). A picked cover must
   already be downloaded to a file (the network step,
@@ -426,8 +459,10 @@ ISBN helpers:
 - Comparing text only tidies the spacing: "Dune" and "DUNE" differ.
 
 Tests cover: stored field names, which changes count as edits, refused
-edits, cover replacement and removal, books added by hand, refreshes
-never replacing edits, comparisons (gaps ticked, edits never ticked),
+edits, cover replacement and removal, books added by hand (what the user
+entered counts as edited in a comparison; an empty detail is ticked),
+refreshes never replacing edits, comparisons through `compare_for` (gaps
+ticked, edits never ticked),
 the Wikipedia credit following the description (taken from Inventaire it
 has one; rewritten by hand or taken from a library it has none), and
 applying exactly the picked fields.
@@ -526,6 +561,75 @@ ISBN is only digits (and maybe an X), so it is safe in a path.
 
 Tests use HathiTrust's real answers (December 2026): a 1962 maths book,
 and an ISBN it doesn't have.
+
+## bookshelf-core/src/history.rs
+
+A book's edit history: who changed which details, how, and when. Books
+are shared by every profile, so the history is what lets each edited
+detail name whoever changed it last, and a book changed by two people
+read "Multiple editors".
+
+The history is the `book_changes` table (migration 10, see `db.rs`). A
+row is written, in the same transaction as the change, for:
+
+- a hand edit (`edits::edit_book`), with the fields that changed,
+- an update from a source (`edits::apply_match`), with the fields taken,
+- a book added by hand (`edits::add_book`), with the fields it was given.
+
+Refreshes and cover downloads write no rows: they never touch an edited
+field. Neither does saving the edit form unchanged, or applying a match
+that takes nothing.
+
+Edits made before the history existed were moved into it by migration
+10: one "edited" row per book, with the profile, fields and time the
+book had then. That is all that was ever known about them.
+
+A row keeps its profile's id as plain text. When the profile is deleted,
+`models::delete_user` blanks it, and the row then reads as "someone".
+
+- `ChangeKind`: what a row records: `Edited` (a hand edit),
+  `Updated(provider)` (fields taken from that source by "Update from a
+  source…") or `AddedByHand`. It is stored as a number in `kind` (0, 1,
+  2), with the source's number in `provider` for an update. **Never
+  change these numbers**: journals keep them. Anything unknown reads as
+  `Edited`.
+  - `by_a_person`: an edit or an add by hand is someone's own words; an
+    update is the source's.
+- `BookChange`: one row: the profile (`None` once it's deleted), the
+  kind, the fields (an `edits::EditedFields`) and the time.
+- `record`: writes a row, dated now.
+- `changes`: a book's rows, newest first. They are ordered by row id,
+  not by time, so two changes in the same instant (or after the clock
+  was set back) still come in the order they were made.
+- `latest_for`: the newest row that touched a field: whoever changed it
+  last.
+- `by_hand_edit`: whether a field's value is someone's own words: the
+  newest row that touched it is an edit or an add by hand, or no row
+  touched it at all. `edits::compare` uses it for books added by hand.
+- `Names`: profile ids as `models::Editor`s, for the profile looking
+  (the viewer). The viewer's own id is `You`, another profile is `Named`
+  (with its name), and a blank id or a profile that's gone is `Someone`.
+  `load` looks up each profile in the rows once; `editor` gives the
+  `Editor` for one id.
+- `current_editor_ids`: whose the book's edits are now: for each field
+  in `edited_fields`, the profile of the newest row that touched it. Each
+  profile is listed once, the one with the most recent change first. An
+  edited field that no row touched counts as a blank id.
+- `editors_from`: those ids as a `models::Editors` for the viewer:
+  `None` for no ids, `One` for one, `Many` for more.
+- `book_editors`: a book's `Editors` for a viewer, read from the
+  database. `None` when nothing is edited. This is what the pill, the
+  shelf card and `present::edited_line` name. A book added by hand has no
+  `edited_fields` until someone edits it, so it has no editors.
+- `HistoryEntry` / `book_history`: a book's whole history for a viewer,
+  newest first, each row with its `Editor`. `present::change_line` and
+  `present::change_day` turn it into words.
+
+Tests cover: one editor, then two ("Multiple editors", the most recent
+first), a detail belonging to whoever changed it last, a deleted profile
+reading as `Someone` with its rows kept, and a history listing an update
+from a source and an add by hand, newest first (the field taken from the
+source is no longer a hand edit; the fields added still are).
 
 ## bookshelf-core/src/html_to_markdown.rs
 
@@ -942,16 +1046,19 @@ Profiles (`users` table):
 - `validate_email`: blank means no email. Otherwise it must look like an
   address and use only characters that are safe inside an HTTP header.
 - `delete_user`: removes the profile, its settings and its summaries.
-  Books stay, as other profiles may use them. Their edits stay too, but
-  the books it edited no longer name it (`edited_by` is cleared in the
-  same transaction), so they read "Edited" from then on.
-- `Editor`: who made a book's edits, as one profile sees it: `You`,
-  `Named` (another profile, by name) or `Someone` (nobody recorded, or a
-  profile since deleted). `pill` gives the book's pill: "Edited by you",
-  "Edited by Sam", "Edited". `present.rs` words the rest with it.
-- `book_editor`: a book's `Editor` for the profile looking at it
-  (`viewer_id`), or `None` when nothing is edited. An `edited_by` that
-  names no profile any more reads as `Someone`.
+  Books stay, as other profiles may use them. Their edits and their
+  history stay too, but no longer name it: its rows in `book_changes`
+  are blanked in the same transaction, so they read "Edited" and
+  "someone" from then on.
+- `Editor`: who made an edit, as one profile sees it: `You`, `Named`
+  (another profile, by name) or `Someone` (nobody recorded, or a profile
+  since deleted). `pill` gives the pill for a book one profile edited:
+  "Edited by you", "Edited by Sam", "Edited". `present.rs` words the rest
+  with it. `history::Names` makes them.
+- `Editors`: whose a book's edits are: `One` (every edited detail was
+  last changed by the same profile) or `Many` (more than one, the most
+  recent first). `pill` gives the One's pill, or "Multiple editors".
+  `history::book_editors` works it out.
 
 App settings (`app_settings` table):
 
@@ -1000,10 +1107,11 @@ Books (`books` table):
 - `WIKIPEDIA_CREDIT`: "Description from Wikipedia (CC BY-SA)".
   Inventaire's descriptions are the opening of a Wikipedia article, and
   Wikipedia's licence asks for the credit.
-- `Book`: a saved book. `edited_fields`, `edited_at` and `edited_by` are
-  the hand edits and the profile that made them (see `edits.rs`):
-  nothing fetched later replaces them unless the user picks it. `source`
-  says where its details came from.
+- `Book`: a saved book. `edited` (`edited_fields` in the table) and
+  `edited_at` are the hand edits and when the last one was made (see
+  `edits.rs`): nothing fetched later replaces them unless the user picks
+  it. Who made them is in the edit history (`history.rs`), not on the
+  book. `source` says where its details came from.
   - `description_source`: where the description came from: the stored
     `description_from`, else the book's own source.
   - `description_credit`: the credit to show under the description:
@@ -1251,26 +1359,48 @@ drawing them is left to each app.
   was made, as `tz` sees it, so a late-evening entry isn't dated
   tomorrow. The line follows the shelf it's shown on, not the dates.
 - `edited_line`: the book page's note on a book's edits, naming whose
-  they are (a `models::Editor`): "You changed: title, cover · Dec 10,
-  2026", "Sam changed: …", or "Changed: …" when no profile is named.
-  Dated the local day of the last change. Empty when there are none.
+  they are (a `models::Editors`): "You changed: title, cover · Dec 10,
+  2026", "Sam changed: …", "Sam and you changed: …", "You, Ann and
+  someone changed: …", or "Changed: …" when the one editor isn't named.
+  Dated the local day of the last hand edit (`edited_at`). Empty when
+  there are none.
 
-"Update from a source…" names whose edit a field is, with the same
-`Editor` (the profile that made it sees "your"; others see the name):
+The book's history (from `history::book_history`), one line per change:
+
+- `change_line`: what one change did: "Sam changed author, cover", "You
+  took cover from Inventaire", "Someone added this book by hand".
+- `change_day`: the local day of a change, written as the profile writes
+  dates ("Dec 10, 2026").
+
+Private helpers for these words: `person` ("you", the name, or
+"someone"), `people` (several people, each once, as "Sam and you" or
+"You, Ann and someone"), `capitalized` (the first letter uppercase, for
+the start of a sentence), `distinct` (each editor once, in order) and
+`only_one` (the editor, when every edit is by the same one).
+
+"Update from a source…" names whose edit each field is, with the
+`Editor` from its `edits::FieldComparison` (the profile that made it
+sees "your"; others see the name). Several fields can have different
+editors:
 
 - `edit_mark`: the mark on an edited field's row: "✎ Your edit", "✎
   Sam’s edit", "✎ Edited".
 - `replace_warning`: the warning when ticked fields would replace edits,
-  given their names: "This replaces your edit: Cover.", "This replaces
-  2 of Sam’s edits: Cover, Title.", "This replaces 2 edits: …". `None`
+  given each one's name and editor: "This replaces your edit: Cover.",
+  "This replaces 2 of Sam’s edits: Cover, Title.", "This replaces 2
+  edits: …" (by nobody named), or, when the edits are by different
+  people, "This replaces 2 edits by Ann and Sam: Title, Author." `None`
   when nothing would be replaced.
-- `replace_button`: the apply button for `ticked` fields of which
-  `replaced` are edits: "Nothing ticked", "Use 3 ticked", "Replace my
-  edit and use 2", "Replace Sam’s edits and use 3", "Replace the edits
-  and use 3".
-- `replace_tail`: the sentence after the warning: "What you wrote there
-  will be gone, though you can always edit it again." Others read "What
-  Sam wrote…" or "What was written…".
+- `replace_button(who, ticked)`: the apply button. `who` holds the
+  editor of each ticked edit, one per edit, so its length is how many
+  edits are replaced: "Nothing ticked", "Use 3 ticked", "Replace my edit
+  and use 2", "Replace Sam’s edits and use 3", "Replace the edits and
+  use 3", or "Replace 2 edits and use 3" when they're by different
+  people.
+- `replace_tail(who)`: the sentence after the warning, for the same
+  list: "What you wrote there will be gone, though you can always edit
+  it again." One other profile reads "What Sam wrote…"; nobody named, or
+  different people, read "What was written…".
 - `excerpt`: a plain-text taste of the summary: Markdown marks removed
   (only bold, italic, strike, code and link marks; the rest stays as
   typed), whitespace flattened, cut at 160 characters (characters, not
@@ -1294,8 +1424,10 @@ drawing them is left to each app.
   order, even inside a longer word. Words, not phrases.
 
 Tests cover each of these, including days across a year end, a start
-date still to come, an entry with no finished date, and the edit words
-for you, another profile and no one.
+date still to come, an entry with no finished date, the edit words for
+you, another profile, no one and several people ("Multiple editors",
+"Sam and you changed"), the history lines, and the update words when
+the ticked edits are by different people.
 
 ## bookshelf-core/src/render.rs
 
@@ -1380,7 +1512,7 @@ steps of each job:
   cover.
 - A cover: `missing_cover_url`, `download_cover`, then `record_cover`.
 - Update from a source: `models::get_book`, `Sources::best_match`,
-  `edits::compare`; then, with the fields the user picked,
+  `edits::compare_for`; then, with the fields the user picked,
   `download_new_cover` (if the cover is one of them) and
   `edits::apply_match`.
 
@@ -1410,7 +1542,10 @@ the combined functions, which run the same steps in order.
   as they are.
 - `find_update` / `apply_update`: "Update from a source…", first half
   (the source's best match, compared field by field; `None` if no match)
-  and second half (take the fields the user picked).
+  and second half (take the fields the user picked). `find_update` takes
+  the profile looking (`viewer`), so each edited field names its editor
+  for them. `apply_update` takes the profile applying (`editor`), which
+  the history records.
 - `bulk_cover_url`: the URL to try in a bulk download. It asks for a 404
   on a missing cover (`?default=false`) instead of a 1x1 placeholder.
 - `fetch_missing_covers`: downloads covers for every book with a cover
@@ -1909,16 +2044,16 @@ builds wrote, not values written by the code under test.
 
 - `FORMAT_1`: Bookshelf's first journal format (user_version 1), frozen.
 - `a_journal_in_the_first_format_is_migrated_and_reads_the_same`: a v1
-  journal is migrated to the newest format (9): migrations 2 and 3 ran
+  journal is migrated to the newest format (10): migrations 2 and 3 ran
   on the old settings row, migration 6 makes an older book an Open
   Library book with nothing edited, migration 7 makes the profile search
-  the usual sources, migration 8 leaves the book with no editor, entries
-  are listed newest first by the stored text, and opening again changes
-  nothing.
+  the usual sources, migration 10 gives the unedited book no history,
+  entries are listed newest first by the stored text, and opening again
+  changes nothing.
 - `a_migrated_journal_keeps_edits_and_sources`: a migrated journal's
-  books can be edited by hand (the edit names the profile that made
-  it), and an Inventaire book can be saved beside an Open Library one
-  with the same id; both last.
+  books can be edited by hand (the edit lands in the history, with the
+  profile that made it and the field it changed), and an Inventaire book
+  can be saved beside an Open Library one with the same id; both last.
 - `dates_and_times_are_written_as_before`: written through the models as
   the apps save them, times still read "YYYY-MM-DD HH:MM:SS[.fraction]
   +00:00".
