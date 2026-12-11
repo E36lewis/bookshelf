@@ -126,8 +126,8 @@ public actor JournalWorker {
         try journal.addBook(edit: edit)
     }
 
-    public func editBook(_ bookId: String, _ edit: BookEdit) throws -> BookInfo {
-        try journal.editBook(bookId: bookId, edit: edit)
+    public func editBook(_ bookId: String, _ edit: BookEdit, for userId: String) throws -> BookInfo {
+        try journal.editBook(userId: userId, bookId: bookId, edit: edit)
     }
 
     public func searchSources(for userId: String) throws -> [BookSource] {

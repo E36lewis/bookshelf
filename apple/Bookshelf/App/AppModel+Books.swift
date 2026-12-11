@@ -46,8 +46,8 @@ extension AppModel {
     }
 
     func saveDetails(_ edit: BookEdit, of book: BookInfo) async throws {
-        guard let worker else { return }
-        let saved = try await worker.editBook(book.id, edit)
+        guard let worker, let profile else { return }
+        let saved = try await worker.editBook(book.id, edit, for: profile.id)
         await bookChanged(announcing: "Saved your changes to “\(saved.title)”")
     }
 
@@ -64,7 +64,8 @@ extension AppModel {
         guard let worker, let profile else { return }
         let saved: BookInfo
         if options.journal == .demo {
-            saved = try await worker.editBook(book.id, DemoJournal.applying(update.comparison, fields: fields, to: book))
+            let edit = DemoJournal.applying(update.comparison, fields: fields, to: book)
+            saved = try await worker.editBook(book.id, edit, for: profile.id)
         } else {
             saved = try await worker.applySourceMatch(update, fields: fields, for: profile.id)
         }

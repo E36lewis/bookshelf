@@ -169,7 +169,7 @@ struct ShelfGrid: View {
                 hasher.combine(entry.excerpt)
                 hasher.combine(entry.emptyNote)
                 hasher.combine(entry.coverPath)
-                hasher.combine(entry.isEdited)
+                hasher.combine(entry.editedWords)
             }
         }
         return hasher.finalize()
@@ -393,8 +393,8 @@ struct EntryCard: View {
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
             .overlay(alignment: .topTrailing) {
-                if entry.isEdited {
-                    EditedBadge()
+                if let words = entry.editedWords {
+                    EditedBadge(text: words)
                         .offset(x: 6, y: -6)
                         .accessibilityIdentifier("entry.edited.\(entry.title)")
                 }
@@ -433,7 +433,7 @@ struct EntryCard: View {
     private var accessibilityText: String {
         var parts = [entry.title]
         if let author = entry.author, !author.isEmpty { parts.append("By \(author)") }
-        if entry.isEdited { parts.append(Wording.editedByYou) }
+        if let words = entry.editedWords { parts.append(words) }
         if !entry.meta.isEmpty { parts.append(entry.meta) }
         if !entry.excerpt.isEmpty {
             parts.append(entry.excerpt)

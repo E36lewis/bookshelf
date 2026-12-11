@@ -186,16 +186,10 @@ struct EditDetailsSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Edit Details")
-                    .font(Typeface.title(model.headingFont, size: 24))
-                    .foregroundStyle(Palette.ink)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer()
-                Text("Only changes your copy of this book")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Color.quietText)
-            }
+            Text("Edit Details")
+                .font(Typeface.title(model.headingFont, size: 24))
+                .foregroundStyle(Palette.ink)
+                .accessibilityAddTraits(.isHeader)
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     BookFormFields(form: $form, cover: $cover, coverPath: book.coverPath, edited: book.editedFields)

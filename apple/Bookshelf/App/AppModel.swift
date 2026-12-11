@@ -58,7 +58,7 @@ final class AppModel {
     private(set) var entry: EntryDetail?
     private(set) var summaryBlocks: [Block] = []
     private(set) var summaryPrompts = ""
-    private(set) var editNote = ""
+    private(set) var edited = EditedWords.unedited
     private(set) var page: Page = .shelves
     private(set) var writer: WritingSession?
     var focusMode = false
@@ -366,7 +366,7 @@ final class AppModel {
             selectedEntryID = id
             entry = nil
             summaryBlocks = []
-            editNote = ""
+            edited = .unedited
         }
         page = .book
         Task { await loadEntry(id) }
@@ -376,23 +376,23 @@ final class AppModel {
         selectedEntryID = nil
         entry = nil
         summaryBlocks = []
-        editNote = ""
+        edited = .unedited
         lastRemoval = nil
     }
 
     func loadEntry(_ id: String) async {
-        guard let worker else { return }
+        guard let worker, let profile else { return }
         do {
             let loaded = try await worker.entry(id)
             let blocks = await JournalWorker.blocks(for: loaded.body)
             let prompts = await JournalWorker.writingPrompts(for: loaded.shelf)
-            let note = await JournalWorker.editNote(
-                for: loaded.book, format: settings?.dateFormat ?? .long, calendar: calendar)
+            let words = await JournalWorker.editedWords(
+                for: loaded.book, viewer: profile.id, format: settings?.dateFormat ?? .long, calendar: calendar)
             guard selectedEntryID == id else { return }
             entry = loaded
             summaryBlocks = blocks
             summaryPrompts = prompts
-            editNote = note
+            edited = words
         } catch {
             guard selectedEntryID == id else { return }
             show(error, title: "Couldn't open this book")
