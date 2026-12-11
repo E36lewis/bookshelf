@@ -146,14 +146,20 @@ impl Journal {
         validate::id(&user_id)?;
         let today = validate::date(&today)?;
         let tz = validate::utc_offset(utc_offset_minutes)?;
-        let (entries, date_format) = {
+        let (entries, date_format, edited_words) = {
             let conn = self.conn();
             let date_format = models::get_settings(&conn, &user_id)?.date_format;
             let entries = models::list_summaries(&conn, &user_id, shelf.into())?;
-            (entries, date_format)
+            let mut edited_words = std::collections::HashMap::new();
+            for entry in &entries {
+                if let Some(who) = models::book_editor(&conn, &entry.book, &user_id)? {
+                    edited_words.insert(entry.book.id.clone(), who.pill());
+                }
+            }
+            (entries, date_format, edited_words)
         };
         let view = present::shelf_view(&entries, shelf.into(), &date_format, today, &tz);
-        Ok(ShelfView::new(view, &self.paths))
+        Ok(ShelfView::new(view, &self.paths, &edited_words))
     }
 
     pub fn entry(&self, summary_id: String) -> Result<EntryDetail> {

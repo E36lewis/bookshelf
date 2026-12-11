@@ -446,6 +446,7 @@ pub struct ShelfView {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, uniffi::Enum)]
+#[allow(clippy::large_enum_variant)]
 pub enum ShelfRow {
     YearHeading {
         year: i32,
@@ -469,10 +470,15 @@ pub struct ShelfEntry {
     pub empty_note: Option<String>,
     pub haystack: String,
     pub is_edited: bool,
+    pub edited_words: Option<String>,
 }
 
 impl ShelfView {
-    pub(crate) fn new(view: bookshelf_core::present::ShelfView<'_>, paths: &AppPaths) -> Self {
+    pub(crate) fn new(
+        view: bookshelf_core::present::ShelfView<'_>,
+        paths: &AppPaths,
+        edited_words: &std::collections::HashMap<String, String>,
+    ) -> Self {
         use bookshelf_core::present::ShelfRow as Row;
         let rows = view
             .rows
@@ -497,6 +503,7 @@ impl ShelfView {
                             empty_note: e.empty_note.map(str::to_owned),
                             haystack: e.haystack,
                             is_edited: !book.edited.is_empty(),
+                            edited_words: edited_words.get(&book.id).cloned(),
                         },
                     }
                 }

@@ -5829,7 +5829,8 @@ public record ShelfEntry (
     string Excerpt, 
     string? EmptyNote, 
     string Haystack, 
-    bool IsEdited
+    bool IsEdited, 
+    string? EditedWords
 ) {
 }
 
@@ -5847,7 +5848,8 @@ class FfiConverterTypeShelfEntry: FfiConverterRustBuffer<ShelfEntry> {
             Excerpt: FfiConverterString.INSTANCE.Read(stream),
             EmptyNote: FfiConverterOptionalString.INSTANCE.Read(stream),
             Haystack: FfiConverterString.INSTANCE.Read(stream),
-            IsEdited: FfiConverterBoolean.INSTANCE.Read(stream)
+            IsEdited: FfiConverterBoolean.INSTANCE.Read(stream),
+            EditedWords: FfiConverterOptionalString.INSTANCE.Read(stream)
         );
     }
 
@@ -5862,7 +5864,8 @@ class FfiConverterTypeShelfEntry: FfiConverterRustBuffer<ShelfEntry> {
             + FfiConverterString.INSTANCE.AllocationSize(value.Excerpt)
             + FfiConverterOptionalString.INSTANCE.AllocationSize(value.EmptyNote)
             + FfiConverterString.INSTANCE.AllocationSize(value.Haystack)
-            + FfiConverterBoolean.INSTANCE.AllocationSize(value.IsEdited);
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.IsEdited)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.EditedWords);
     }
 
     public override void Write(ShelfEntry value, BigEndianStream stream) {
@@ -5876,6 +5879,7 @@ class FfiConverterTypeShelfEntry: FfiConverterRustBuffer<ShelfEntry> {
             FfiConverterOptionalString.INSTANCE.Write(value.EmptyNote, stream);
             FfiConverterString.INSTANCE.Write(value.Haystack, stream);
             FfiConverterBoolean.INSTANCE.Write(value.IsEdited, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.EditedWords, stream);
     }
 }
 

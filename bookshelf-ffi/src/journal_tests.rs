@@ -1420,7 +1420,12 @@ fn another_profiles_edit_names_them_until_they_are_gone() {
         .unwrap();
     assert!(line.starts_with("Sam changed: publisher · "), "{line}");
 
+    let card = entries(&f.shelf(Shelf::Reading))[0].clone();
+    assert_eq!(card.edited_words.as_deref(), Some("Edited by Sam"));
+
     f.journal.delete_profile(sam.id.clone()).unwrap();
+    let card = entries(&f.shelf(Shelf::Reading))[0].clone();
+    assert_eq!(card.edited_words.as_deref(), Some("Edited"));
     let orphan = f.journal.entry(summary).unwrap().book;
     assert_eq!(orphan.edited_by, None);
     assert_eq!(

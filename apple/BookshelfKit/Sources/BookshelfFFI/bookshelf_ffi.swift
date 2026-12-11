@@ -2943,10 +2943,11 @@ public struct ShelfEntry: Equatable, Hashable {
     public var emptyNote: String?
     public var haystack: String
     public var isEdited: Bool
+    public var editedWords: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(summaryId: String, bookId: String, title: String, author: String?, coverPath: String?, meta: String, excerpt: String, emptyNote: String?, haystack: String, isEdited: Bool) {
+    public init(summaryId: String, bookId: String, title: String, author: String?, coverPath: String?, meta: String, excerpt: String, emptyNote: String?, haystack: String, isEdited: Bool, editedWords: String?) {
         self.summaryId = summaryId
         self.bookId = bookId
         self.title = title
@@ -2957,6 +2958,7 @@ public struct ShelfEntry: Equatable, Hashable {
         self.emptyNote = emptyNote
         self.haystack = haystack
         self.isEdited = isEdited
+        self.editedWords = editedWords
     }
 
     
@@ -2984,7 +2986,8 @@ public struct FfiConverterTypeShelfEntry: FfiConverterRustBuffer {
                 excerpt: FfiConverterString.read(from: &buf), 
                 emptyNote: FfiConverterOptionString.read(from: &buf), 
                 haystack: FfiConverterString.read(from: &buf), 
-                isEdited: FfiConverterBool.read(from: &buf)
+                isEdited: FfiConverterBool.read(from: &buf), 
+                editedWords: FfiConverterOptionString.read(from: &buf)
         )
     }
 
@@ -2999,6 +3002,7 @@ public struct FfiConverterTypeShelfEntry: FfiConverterRustBuffer {
         FfiConverterOptionString.write(value.emptyNote, into: &buf)
         FfiConverterString.write(value.haystack, into: &buf)
         FfiConverterBool.write(value.isEdited, into: &buf)
+        FfiConverterOptionString.write(value.editedWords, into: &buf)
     }
 }
 
