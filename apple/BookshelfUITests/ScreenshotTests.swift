@@ -246,6 +246,25 @@ final class ScreenshotTests: XCTestCase {
         keep(app, "42-update-replaces-edit", look)
         app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
         XCTAssertTrue(apply.waitForNonExistence(timeout: 5))
+
+        app.descendants(matching: .any)["book.back"].firstMatch.click()
+        let dune = entry(app, "Dune")
+        XCTAssertTrue(dune.waitForExistence(timeout: 5))
+        XCTAssertTrue(dune.label.contains("Multiple editors"), dune.label)
+        dune.click()
+        let shared = app.descendants(matching: .any)["book.edited"].firstMatch
+        XCTAssertTrue(shared.waitForExistence(timeout: 5))
+        XCTAssertTrue(waitFor(shared) { $0 == "Multiple editors" }, shared.label)
+        sleep(1)
+        keep(app, "43-book-multiple-editors", look)
+        shared.click()
+        let done = app.descendants(matching: .any)["history.done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["history.row.1"].firstMatch.waitForExistence(timeout: 5))
+        sleep(1)
+        keep(app, "44-edit-history", look)
+        done.click()
+        XCTAssertTrue(done.waitForNonExistence(timeout: 5))
     }
 
     // MARK: The book grid

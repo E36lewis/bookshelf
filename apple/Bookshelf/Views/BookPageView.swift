@@ -41,12 +41,11 @@ struct BookPageView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
     @State private var aboutOpen = false
-    @State private var editing = false
-    @State private var updating = false
 
     private var book: BookInfo { entry.book }
 
     var body: some View {
+        @Bindable var model = model
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 header
@@ -103,8 +102,11 @@ struct BookPageView: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 Menu {
-                    Button("Edit Details…") { editing = true }
-                    Button("Update from a Source…") { updating = true }
+                    Button("Edit Details…") { model.bookSheet = .editDetails }
+                    Button("Update from a Source…") { model.bookSheet = .update }
+                    if book.isEdited {
+                        Button("Edit History…") { model.bookSheet = .history }
+                    }
                     Divider()
                     Button("Read It Again") { model.readAgain() }
                     Divider()
@@ -123,11 +125,12 @@ struct BookPageView: View {
             }
         }
         .frame(minWidth: 600, minHeight: 480)
-        .sheet(isPresented: $editing) {
-            EditDetailsSheet(book: book)
-        }
-        .sheet(isPresented: $updating) {
-            UpdateFromSourceSheet(book: book)
+        .sheet(item: $model.bookSheet) { sheet in
+            switch sheet {
+            case .editDetails: EditDetailsSheet(book: book)
+            case .update: UpdateFromSourceSheet(book: book)
+            case .history: EditHistorySheet(book: book)
+            }
         }
     }
 
@@ -166,8 +169,22 @@ struct BookPageView: View {
                     SourcePill(text: model.words.pill(book.source), marker: model.words.marker(book.source))
                         .accessibilityIdentifier("book.source")
                     if let pill = model.edited.pill {
-                        EditedPill(text: pill)
+                        if book.editors.count > 1 {
+                            Button {
+                                model.bookSheet = .history
+                            } label: {
+                                EditedPill(text: pill)
+                                    .contentShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .help("Show the edit history")
+                            .accessibilityLabel(pill)
+                            .accessibilityHint("Shows the edit history")
                             .accessibilityIdentifier("book.edited")
+                        } else {
+                            EditedPill(text: pill)
+                                .accessibilityIdentifier("book.edited")
+                        }
                     }
                 }
                 .padding(.top, 6)

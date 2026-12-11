@@ -451,11 +451,9 @@ public struct BookForm: Equatable, Sendable {
 
 public struct UpdateTicks: Equatable, Sendable {
     public let rows: [FieldComparison]
-    public let editor: EditedBy
     public private(set) var ticked: Set<BookField>
 
     public init(_ comparison: BookComparison) {
-        editor = comparison.editor ?? .someone
         rows = comparison.fields.filter { $0.offered || ($0.same && !($0.current ?? "").isEmpty) }
         ticked = Set(comparison.fields.filter { $0.offered && $0.ticked }.map(\.field))
     }
@@ -477,24 +475,36 @@ public struct UpdateTicks: Equatable, Sendable {
         rows.map(\.field).filter { ticked.contains($0) }
     }
 
+    private var replacedRows: [FieldComparison] {
+        rows.filter { $0.edited && ticked.contains($0.field) }
+    }
+
     public var replacedEdits: [BookField] {
-        rows.filter { $0.edited && ticked.contains($0.field) }.map(\.field)
+        replacedRows.map(\.field)
+    }
+
+    public var replacedEditors: [EditedBy] {
+        replacedRows.map(Self.editor)
     }
 
     public func warning(_ words: BookWords) -> String? {
-        replaceWarning(who: editor, names: replacedEdits.map { words.fieldName($0) })
+        replaceWarning(edits: replacedRows.map { ReplacedEdit(name: words.fieldName($0.field), who: Self.editor($0)) })
     }
 
     public var buttonTitle: String {
-        replaceButton(who: editor, ticked: UInt32(ticked.count), replaced: UInt32(replacedEdits.count))
+        replaceButton(who: replacedEditors, ticked: UInt32(ticked.count))
     }
 
-    public var mark: String {
-        editMark(who: editor)
+    public func mark(_ row: FieldComparison) -> String {
+        editMark(who: Self.editor(row))
     }
 
     public var tail: String {
-        replaceTail(who: editor)
+        replaceTail(who: replacedEditors)
+    }
+
+    private static func editor(_ row: FieldComparison) -> EditedBy {
+        row.editor ?? .someone
     }
 }
 

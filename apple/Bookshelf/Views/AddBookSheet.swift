@@ -50,6 +50,7 @@ struct AddBookSheet: View {
         .task { await loadSources() }
         .task(id: key) { await run(key) }
         .onChange(of: trimmed) { _, _ in oneOff = nil }
+        .onChange(of: by) { _, _ in oneOff = nil }
         .onChange(of: chosenSources) { _, _ in
             oneOff = nil
             if everyTime { saveEveryTime(true) }

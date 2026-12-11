@@ -122,8 +122,8 @@ public actor JournalWorker {
         try journal.book(bookId: bookId)
     }
 
-    public func addBook(_ edit: BookEdit) throws -> BookInfo {
-        try journal.addBook(edit: edit)
+    public func addBook(_ edit: BookEdit, for userId: String) throws -> BookInfo {
+        try journal.addBook(userId: userId, edit: edit)
     }
 
     public func editBook(_ bookId: String, _ edit: BookEdit, for userId: String) throws -> BookInfo {
@@ -190,6 +190,17 @@ public actor JournalWorker {
         let journal = journal
         return try await Self.inBackground {
             try journal.applySourceMatch(userId: userId, matched: match, fields: fields)
+        }
+    }
+
+    public nonisolated func history(
+        of bookId: String, for userId: String, format: DateFormat, on date: Date = Date(),
+        calendar: Calendar = .current
+    ) async throws -> [HistoryLine] {
+        let journal = journal
+        let offset = JournalDate.utcOffsetMinutes(at: date, calendar: calendar)
+        return try await Self.inBackground {
+            try journal.bookHistory(userId: userId, bookId: bookId, dateFormat: format, utcOffsetMinutes: offset)
         }
     }
 

@@ -10,7 +10,7 @@ struct TextMenuItems: View {
         let prefs = model.writingPreferences
         Button("Search Your Shelves") { model.focusSearch() }
             .keyboardShortcut(writing ? nil : model.shortcut(MenuShortcuts.search))
-            .disabled(model.phase != .ready || writing || model.page == .writer || model.isAddingBook)
+            .disabled(model.phase != .ready || writing || model.page == .writer || model.hasOpenSheet)
         Menu("Find") {
             Button("Find…") { model.find(.showFindInterface) }
                 .keyboardShortcut(writing ? KeyboardShortcut("f", modifiers: .command) : nil)

@@ -92,8 +92,8 @@ final class PresentationTests: XCTestCase {
         let book = BookInfo(
             id: "b", title: "Dune", subtitle: nil, author: "Frank Herbert", isbn: nil, publisher: "Ace",
             description: nil, publishedDate: "1965", pageCount: 412, coverPath: nil,
-            source: .openLibrary, isEdited: false, editedFields: [], editedAtMs: nil, editedBy: nil,
-            editedByName: nil, descriptionCredit: nil)
+            source: .openLibrary, isEdited: false, editedFields: [], editedAtMs: nil, editors: [],
+            descriptionCredit: nil)
         XCTAssertEqual(Wording.bookFacts(book), "Ace · 1965 · 412 pages")
         var bare = book
         bare.publisher = nil
@@ -112,24 +112,29 @@ final class PresentationTests: XCTestCase {
         XCTAssertTrue(Wording.backup(away, format: .long).hasPrefix("That folder isn't available"))
     }
 
+    private let avery = BookEditor(userId: "u1", name: "Avery")
+    private let sam = BookEditor(userId: "u2", name: "Sam")
+    private let gone = BookEditor(userId: "u3", name: nil)
+
     private func dune(
-        source: BookSource = .openLibrary, edited: [BookField] = [], by editor: String? = nil, named name: String? = nil
+        source: BookSource = .openLibrary, edited: [BookField] = [], by editors: [BookEditor] = []
     ) -> BookInfo {
         BookInfo(
             id: "b", title: "Dune", subtitle: nil, author: "Frank Herbert", isbn: nil, publisher: "Ace",
             description: "Sand.", publishedDate: "1965", pageCount: 412, coverPath: nil, source: source,
             isEdited: !edited.isEmpty, editedFields: edited, editedAtMs: edited.isEmpty ? nil : 1_765_000_000_000,
-            editedBy: editor, editedByName: name, descriptionCredit: nil)
+            editors: editors, descriptionCredit: nil)
     }
 
     private func row(
-        _ field: BookField, _ current: String?, _ incoming: String?, yours: Bool = false
+        _ field: BookField, _ current: String?, _ incoming: String?, by editor: EditedBy? = nil
     ) -> FieldComparison {
         let same = current == incoming
         let offered = incoming != nil && !same
+        let edited = editor != nil
         return FieldComparison(
             field: field, current: current, incoming: incoming, same: same, offered: offered,
-            edited: yours, ticked: offered && current == nil && !yours)
+            edited: edited, ticked: offered && current == nil && !edited, editor: editor)
     }
 
     func testTheSourcesWordsComeFromTheCore() {
@@ -206,28 +211,40 @@ final class PresentationTests: XCTestCase {
 
     func testTheEditedWordsNameWhoEdited() async {
         let mine = await JournalWorker.editedWords(
-            for: dune(edited: [.publisher], by: "u1", named: "Avery"), viewer: "u1", format: .long)
+            for: dune(edited: [.publisher], by: [avery]), viewer: "u1", format: .long)
         XCTAssertEqual(mine.pill, "Edited by you")
         XCTAssertTrue(mine.line?.hasPrefix("You changed: publisher · ") ?? false, mine.line ?? "nil")
 
         let sams = await JournalWorker.editedWords(
-            for: dune(edited: [.publisher], by: "u2", named: "Sam"), viewer: "u1", format: .long)
+            for: dune(edited: [.publisher], by: [sam]), viewer: "u1", format: .long)
         XCTAssertEqual(sams.pill, "Edited by Sam")
         XCTAssertTrue(sams.line?.hasPrefix("Sam changed: publisher · ") ?? false, sams.line ?? "nil")
 
-        let gone = await JournalWorker.editedWords(
-            for: dune(edited: [.publisher], by: "u3"), viewer: "u1", format: .long)
-        XCTAssertEqual(gone.pill, "Edited")
-        XCTAssertTrue(gone.line?.hasPrefix("Changed: publisher · ") ?? false, gone.line ?? "nil")
+        let someones = await JournalWorker.editedWords(
+            for: dune(edited: [.publisher], by: [gone]), viewer: "u1", format: .long)
+        XCTAssertEqual(someones.pill, "Edited")
+        XCTAssertTrue(someones.line?.hasPrefix("Changed: publisher · ") ?? false, someones.line ?? "nil")
+
+        let shared = await JournalWorker.editedWords(
+            for: dune(edited: [.title, .publisher], by: [sam, avery]), viewer: "u1", format: .long)
+        XCTAssertEqual(shared.pill, "Multiple editors")
+        XCTAssertTrue(
+            shared.line?.hasPrefix("Sam and you changed: title, publisher · ") ?? false, shared.line ?? "nil")
 
         let plain = await JournalWorker.editedWords(for: dune(), viewer: "u1", format: .long)
         XCTAssertEqual(plain, .unedited)
 
-        XCTAssertEqual(DemoJournal.editor(of: dune(edited: [.title], by: "u1", named: "Avery"), viewer: "u1"), .you)
+        XCTAssertEqual(DemoJournal.editor(of: dune(edited: [.title], by: [avery]), field: .title, viewer: "u1"), .you)
         XCTAssertEqual(
-            DemoJournal.editor(of: dune(edited: [.title], by: "u2", named: "Sam"), viewer: "u1"), .named(name: "Sam"))
-        XCTAssertEqual(DemoJournal.editor(of: dune(edited: [.title], by: "u3"), viewer: "u1"), .someone)
-        XCTAssertNil(DemoJournal.editor(of: dune(), viewer: "u1"))
+            DemoJournal.editor(of: dune(edited: [.title], by: [sam]), field: .title, viewer: "u1"), .named(name: "Sam"))
+        XCTAssertEqual(DemoJournal.editor(of: dune(edited: [.title], by: [gone]), field: .title, viewer: "u1"), .someone)
+        XCTAssertEqual(DemoJournal.editor(of: dune(), field: .title, viewer: "u1"), .someone)
+
+        let both = dune(edited: [.publisher, .isbn], by: [sam, avery])
+        XCTAssertEqual(DemoJournal.editor(of: both, field: .publisher, viewer: "u1"), .you)
+        XCTAssertEqual(DemoJournal.editor(of: both, field: .isbn, viewer: "u1"), .named(name: "Sam"))
+        XCTAssertEqual(DemoJournal.editor(of: both, field: .isbn, viewer: "u2"), .you)
+        XCTAssertEqual(DemoJournal.editor(of: both, field: .title, viewer: "u1"), .named(name: "Sam"))
     }
 
     func testTheFormBecomesAnEdit() {
@@ -262,15 +279,15 @@ final class PresentationTests: XCTestCase {
         let words = BookWords.fromCore()
         let comparison = BookComparison(
             bookId: "b", source: .inventaire, foundTitle: "Piranesi", fields: [
-                row(.title, "Piranesi", "Piranesi: A Novel", yours: true),
+                row(.title, "Piranesi", "Piranesi: A Novel", by: .you),
                 row(.subtitle, nil, nil),
                 row(.author, "Susanna Clarke", "Susanna Clarke"),
                 row(.publisher, "Bloomsbury", "Bloomsbury Publishing USA"),
                 row(.pageCount, nil, "272"),
-                row(.cover, "/covers/a.jpg", "https://inventaire.io/img/entities/x", yours: true),
-            ], hasChanges: true, incomingCoverThumbnailUrl: nil, editor: .you)
+                row(.cover, "/covers/a.jpg", "https://inventaire.io/img/entities/x", by: .you),
+            ], hasChanges: true, incomingCoverThumbnailUrl: nil)
         var ticks = UpdateTicks(comparison)
-        XCTAssertEqual(ticks.mark, "✎ Your edit")
+        XCTAssertEqual(ticks.mark(comparison.fields[0]), "✎ Your edit")
         XCTAssertEqual(ticks.rows.map(\.field), [.title, .author, .publisher, .pageCount, .cover])
         XCTAssertEqual(ticks.fields, [.pageCount])
         XCTAssertNil(ticks.warning(words))
@@ -279,6 +296,7 @@ final class PresentationTests: XCTestCase {
         ticks.set(.cover, on: true)
         XCTAssertEqual(ticks.fields, [.pageCount, .cover])
         XCTAssertEqual(ticks.replacedEdits, [.cover])
+        XCTAssertEqual(ticks.replacedEditors, [.you])
         XCTAssertEqual(ticks.warning(words), "This replaces your edit: Cover.")
         XCTAssertEqual(ticks.buttonTitle, "Replace my edit and use 2")
 
@@ -288,15 +306,29 @@ final class PresentationTests: XCTestCase {
         XCTAssertTrue(ticks.tail.hasPrefix("What you wrote there"))
 
         var sams = comparison
-        sams.editor = .named(name: "Sam")
+        sams.fields[5].editor = .named(name: "Sam")
         var theirs = UpdateTicks(sams)
         theirs.set(.cover, on: true)
-        XCTAssertEqual(theirs.mark, "✎ Sam’s edit")
+        XCTAssertEqual(theirs.mark(sams.fields[5]), "✎ Sam’s edit")
+        XCTAssertEqual(theirs.mark(sams.fields[0]), "✎ Your edit")
         XCTAssertEqual(theirs.warning(words), "This replaces Sam’s edit: Cover.")
         XCTAssertEqual(theirs.buttonTitle, "Replace Sam’s edit and use 2")
         XCTAssertTrue(theirs.tail.hasPrefix("What Sam wrote there"))
-        sams.editor = nil
-        XCTAssertEqual(UpdateTicks(sams).mark, "✎ Edited")
+
+        theirs.set(.title, on: true)
+        XCTAssertEqual(theirs.replacedEditors, [.you, .named(name: "Sam")])
+        XCTAssertEqual(theirs.warning(words), "This replaces 2 edits by you and Sam: Title, Cover.")
+        XCTAssertEqual(theirs.buttonTitle, "Replace 2 edits and use 3")
+        XCTAssertTrue(theirs.tail.hasPrefix("What was written there"))
+
+        sams.fields[5].editor = nil
+        XCTAssertEqual(UpdateTicks(sams).mark(sams.fields[5]), "✎ Edited")
+        XCTAssertEqual(
+            replaceWarning(edits: [
+                ReplacedEdit(name: "Title", who: .named(name: "Ann")),
+                ReplacedEdit(name: "Author", who: .named(name: "Sam")),
+            ]),
+            "This replaces 2 edits by Ann and Sam: Title, Author.")
 
         ticks.set(.author, on: true)
         XCTAssertFalse(ticks.isTicked(.author), "a detail that's the same can't be ticked")

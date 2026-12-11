@@ -302,7 +302,7 @@ struct CompareTable: View {
                     .foregroundStyle(Color.quietText)
             }
             if row.edited {
-                Text(ticks.mark)
+                Text(ticks.mark(row))
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Palette.ink)
             }

@@ -18,11 +18,12 @@ public enum DemoJournal {
         var lastYear: (started: (Int, Int), finished: (Int, Int))? = nil
         var body = ""
         var source: BookSource = .openLibrary
-        var editedPublisher: String? = nil
+        var edits: [BookField: String] = [:]
     }
 
     public static let editedPublisher = "Bloomsbury Publishing"
     public static let demoIsbn = "9780000000002"
+    public static let dunesIsbn = "9780441013593"
 
     @discardableResult
     public static func seed(
@@ -113,7 +114,8 @@ public enum DemoJournal {
             let yours = book.editedFields.contains(field) || (book.source == .addedByHand && current != nil)
             return FieldComparison(
                 field: field, current: current, incoming: incoming, same: same, offered: offered,
-                edited: yours, ticked: offered && current == nil && !yours)
+                edited: yours, ticked: offered && current == nil && !yours,
+                editor: yours ? editor(of: book, field: field, viewer: viewer) : nil)
         }
         let pages = book.pageCount.map { String($0) }
         let fields = [
@@ -129,33 +131,45 @@ public enum DemoJournal {
         ]
         return BookComparison(
             bookId: book.id, source: source, foundTitle: book.title, fields: fields,
-            hasChanges: fields.contains { $0.offered }, incomingCoverThumbnailUrl: nil,
-            editor: editor(of: book, viewer: viewer))
+            hasChanges: fields.contains { $0.offered }, incomingCoverThumbnailUrl: nil)
     }
 
-    static func editor(of book: BookInfo, viewer: String) -> EditedBy? {
-        guard book.isEdited else { return nil }
-        if book.editedBy == viewer { return .you }
-        return book.editedByName.map { .named(name: $0) } ?? .someone
+    static func editor(of book: BookInfo, field: BookField, viewer: String) -> EditedBy {
+        let seeded = seededEditor(of: book.title, field: field)
+        let found = book.editors.first { seeded != nil && $0.name == seeded }
+        guard let editor = found ?? book.editors.first else { return .someone }
+        if editor.userId == viewer { return .you }
+        return editor.name.map { .named(name: $0) } ?? .someone
+    }
+
+    private static func seededEditor(of title: String, field: BookField) -> String? {
+        let seeded: [(name: String, books: [Book])] = [("Avery", averysBooks), ("Sam", samsBooks)]
+        let last = seeded.last { profile in
+            profile.books.contains { book in book.title == title && book.edits[field] != nil }
+        }
+        return last?.name
     }
 
     public static func applying(_ comparison: BookComparison, fields: [BookField], to book: BookInfo) -> BookEdit {
         var form = BookForm(book: book)
         for row in comparison.fields where fields.contains(row.field) {
-            let value = row.incoming ?? ""
-            switch row.field {
-            case .title: form.title = value
-            case .subtitle: form.subtitle = value
-            case .author: form.author = value
-            case .publisher: form.publisher = value
-            case .publishedDate: form.year = value
-            case .pageCount: form.pages = value
-            case .isbn: form.isbn = value
-            case .description: form.about = value
-            case .cover: break
-            }
+            set(row.field, to: row.incoming ?? "", in: &form)
         }
         return form.edit(cover: .keep)
+    }
+
+    private static func set(_ field: BookField, to value: String, in form: inout BookForm) {
+        switch field {
+        case .title: form.title = value
+        case .subtitle: form.subtitle = value
+        case .author: form.author = value
+        case .publisher: form.publisher = value
+        case .publishedDate: form.year = value
+        case .pageCount: form.pages = value
+        case .isbn: form.isbn = value
+        case .description: form.about = value
+        case .cover: break
+        }
     }
 
     private static func add(
@@ -167,9 +181,11 @@ public enum DemoJournal {
             publishedDate: book.year, pageCount: book.pages, coverUrl: nil, thumbnailUrl: nil, coverId: nil,
             editionKey: nil)
         let saved = try await worker.saveSearchResult(result, for: profile.id)
-        if let publisher = book.editedPublisher, saved.publisher != publisher {
-            var form = BookForm(book: saved)
-            form.publisher = publisher
+        var form = BookForm(book: saved)
+        for (field, value) in book.edits {
+            set(field, to: value, in: &form)
+        }
+        if form != BookForm(book: saved) {
             _ = try await worker.editBook(saved.id, form.edit(cover: .keep), for: profile.id)
         }
         let id = try await worker.addToShelf(.eventually, for: profile.id, book: saved.id)
@@ -239,7 +255,7 @@ public enum DemoJournal {
 
                 I'd read it again in winter.
                 """,
-            editedPublisher: DemoJournal.editedPublisher),
+            edits: [.publisher: DemoJournal.editedPublisher]),
         Book(
             key: "/works/DEMO4W", title: "The Remains of the Day", author: "Kazuo Ishiguro", publisher: "Faber & Faber",
             year: "1989", pages: 245,
@@ -268,7 +284,8 @@ public enum DemoJournal {
                 - The danger of **heroes**
 
                 The appendices are worth it. `Spice must flow.`
-                """),
+                """,
+            edits: [.publisher: "Ace Books"]),
         Book(
             key: "/works/DEMO7W", title: "Pride and Prejudice", author: "Jane Austen", publisher: "T. Egerton",
             year: "1813", pages: 279,
@@ -296,6 +313,6 @@ public enum DemoJournal {
             year: "1965", pages: 412,
             about: "On the desert planet Arrakis, the only source of the most valuable substance in the "
                 + "universe, a young heir is drawn into a war for its future.",
-            started: 5),
+            started: 5, edits: [.isbn: DemoJournal.dunesIsbn]),
     ]
 }
