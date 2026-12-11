@@ -324,6 +324,23 @@ button.calendar-day.calendar-today { box-shadow: inset 0 0 0 1.5px @accent_color
   font-weight: 600;
 }
 .source-pill.filled { border-color: @journal_ink; background-color: @journal_ink; color: @journal_card; }
+button.pill-button {
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  border-radius: 999px;
+  background: none;
+  box-shadow: none;
+}
+button.pill-button:hover > .source-pill.filled,
+button.pill-button:focus-visible > .source-pill.filled {
+  background-color: mix(@journal_ink, @journal_card, 0.18);
+  border-color: mix(@journal_ink, @journal_card, 0.18);
+}
+button.pill-button:active > .source-pill.filled {
+  background-color: mix(@journal_ink, @journal_card, 0.3);
+  border-color: mix(@journal_ink, @journal_card, 0.3);
+}
 .source-pill .pill-name { font-weight: 700; }
 .source-pill .pill-state { font-weight: normal; color: @journal_muted; }
 .marker { min-width: 8px; min-height: 8px; }

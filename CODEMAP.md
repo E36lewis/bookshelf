@@ -69,6 +69,7 @@ Rules that cut across files:
 | Add a new book source | client file like `dnb.rs`, a `Provider` value (`models.rs`, append-only number), wire into `sources.rs` `ask`, FFI `BookSource` in `books.rs`, fixtures, then regen bindings |
 | Add a book by hand | `edits.rs` `add_book`; FFI `Journal::add_book` |
 | Edit book details / update from source | `bookshelf-core/src/edits.rs`; FFI `journal.rs` (`edit_book`, `find_source_match`, `apply_source_match`) |
+| Who edited a book / edit history | core `history.rs` (`book_editors`, `book_history`), `present.rs` (`edited_line`, `change_line`, `change_day`); GTK `editor.rs` (pill, ⋮ menu), `history.rs` (dialog) |
 | Profile's "search these every time" | `models.rs` `search_sources`/`set_search_sources` (migration 7); FFI `search_sources`/`set_search_sources` |
 | Covers | `bookshelf-core/src/covers.rs` (download, size caps, user-picked image), `service.rs` |
 | Writing page behaviour (all apps) | core `text/{edit,lists,highlight}.rs`, `writer.rs`; then GTK `bookshelf-app/src/writer.rs` + `format.rs`; Mac `apple/Bookshelf/Writer/*` + `BookshelfKit/Writing/*`; Windows `windows/Bookshelf/WritingBox.cs`, `Writing/*`, `Bookshelf.Core/Editing/*` |
@@ -140,13 +141,14 @@ Rules that cut across files:
 
 | File | What it does |
 |---|---|
-| `main.rs` | app id, `Ctx` shared state (connection, `Sources`, toasts, cover cache), window, profiles page, shelves/home (cards, pencil badge), startup error page, daily backup; `on_thread` (one thread per network job), `sources_for` (profile email to Open Library only) |
-| `search.rs` | Add a Book search page: streams each source's answer (`Search::new` + `ask` per thread), status pills, Advanced search (search by, source cards, "Search these every time"), backups offer, "didn't answer" note, thumbnails by URL (3 at a time), pick → save → choose shelf |
+| `main.rs` | app id, `Ctx` shared state (connection, `Sources`, toasts, cover cache), window, profiles page, shelves/home (cards, pencil badge), startup error page, daily backup; `on_thread` (one thread per network job), `sources_for` (profile email to Open Library only), `weakly` (a widget handler that holds page state weakly, so no widget ↔ state cycle) |
+| `search.rs` | Add a Book search page (state `Rc<Parts>` owned by the page's `hidden` handler; widget handlers use `weakly`): streams each source's answer (`Search::new` + `ask` per thread), status pills, Advanced search (search by, source cards, "Search these every time"), backups offer, "didn't answer" note, thumbnails by URL (3 at a time), pick → save → choose shelf |
 | `book_form.rs` | Edit details / Add the book by hand form (dialog; cover from a file); `edit_book`/`add_book` on a worker thread |
-| `update.rs` | Update details from a source: source chips, compare table with ticks; the edit mark, warning and button come from core `present.rs` for the book's editor; `Finder` injectable for screenshots |
-| `pills.rs` | source pill + marker, "Edited by you/Sam" pill (`edited_pill`), shelf-card pencil badge (`edited_badge`), per-source status pill |
+| `update.rs` | Update details from a source: source chips, compare table with ticks; the edit mark, warning and button come from core `present.rs` for the book's editor; `Finder` injectable for screenshots; state owned by the dialog's `closed` handler, widget handlers use `weakly` |
+| `pills.rs` | source pill + marker, "Edited by you/Sam" pill (`edited_pill`), the clickable "Multiple editors" pill (`edited_pill_button`), shelf-card pencil badge (`edited_badge`), per-source status pill |
+| `history.rs` | Edit history dialog: one row per `book_changes` entry, newest first (core `history::book_history`, `present::change_line`/`change_day`), read on the UI thread like the book page |
 | `wrap.rs` | wrapping layout for pills and chips |
-| `editor.rs` | book page: details, source/edited pills, "You changed" line, Wikipedia credit, ⋮ menu (Edit details…, Update from a source…, Read it again, Remove), dates, summary preview |
+| `editor.rs` | book page: details, source/edited pills ("Multiple editors" opens the edit history), "You changed" line, Wikipedia credit, ⋮ menu (Edit details…, Update from a source…, Edit history… for edited books, Read it again, Remove), dates, summary preview |
 | `writer.rs` | full-screen writing page: dimmed marks, focus mode, caret room (`keep_caret_clear`), autosave; GTK test gated by `BOOKSHELF_GTK_TESTS=1` (CI runs it under xvfb) |
 | `format.rs` | formatting bar + list keys glue to core `text::*` |
 | `markdown.rs` | core blocks → escaped Pango markup |
@@ -156,7 +158,7 @@ Rules that cut across files:
 | `date_picker.rs` | date row with calendar popover |
 | `theme.rs` | applies scheme, accent, fonts live; `style.css`, `palette-{light,dark}.css` |
 | `help.rs` | manual page + shortcuts window |
-| `shots.rs` | debug-only screenshot generator (site/screenshots) |
+| `shots.rs` | debug-only screenshot generator (site/screenshots); Avery edits Piranesi, Sam and Avery both edit Dune ("Multiple editors", edit history) |
 
 ## macOS: apple/
 

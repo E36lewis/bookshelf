@@ -27,9 +27,9 @@ back. The usual path is:
 From the home page you can also open **Add a book** (`search.rs`),
 **Settings** (`settings.rs`) and the **User Manual** (`help.rs`).
 
-Two dialogs open over the book page, from its "⋯" menu: **Edit details**
-(`book_form.rs`, which also adds a book by hand from the search page) and
-**Update from a source** (`update.rs`).
+Three dialogs open over the book page, from its "⋯" menu: **Edit details**
+(`book_form.rs`, which also adds a book by hand from the search page),
+**Update from a source** (`update.rs`) and **Edit history** (`history.rs`).
 
 ### Shared state
 
@@ -55,11 +55,14 @@ the home page. Pages get an `Rc<Ctx>`.
   updates. The GTK code is glue.
 - A book's details (title, author, cover and so on) belong to the book,
   not to a profile, so every profile on the computer sees the same
-  details. When someone edits them, the book remembers which profile did
-  it. The book page and the shelf name them: "Edited by you", "Edited by
-  Sam", or just "Edited" once that profile has been deleted. The core
-  works out who (`models::book_editor`) and the words (`Editor::pill`,
-  `present.rs`).
+  details. Every change is recorded in the core's edit history (the
+  `book_changes` table): who made it, which details, and whether it was a
+  hand edit, an update from a source or a book added by hand. The book
+  page and the shelf name who edited a book: "Edited by you", "Edited by
+  Sam", or just "Edited" once that profile has been deleted, and
+  "Multiple editors" when more than one profile's edits are still in
+  place. The core works out who (`history::book_editors`) and the words
+  (`Editors::pill`, `present.rs`).
 
 ### Threads
 
@@ -88,6 +91,23 @@ You will see `downgrade()` and `upgrade()` everywhere. GTK widgets own
 their signal handlers. If a handler held a strong reference back to its
 own widget (or to the page), neither would ever be freed. So handlers hold
 weak references and check that the widget still exists.
+
+The same goes for a page's own state. The search page and the update
+dialog keep their widgets in one struct, shared as an `Rc`. Handlers on
+those widgets must not hold that `Rc` strongly, or the widgets and the
+state would keep each other alive after the page closes. So:
+
+- One strong reference lives on the page or dialog itself, in a handler
+  of its own (the search page's `hidden`, the update dialog's `closed`).
+  When the page or dialog is freed, that handler goes, and the state with
+  it.
+- Every handler on a widget inside uses `weakly` (in `main.rs`), which
+  holds the state weakly and does nothing once it is gone.
+- A job that is still running (a search, a lookup) may hold the state
+  strongly until it finishes. It is not a cycle: the job ends.
+
+A handler that only needs its own widget takes it from its argument (the
+`btn` in `connect_clicked(move |btn| …)`) instead of holding a clone.
 
 ### Markup gotchas
 
@@ -162,6 +182,9 @@ Shared helpers:
   and hands its result back through a one-shot channel
   (`futures-channel`). It returns `None` if the thread couldn't start or
   the job panicked; callers treat that as a failure.
+- `weakly`: wraps a widget's handler so it holds a page's shared state
+  weakly, and does nothing once the state is gone (see "Weak references"
+  above).
 - `sources_for`: the book sources for one profile. It reads the
   profile's email fresh each time (it may have changed in Settings) and
   gives it to Open Library only, as contact information.
@@ -277,15 +300,21 @@ as a finished page. Writing itself happens on the writing page.
   - "My summary": the summary rendered from Markdown on a card. Clicking
     the card opens the writer. The Read button only shows when there is
     something to read. The Write button says "Edit" once there is text.
+  - When more than one profile's edits are in place, the pill says
+    "Multiple editors" and is a button (`pills::edited_pill_button`): it
+    opens the edit history. With one editor it stays a plain pill.
   - The "⋯" menu has **Edit details…** (`book_form.rs`), **Update from a
-    source…** (`update.rs`), then **Read it again** (a new entry for the
-    same book, started today) and **Remove from my shelf**.
+    source…** (`update.rs`), **Edit history…** (`history.rs`, shown once
+    the book has been edited, whoever did it), then **Read it again** (a
+    new entry for the same book, started today) and **Remove from my
+    shelf**.
   - After an edit or an update, the top of the page and "About this book"
     are redrawn from the saved book (`show_book`), and the page title
     follows. A toast says "Details saved" or "Updated from Inventaire".
   - Remove happens at once, with a way back. The whole entry is kept in
     memory first, so the Undo button on the toast (10 seconds) can put it
-    back exactly as it was.
+    back exactly as it was. The toast names the book by its current title,
+    so a title changed with Edit details shows the new one.
   - Keys: E to write, R to read (only when there is something to read).
   - Coming back from the writer or the reader, the preview is redrawn with
     the latest text.
@@ -522,6 +551,11 @@ saved other choices (`search_sources` in the core).
 - `search_page_from`: builds the page for given sources. It returns
   `Built` (the page, the search field and the Advanced toggle) so the
   screenshot tool can drive it.
+- `Parts`: the page's widgets and search state, shared as `Ui`
+  (`Rc<Parts>`). The page's `hidden` handler holds it; every handler on
+  a widget inside holds it weakly (`weakly`), so a closed page is freed.
+  Hiding the page also drops any answers still on their way and the
+  cached thumbnails.
 - `Source`: the two functions the page calls on worker threads: `ask`
   (one source, one query) and `thumbnail` (a result's cover). Normally
   they go to the core's `Sources`; the screenshot tool swaps in made-up
@@ -653,6 +687,9 @@ ones to take.
   on its own thread with its own database connection.
 - `open_with`: the same, with any lookup function (`Finder`). The
   screenshot tool passes a made-up one.
+- `Parts` (shared as `Ui`): the dialog's widgets, ticks and lookup state.
+  The dialog's `closed` handler holds it; the chips, tick boxes and the
+  button hold it weakly (`weakly`), so a closed dialog is freed.
 - "Compare with": a chip per source. The usual two show; the backups are
   behind "More sources". It starts on the book's own source, or Open
   Library for a book added by hand. Picking a chip looks the book up
@@ -687,6 +724,26 @@ ones to take.
   (`service::apply_update`), closes the dialog and hands the saved book
   to the book page. On failure the error shows in the dialog.
 - `detail_name`: a detail's name with a capital letter ("Year", "ISBN").
+
+## bookshelf-app/src/history.rs
+
+The "Edit history" dialog: every change to a book's details, newest
+first. It opens from the book page's "⋯" menu (Edit history…) and from
+the "Multiple editors" pill.
+
+- `open`: reads the book's history from the core
+  (`history::book_history`, for the viewing profile, so their own changes
+  say "You") and shows the dialog. The read is a small local query, so it
+  runs on the UI thread with the main connection, like the rest of the
+  book page. A failed read shows a sentence instead of the list.
+- `lines`: one line per change, worded by the core: what happened
+  (`present::change_line`: "Sam changed author", "You took cover from
+  Inventaire", "You added this book by hand") and the day, in the
+  profile's date format (`present::change_day`).
+- Each change is a row in a list named "Changes, newest first" for
+  screen readers. The rows can be reached with Tab and the arrow keys.
+  The Close button has the focus when the dialog opens, so Enter or
+  Escape closes it.
 
 ## bookshelf-app/src/settings.rs
 
@@ -777,6 +834,10 @@ the book page, the update dialog and the shelf.
   and none for a book added by hand. Screen readers skip it.
 - `source_pill`: a marker and some words ("From Open Library").
 - `edited_pill`: a filled pill with a pencil ("Edited by you").
+- `edited_pill_button`: the same pill as a flat button, for "Multiple
+  editors". Its tooltip and its name for screen readers say what it does:
+  "Multiple editors. Show the edit history". Hover, keyboard focus and
+  press darken the pill a little (`pill-button` in `style.css`).
 - `edited_badge`: the round pencil badge on a shelf card's cover. The
   editor's words are its tooltip and its name for screen readers.
 - `status_pill`, `state_words`: one source's progress on the search page:
@@ -885,9 +946,9 @@ release builds. How to run it is in `build-and-release.md`.
   nothing.)
 - `STEPS`: the pages shown, in order: profiles, shelf, tabs, search,
   book, settings, dialog, add, results, writer, reader, advanced,
-  backups, edited, badge, edit, update. Each is taken in light and then
-  dark, as `linux-<step>-<theme>.png`. Long pages get several shots
-  (`-1`, `-2`, …):
+  backups, edited, badge, edit, update, editors, history. Each is taken
+  in light and then dark, as `linux-<step>-<theme>.png`. Long pages get
+  several shots (`-1`, `-2`, …):
   - **settings**: a screenful at a time, up to six.
   - **add**: empty, then with stand-in result rows.
   - **tabs**: the keyboard focus on the shelf tabs, first as pills, then
@@ -911,10 +972,17 @@ release builds. How to run it is in `build-and-release.md`.
   - **edit** and **update**: the Edit details form, and the Update from a
     source dialog with every box ticked, so the warning about replacing
     an edit shows. The update uses a made-up lookup (`demo_finder`).
+  - **editors**: the book page for Dune after two profiles changed it
+    (`share_dune`): Sam takes its ISBN from Inventaire and changes the
+    publisher, then Avery changes the page count. The pill says
+    "Multiple editors", and the line "You and Sam changed: …".
+  - **history**: the same page with the Edit history dialog open, opened
+    by clicking that pill.
 - `seed`: the demo journal. Profiles "Avery" and "Sam", and Avery's nine
   books from the Mac app's demo journal
   (`apple/BookshelfKit/Sources/BookshelfKit/DemoJournal.swift`), each with
   a plain-coloured cover, as a download would leave it.
+- `edit_of`: a book's current details as an edit, to change one or two.
 - `demo_search`, `demo_answer`: made-up answers per source, with
   plain-coloured covers (a few results have none, to show the empty cover
   box). HathiTrust always says it needs an ISBN.
@@ -961,8 +1029,9 @@ Sections, top to bottom:
 - **Switches**, the **writing page** (iA Writer fonts, accent caret, soft
   selection), the **settings** swatches, the **calendar** popover and the
   **reading view**.
-- **Sources and edits**: the source pills and their markers, the shelf's
-  edited badge, the "edited" and Wikipedia lines on the book page, the
+- **Sources and edits**: the source pills and their markers, the
+  clickable "Multiple editors" pill (`pill-button`), the shelf's edited
+  badge, the "edited" and Wikipedia lines on the book page, the
   search page's panels, chips and source cards, link-style buttons
   (`text-link`), the book form, and the update dialog's table and
   warning. `warn-action` is the warning-coloured button the update dialog

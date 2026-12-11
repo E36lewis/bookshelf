@@ -259,11 +259,10 @@ pub(crate) fn open(
     {
         let choice = cover_choice.clone();
         let picture = picture.clone();
-        let no_cover_btn = no_cover.clone();
-        no_cover.connect_clicked(move |_| {
+        no_cover.connect_clicked(move |btn| {
             *choice.borrow_mut() = Cover::Remove;
             picture.set_paintable(None::<&gtk::gdk::Paintable>);
-            no_cover_btn.set_sensitive(false);
+            btn.set_sensitive(false);
         });
     }
     {

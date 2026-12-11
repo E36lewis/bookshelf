@@ -11,9 +11,10 @@ use gtk::glib;
 
 use crate::Ctx;
 
-const STEPS: [&str; 17] = [
+const STEPS: [&str; 19] = [
     "profiles", "shelf", "tabs", "search", "book", "settings", "dialog", "add", "results",
-    "writer", "reader", "advanced", "backups", "edited", "badge", "edit", "update",
+    "writer", "reader", "advanced", "backups", "edited", "badge", "edit", "update", "editors",
+    "history",
 ];
 
 pub(crate) fn run(ctx: &Rc<Ctx>, window: &adw::ApplicationWindow) {
@@ -25,7 +26,7 @@ pub(crate) fn run(ctx: &Rc<Ctx>, window: &adw::ApplicationWindow) {
         eprintln!("[shots] needs BOOKSHELF_DIR set to an empty folder; not taking screenshots");
         return;
     }
-    let (user, piranesi) = seed(&ctx.conn, &ctx.paths).expect("seeding the demo journal");
+    let (user, piranesi, dune) = seed(&ctx.conn, &ctx.paths).expect("seeding the demo journal");
     std::fs::create_dir_all(&out).expect("making the screenshots folder");
     window.set_default_size(1000, 700);
     if let Some(settings) = gtk::Settings::default() {
@@ -98,6 +99,18 @@ pub(crate) fn run(ctx: &Rc<Ctx>, window: &adw::ApplicationWindow) {
                     ctx.nav.push(&crate::editor::summary_page(&ctx, &piranesi));
                 }
                 "badge" => {}
+                "editors" => {
+                    share_dune(&ctx, &dune);
+                    ctx.nav.push(&crate::editor::summary_page(&ctx, &dune));
+                }
+                "history" => {
+                    let page = crate::editor::summary_page(&ctx, &dune);
+                    ctx.nav.push(&page);
+                    pause().await;
+                    if let Some(pill) = find_class::<gtk::Button>(&page, "pill-button") {
+                        pill.emit_clicked();
+                    }
+                }
                 "edit" | "update" => {
                     let page = crate::editor::summary_page(&ctx, &piranesi);
                     ctx.nav.push(&page);
@@ -183,7 +196,7 @@ pub(crate) fn run(ctx: &Rc<Ctx>, window: &adw::ApplicationWindow) {
                     joined_tabs(false);
                     window.set_focus_visible(false);
                 }
-                "dialog" | "edit" | "update" => {
+                "dialog" | "edit" | "update" | "history" => {
                     if let Some(dialog) = find::<adw::Dialog>(&window) {
                         dialog.close();
                     }
@@ -435,21 +448,66 @@ fn book_of(ctx: &Ctx, summary_id: &str) -> Book {
 fn edit_piranesi(ctx: &Ctx, summary_id: &str) {
     let book = book_of(ctx, summary_id);
     let edit = BookEdit {
-        title: book.title.clone(),
-        subtitle: book.subtitle.clone(),
-        author: book.author.clone(),
         publisher: Some("Bloomsbury Publishing".into()),
-        published_date: book.published_date.clone(),
         page_count: None,
         isbn: Some("9781635575637".into()),
-        description: book.description.clone(),
-        cover: CoverEdit::Keep,
+        ..edit_of(&book)
     };
     let editor = get_summary(&ctx.conn, summary_id)
         .expect("the demo entry")
         .user_id;
     edits::edit_book(&ctx.conn, &ctx.paths, &editor, &book.id, &edit)
         .expect("editing the demo book");
+}
+
+fn share_dune(ctx: &Ctx, summary_id: &str) {
+    let book = book_of(ctx, summary_id);
+    let avery = get_summary(&ctx.conn, summary_id)
+        .expect("the demo entry")
+        .user_id;
+    let sam = list_users(&ctx.conn)
+        .expect("the demo profiles")
+        .into_iter()
+        .find(|u| u.name == "Sam")
+        .expect("Sam's profile")
+        .id;
+    let from_inventaire = NewBook {
+        provider: Provider::Inventaire,
+        external_id: "wd:Q190192".into(),
+        title: book.title.clone(),
+        isbn: Some("9780441013593".into()),
+        ..Default::default()
+    };
+    edits::apply_match(
+        &ctx.conn,
+        &ctx.paths,
+        &sam,
+        &book.id,
+        &from_inventaire,
+        &[edits::BookField::Isbn],
+        None,
+    )
+    .expect("updating the demo book");
+    let mut edit = edit_of(&book_of(ctx, summary_id));
+    edit.publisher = Some("Chilton Book Company".into());
+    edits::edit_book(&ctx.conn, &ctx.paths, &sam, &book.id, &edit).expect("Sam's edit");
+    let mut edit = edit_of(&book_of(ctx, summary_id));
+    edit.page_count = Some(896);
+    edits::edit_book(&ctx.conn, &ctx.paths, &avery, &book.id, &edit).expect("Avery's edit");
+}
+
+fn edit_of(book: &Book) -> BookEdit {
+    BookEdit {
+        title: book.title.clone(),
+        subtitle: book.subtitle.clone(),
+        author: book.author.clone(),
+        publisher: book.publisher.clone(),
+        published_date: book.published_date.clone(),
+        page_count: book.page_count,
+        isbn: book.isbn.clone(),
+        description: book.description.clone(),
+        cover: CoverEdit::Keep,
+    }
 }
 
 fn demo_finder(book: Book, db_path: PathBuf, viewer: String) -> crate::update::Finder {
@@ -475,7 +533,7 @@ fn demo_finder(book: Book, db_path: PathBuf, viewer: String) -> crate::update::F
 fn seed(
     conn: &bookshelf_core::rusqlite::Connection,
     paths: &bookshelf_core::paths::AppPaths,
-) -> bookshelf_core::Result<(User, String)> {
+) -> bookshelf_core::Result<(User, String, String)> {
     let avery = create_user(conn, "Avery", None)?;
     create_user(conn, "Sam", None)?;
     let mut s = get_settings(conn, &avery.id)?;
@@ -519,7 +577,7 @@ fn seed(
          "Nine strangers, each changed by a tree, are drawn together to try to save the last of the old forests.",
          None, None, "Recommended by Sam. Why do I want to read it? *Trees*, mostly."),
     ];
-    let mut piranesi = String::new();
+    let (mut piranesi, mut dune) = (String::new(), String::new());
     for (i, (title, author, publisher, year, pages, about, started, finished, body)) in
         books.into_iter().enumerate()
     {
@@ -552,9 +610,11 @@ fn seed(
             finished_on: finished,
         };
         let entry = create_summary(conn, &avery.id, &book.id, &input)?;
-        if title == "Piranesi" {
-            piranesi = entry.id;
+        match title {
+            "Piranesi" => piranesi = entry.id,
+            "Dune" => dune = entry.id,
+            _ => {}
         }
     }
-    Ok((avery, piranesi))
+    Ok((avery, piranesi, dune))
 }

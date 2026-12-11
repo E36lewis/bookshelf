@@ -8,8 +8,8 @@ use gtk::glib;
 
 use crate::date_picker::DatePicker;
 use crate::{
-    book_form, cover_picture, friendly, markdown, pills, plain_toast, reader, update, writer, Ctx,
-    PageKeys,
+    book_form, cover_picture, friendly, history, markdown, pills, plain_toast, reader, update,
+    writer, Ctx, PageKeys,
 };
 
 pub fn summary_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
@@ -192,6 +192,8 @@ pub fn summary_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
 
     let edit_btn = menu_button("Edit details…");
     let update_btn = menu_button("Update from a source…");
+    let history_btn = menu_button("Edit history…");
+    history_btn.set_visible(!book.edited.is_empty());
     let again_btn = gtk::Button::builder()
         .label("Read it again")
         .tooltip_text("Start a new entry for this book, with its own dates and thoughts")
@@ -206,6 +208,7 @@ pub fn summary_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
         .build();
     menu_items.append(&edit_btn);
     menu_items.append(&update_btn);
+    menu_items.append(&history_btn);
     menu_items.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
     menu_items.append(&again_btn);
     menu_items.append(&remove_btn);
@@ -236,10 +239,14 @@ pub fn summary_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
         let page = page.downgrade();
         let date_format = settings.date_format.clone();
         let viewer = summary.user_id.clone();
+        let history_btn = history_btn.downgrade();
         Rc::new(move |book: Book| {
             show_book(&ctx, &viewer, &book, &date_format, &top, &about);
             if let Some(page) = page.upgrade() {
                 page.set_title(&book.title);
+            }
+            if let Some(btn) = history_btn.upgrade() {
+                btn.set_visible(!book.edited.is_empty());
             }
             *current.borrow_mut() = book;
         })
@@ -281,6 +288,20 @@ pub fn summary_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
                 show(saved);
                 toast(&overlay, &format!("Updated from {}", from.name()));
             });
+        });
+    }
+    {
+        let ctx = ctx.clone();
+        let current = current.clone();
+        let viewer = summary.user_id.clone();
+        let date_format = settings.date_format.clone();
+        let popover = popover.downgrade();
+        history_btn.connect_clicked(move |btn| {
+            if let Some(p) = popover.upgrade() {
+                p.popdown();
+            }
+            let book_id = current.borrow().id.clone();
+            history::open(&ctx, btn, &book_id, &viewer, &date_format);
         });
     }
 
@@ -380,7 +401,7 @@ pub fn summary_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
     {
         let ctx = ctx.clone();
         let id = summary.id.clone();
-        let title = book.title.clone();
+        let current = current.clone();
         let popover = popover.downgrade();
         let overlay = overlay.downgrade();
         remove_btn.connect_clicked(move |_| {
@@ -397,6 +418,7 @@ pub fn summary_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
             };
             ctx.nav.pop();
 
+            let title = current.borrow().title.clone();
             let undo = adw::Toast::builder()
                 .title(format!("Removed “{title}”"))
                 .use_markup(false)
@@ -523,8 +545,20 @@ fn show_book(
     let editor = bookshelf_core::history::book_editors(&ctx.conn, book, viewer)
         .ok()
         .flatten();
-    if let Some(who) = &editor {
-        badges.append(&pills::edited_pill(&who.pill()));
+    match &editor {
+        Some(many @ Editors::Many(_)) => {
+            let button = pills::edited_pill_button(&many.pill());
+            let ctx = ctx.clone();
+            let book_id = book.id.clone();
+            let viewer = viewer.to_owned();
+            let date_format = date_format.to_owned();
+            button.connect_clicked(move |btn| {
+                history::open(&ctx, btn, &book_id, &viewer, &date_format)
+            });
+            badges.append(&button);
+        }
+        Some(one) => badges.append(&pills::edited_pill(&one.pill())),
+        None => {}
     }
     info.append(&badges);
     if let (Some(who), Some(at)) = (&editor, book.edited_at) {

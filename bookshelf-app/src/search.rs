@@ -9,7 +9,9 @@ use bookshelf_core::sources::{Answer, Query, Search, SearchBy, SourceState, Sour
 use bookshelf_core::{db, service, Error};
 use gtk::{gdk, gio, glib};
 
-use crate::{book_form, editor, friendly, on_thread, pills, plain_toast, sources_for, wrap, Ctx};
+use crate::{
+    book_form, editor, friendly, on_thread, pills, plain_toast, sources_for, weakly, wrap, Ctx,
+};
 
 const THUMBNAIL: (i32, i32) = (40, 60);
 const THUMBNAIL_LOADS: usize = 3;
@@ -94,8 +96,9 @@ struct Note {
     backups: gtk::Button,
 }
 
-#[derive(Clone)]
-struct Ui {
+type Ui = Rc<Parts>;
+
+struct Parts {
     ctx: Rc<Ctx>,
     user: User,
     sources: Sources,
@@ -215,7 +218,7 @@ pub(crate) fn search_page_from(
         .child(&toolbar)
         .build();
 
-    let ui = Ui {
+    let ui: Ui = Rc::new(Parts {
         ctx: ctx.clone(),
         user: user.clone(),
         sources,
@@ -233,7 +236,7 @@ pub(crate) fn search_page_from(
         advanced: advanced.clone(),
         spinner,
         overlay,
-    };
+    });
     connect_advanced(&ui);
     redraw(&ui);
 
@@ -245,17 +248,12 @@ pub(crate) fn search_page_from(
             ui.thumbnails.waiting.borrow_mut().clear();
         });
     }
-    {
-        let ui = ui.clone();
-        entry.connect_search_changed(move |_| run(&ui));
-    }
+    entry.connect_search_changed(weakly(&ui, |ui, _| run(ui)));
     for button in [&more_backups, &ui.note.backups] {
-        let ui = ui.clone();
-        button.connect_clicked(move |_| search_backups(&ui, None));
+        button.connect_clicked(weakly(&ui, |ui, _| search_backups(ui, None)));
     }
     for button in [&more_by_hand, &nothing_by_hand] {
-        let ui = ui.clone();
-        button.connect_clicked(move |b| add_by_hand(&ui, b));
+        button.connect_clicked(weakly(&ui, add_by_hand));
     }
 
     Built {
@@ -522,14 +520,13 @@ fn note_panel() -> Note {
 }
 
 fn connect_advanced(ui: &Ui) {
-    {
-        let ui = ui.clone();
-        ui.advanced.toggle.clone().connect_toggled(move |t| {
+    ui.advanced
+        .toggle
+        .connect_toggled(weakly(ui, |ui, t: &gtk::ToggleButton| {
             ui.advanced.revealer.set_reveal_child(t.is_active());
             t.update_state(&[gtk::accessible::State::Expanded(Some(t.is_active()))]);
-            run(&ui);
-        });
-    }
+            run(ui);
+        }));
     if let Some(panel) = ui.advanced.revealer.child() {
         let mut chips = vec![];
         collect::<gtk::ToggleButton>(&panel, &mut chips);
@@ -540,47 +537,43 @@ fn connect_advanced(ui: &Ui) {
             else {
                 continue;
             };
-            let ui = ui.clone();
-            chip.connect_toggled(move |c| {
+            chip.connect_toggled(weakly(ui, move |ui, c: &gtk::ToggleButton| {
                 if c.is_active() {
                     ui.state.by.set(by);
-                    run(&ui);
+                    run(ui);
                 }
-            });
+            }));
         }
         let mut buttons = vec![];
         collect::<gtk::Button>(&panel, &mut buttons);
         if let Some(usual) = buttons.into_iter().find(|b| b.widget_name() == "usual") {
-            let ui = ui.clone();
-            usual.connect_clicked(move |_| {
+            usual.connect_clicked(weakly(ui, |ui, _| {
                 ui.state.syncing.set(true);
                 for (p, check) in &ui.advanced.checks {
                     check.set_active(p.is_usual());
                 }
                 ui.state.syncing.set(false);
-                picks_changed(&ui);
-            });
+                picks_changed(ui);
+            }));
         }
     }
     for (_, check) in &ui.advanced.checks {
-        let ui = ui.clone();
-        check.connect_toggled(move |_| {
+        check.connect_toggled(weakly(ui, |ui, _| {
             if !ui.state.syncing.get() {
-                picks_changed(&ui);
+                picks_changed(ui);
             }
-        });
+        }));
     }
-    {
-        let ui = ui.clone();
-        ui.advanced.keep.clone().connect_toggled(move |keep| {
+    ui.advanced
+        .keep
+        .connect_toggled(weakly(ui, |ui, keep: &gtk::CheckButton| {
             let set = if keep.is_active() {
                 ui.state.picks.borrow().clone()
             } else {
                 Provider::usual()
             };
-            save_sources(&ui, &set);
-        });
-    }
+            save_sources(ui, &set);
+        }));
 }
 
 fn collect<T: IsA<gtk::Widget>>(root: &impl IsA<gtk::Widget>, out: &mut Vec<T>) {
@@ -769,10 +762,7 @@ fn redraw(ui: &Ui) {
         if !offer.is_empty() {
             let all = gtk::Button::builder().label("Search all backups").build();
             all.add_css_class("suggested-action");
-            {
-                let ui = ui.clone();
-                all.connect_clicked(move |_| search_backups(&ui, None));
-            }
+            all.connect_clicked(weakly(ui, |ui, _| search_backups(ui, None)));
             ui.nothing.choices.append(&all);
             for provider in &offer {
                 let chip = gtk::Button::builder().label(provider.name()).build();
@@ -781,9 +771,8 @@ fn redraw(ui: &Ui) {
                     provider.name()
                 ))]);
                 ui.nothing.choices.append(&chip);
-                let ui = ui.clone();
                 let provider = *provider;
-                chip.connect_clicked(move |_| search_backups(&ui, Some(provider)));
+                chip.connect_clicked(weakly(ui, move |ui, _| search_backups(ui, Some(provider))));
             }
         }
         ui.nothing.choices.set_visible(!offer.is_empty());
@@ -844,8 +833,7 @@ fn result_row(ui: &Ui, book: NewBook) -> adw::ActionRow {
         }
     }
 
-    let ui = ui.clone();
-    row.connect_activated(move |_| pick(&ui, book.clone()));
+    row.connect_activated(weakly(ui, move |ui, _| pick(ui, book.clone())));
     row
 }
 

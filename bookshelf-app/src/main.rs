@@ -3,6 +3,7 @@ mod date_picker;
 mod editor;
 mod format;
 mod help;
+mod history;
 mod markdown;
 mod pills;
 mod reader;
@@ -220,6 +221,18 @@ pub(crate) async fn on_thread<T: Send + 'static>(
         })
         .ok()?;
     rx.await.ok()
+}
+
+pub(crate) fn weakly<T: 'static, W>(
+    owner: &Rc<T>,
+    act: impl Fn(&Rc<T>, &W) + 'static,
+) -> impl Fn(&W) + 'static {
+    let owner = Rc::downgrade(owner);
+    move |widget| {
+        if let Some(owner) = owner.upgrade() {
+            act(&owner, widget);
+        }
+    }
 }
 
 pub(crate) fn sources_for(ctx: &Ctx, user_id: &str) -> Sources {
@@ -1113,4 +1126,28 @@ pub(crate) fn load_cover(path: &Path, width: i32, height: i32) -> Option<gdk::Te
     }
     let pixbuf = gtk::gdk_pixbuf::Pixbuf::from_file_at_scale(path, width, height, true).ok()?;
     Some(gdk::Texture::for_pixbuf(&pixbuf))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_weak_handler_neither_keeps_its_owner_nor_runs_without_it() {
+        let owner = Rc::new(Cell::new(0));
+        let runs = Rc::new(Cell::new(0));
+        let handler = {
+            let runs = runs.clone();
+            weakly(&owner, move |count: &Rc<Cell<i32>>, by: &i32| {
+                runs.set(runs.get() + 1);
+                count.set(count.get() + by);
+            })
+        };
+        handler(&2);
+        assert_eq!(owner.get(), 2);
+        assert_eq!(Rc::strong_count(&owner), 1);
+        drop(owner);
+        handler(&2);
+        assert_eq!(runs.get(), 1);
+    }
 }
