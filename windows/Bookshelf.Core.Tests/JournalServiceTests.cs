@@ -22,9 +22,9 @@ public sealed class JournalServiceTests : IDisposable
     }
 
     private static SearchResult OfflineBook(string key, string title, string? coverUrl = null) => new(
-        ExternalId: key, Title: title, Subtitle: null, Author: "Frank Herbert", Isbn: null, Publisher: null,
-        Description: "Sand, and the people of it.", PublishedDate: "1965", PageCount: 412, CoverUrl: coverUrl,
-        CoverId: null, EditionKey: null);
+        Source: BookSource.OpenLibrary, ExternalId: key, Title: title, Subtitle: null, Author: "Frank Herbert", Isbn: null,
+        Publisher: null, Description: "Sand, and the people of it.", PublishedDate: "1965", PageCount: 412,
+        CoverUrl: coverUrl, ThumbnailUrl: null, CoverId: null, EditionKey: null);
 
     private string Folder(string name) => Directory.CreateDirectory(Path.Combine(_dir, name)).FullName;
 
@@ -130,6 +130,82 @@ public sealed class JournalServiceTests : IDisposable
         Assert.Empty(await journal.ProfilesAsync());
         await Assert.ThrowsAsync<CoreException.NotFound>(() => journal.SettingsAsync(avery.Id));
         await Assert.ThrowsAsync<CoreException.Invalid>(() => journal.EntryAsync("not an id!"));
+    }
+
+    [Fact]
+    public async Task SourcesToSearchEveryTime()
+    {
+        using var journal = await JournalService.OpenAsync(Path.Combine(_dir, "journal"));
+        var avery = await journal.CreateProfileAsync("Avery");
+        Assert.Equal(SourceText.Usual, await journal.SearchSourcesAsync(avery.Id));
+        await journal.SetSearchSourcesAsync(avery.Id, [BookSource.Crossref, BookSource.OpenLibrary]);
+        Assert.Equal(new[] { BookSource.OpenLibrary, BookSource.Crossref }, await journal.SearchSourcesAsync(avery.Id));
+        await Assert.ThrowsAsync<CoreException.Invalid>(() => journal.SetSearchSourcesAsync(avery.Id, []));
+    }
+
+    [Fact]
+    public async Task ALiveSearchReportsEachSourceAndEnds()
+    {
+        using var journal = await JournalService.OpenAsync(Path.Combine(_dir, "journal"));
+        var avery = await journal.CreateProfileAsync("Avery");
+        using var handle = await journal.StartSearchAsync(avery.Id, "dune", SearchBy.Title, [BookSource.HathiTrust]);
+        var updates = new List<BookSearch>();
+        await foreach (var update in JournalService.UpdatesAsync(handle)) updates.Add(update);
+        var last = updates[^1];
+        Assert.True(last.Finished);
+        Assert.Empty(last.Results);
+        var status = Assert.Single(last.Sources);
+        Assert.Equal(BookSource.HathiTrust, status.Source);
+        Assert.Equal("Needs an ISBN", SourceText.State(status.State));
+
+        await Assert.ThrowsAsync<CoreException.Invalid>(
+            () => journal.StartSearchAsync(avery.Id, new string('a', 400), SearchBy.Anything, []));
+    }
+
+    [Fact]
+    public async Task ACancelledSearchStopsReporting()
+    {
+        using var journal = await JournalService.OpenAsync(Path.Combine(_dir, "journal"));
+        var avery = await journal.CreateProfileAsync("Avery");
+        using var handle = await journal.StartSearchAsync(avery.Id, "dune", SearchBy.Title, [BookSource.HathiTrust]);
+        handle.Cancel();
+        await foreach (var _ in JournalService.UpdatesAsync(handle)) Assert.Fail("an update after Cancel");
+    }
+
+    [Fact]
+    public async Task ABookAddedByHandThenEdited()
+    {
+        using var journal = await JournalService.OpenAsync(Path.Combine(_dir, "journal"));
+        var avery = await journal.CreateProfileAsync("Avery");
+        var form = BookForm.Empty with { Title = "Field Notes", Author = "Avery", Pages = "96" };
+        var added = await journal.AddBookAsync(form.ToEdit(new CoverChange.Keep()));
+        Assert.Equal(BookSource.AddedByHand, added.Source);
+        Assert.False(added.IsEdited);
+        Assert.Equal("Added by hand", BookshelfFfiMethods.BookSourcePill(added.Source));
+        Assert.Equal("", await JournalService.EditedLineAsync(added, DateFormat.Long));
+        await journal.AddToShelfAsync(avery.Id, added.Id, Shelf.Reading);
+
+        var refused = await Assert.ThrowsAsync<CoreException.Invalid>(
+            () => journal.AddBookAsync((form with { Title = " " }).ToEdit(new CoverChange.Keep())));
+        Assert.False(string.IsNullOrWhiteSpace(refused.UserMessage()));
+
+        var saved = await journal.SaveSearchResultAsync(avery.Id, OfflineBook("/works/OL3W", "Dune"));
+        Assert.Equal("From Open Library", BookshelfFfiMethods.BookSourcePill(saved.Source));
+        var same = await journal.EditBookAsync(saved.Id, BookForm.From(saved).ToEdit(new CoverChange.Keep()));
+        Assert.False(same.IsEdited);
+        var edited = await journal.EditBookAsync(
+            saved.Id, (BookForm.From(saved) with { Title = "Dune (Ace)" }).ToEdit(new CoverChange.Keep()));
+        Assert.True(edited.IsEdited);
+        Assert.Equal(new[] { BookField.Title }, edited.EditedFields);
+        Assert.NotNull(edited.EditedAtMs);
+        Assert.Equal("Dune (Ace)", (await journal.BookAsync(saved.Id)).Title);
+        Assert.StartsWith("You changed: title · ", await JournalService.EditedLineAsync(edited, DateFormat.Long));
+
+        var shelf = await journal.ShelfAsync(avery.Id, Shelf.Reading);
+        Assert.False(Assert.IsType<ShelfRow.Entry>(shelf.Rows[0]).Item.IsEdited);
+
+        await Assert.ThrowsAsync<CoreException.Invalid>(
+            () => journal.FindSourceMatchAsync(avery.Id, added.Id, BookSource.AddedByHand));
     }
 
     [Fact]
