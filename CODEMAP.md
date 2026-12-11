@@ -206,7 +206,7 @@ Rules that cut across files:
 | `.github/workflows/windows.yml` | Windows build, UI tour, installer |
 | `.github/workflows/release.yml` | tagged release (all 3 platforms, draft) |
 | `.github/workflows/pages.yml` | publish `site/` |
-| `packaging/` | AppImage build, .desktop, icon, bundled fonts |
+| `packaging/` | AppImage build (stops without the WebP pixbuf loader, which it bundles), .desktop, icon, bundled fonts |
 | `install-local.sh` | build + install into `~/.local` (Linux) |
 
 Local checks before committing Rust:

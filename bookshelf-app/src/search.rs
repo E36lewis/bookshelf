@@ -1065,6 +1065,22 @@ mod tests {
     use super::*;
     use Provider::*;
 
+    const WEBP: [u8; 38] = [
+        82, 73, 70, 70, 30, 0, 0, 0, 87, 69, 66, 80, 86, 80, 56, 76, 17, 0, 0, 0, 47, 1, 128, 0, 0,
+        7, 80, 193, 174, 117, 174, 255, 129, 136, 232, 127, 0, 0,
+    ];
+
+    #[test]
+    fn inventaire_covers_decode_from_webp() {
+        if std::env::var_os("BOOKSHELF_GTK_TESTS").is_none() {
+            eprintln!("skipped: set BOOKSHELF_GTK_TESTS=1 (needs the WebP pixbuf loader)");
+            return;
+        }
+        let texture = decode_thumbnail(WEBP.to_vec(), 20, 30)
+            .expect("a WebP image: is the gdk-pixbuf WebP loader installed?");
+        assert!(texture.width() > 0 && texture.height() > 0);
+    }
+
     #[test]
     fn names_read_as_a_sentence() {
         assert_eq!(names(&[], "or"), "");
