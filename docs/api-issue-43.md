@@ -250,8 +250,7 @@ A saved book. New fields come after `cover_path`.
 | `is_edited: bool` ✱ | `isEdited` | `IsEdited` | Show the "Edited by you" label. |
 | `edited_fields: Vec<BookField>` ✱ | `editedFields` | `EditedFields` | In form order. |
 | `edited_at_ms: Option<i64>` ✱ | `editedAtMs` | `EditedAtMs` | Unix ms of the last edit. None exactly when `is_edited` is false. |
-| `edited_by: Option<String>` ✱ | `editedBy` | `EditedBy` | Id of the profile that last edited it. None if unknown or since removed. |
-| `edited_by_name: Option<String>` ✱ | `editedByName` | `EditedByName` | That profile's name. Use `edited_pill`/`edited_line` rather than building words from it. |
+| `editors: Vec<BookEditor>` ✱ | `editors` | `Editors` | Who made the edits still on the book, latest first: `BookEditor { user_id: Option<String>, name: Option<String> }` (both None for a removed profile). More than one means "Multiple editors". Use `edited_pill`/`edited_line` rather than building words from it. |
 | `description_credit: Option<String>` ✱ | `descriptionCredit` | `DescriptionCredit` | Show exactly this under the description when set ("Description from Wikipedia (CC BY-SA)"). The core sets it only when the description really is Inventaire's Wikipedia text and wasn't edited. |
 
 A new cover always gets a new `cover_path`, so an image cached by path is
@@ -294,8 +293,9 @@ One row of the comparison.
 | `incoming: Option<String>` | `incoming` | `Incoming` | The source's value. For `Cover`, the image URL; show `incoming_cover_thumbnail_url` instead. Pages come as text ("412"). |
 | `same: bool` | `same` | `Same` | Both say the same, ignoring spacing. An ISBN-10 and ISBN-13 of one book count as the same. |
 | `offered: bool` | `offered` | `Offered` | The source has a value and it differs. **Show only these rows.** |
-| `edited: bool` | `edited` | `Edited` | The current value was entered by a profile (or the book was added by hand), so ticking it replaces that edit. `BookComparison.editor` says whose. |
+| `edited: bool` | `edited` | `Edited` | The current value was entered by a profile (or the book was added by hand), so ticking it replaces that edit. |
 | `ticked: bool` | `ticked` | `Ticked` | Whether the box starts ticked. |
+| `editor: Option<EditedBy>` ✱ | `editor` | `Editor` | Who changed this detail last, as the viewer sees it: `You`, `Named { name }` or `Someone` (profile removed). Set when `edited`. |
 
 `ticked` is true only when the row is offered, the book has nothing there,
 and the field isn't the user's. A user's value never starts ticked. For a
@@ -311,7 +311,6 @@ book added by hand, every field it has a value in counts as the user's.
 | `fields: Vec<FieldComparison>` | `fields` | `Fields` | All nine, in form order. |
 | `has_changes: bool` | `hasChanges` | `HasChanges` | Any row offered. If false, say "Already up to date". |
 | `incoming_cover_thumbnail_url: Option<String>` | `incomingCoverThumbnailUrl` | `IncomingCoverThumbnailUrl` | Pass to `search_thumbnail` for the cover row. |
-| `editor: Option<EditedBy>` ✱ | `editor` | `Editor` | Whose edits these are, as the viewer sees it: `You`, `Named { name }` or `Someone` (profile removed, or added by hand with no edits). None when the book has no edits; treat it as `Someone`. |
 
 ---
 
@@ -407,8 +406,10 @@ fn search_cover_thumbnail(&self, user_id: String, cover_id: i64) -> Result<Optio
 // Unchanged signature; takes results from any source
 fn save_search_result(&self, user_id: String, result: SearchResult) -> Result<BookInfo>
 // New
-fn add_book(&self, edit: BookEdit) -> Result<BookInfo>
+fn add_book(&self, user_id: String, edit: BookEdit) -> Result<BookInfo>
 fn book(&self, book_id: String) -> Result<BookInfo>
+fn book_history(&self, user_id: String, book_id: String, date_format: DateFormat,
+                utc_offset_minutes: i32) -> Result<Vec<HistoryLine>>
 fn edit_book(&self, user_id: String, book_id: String, edit: BookEdit) -> Result<BookInfo>
 fn find_source_match(&self, user_id: String, book_id: String, source: BookSource)
     -> Result<Option<Arc<SourceMatch>>>
@@ -424,9 +425,11 @@ func setSearchSources(userId: String, sources: [BookSource]) throws
 func searchThumbnail(userId: String, url: String) throws -> Data?
 func searchCoverThumbnail(userId: String, coverId: Int64) throws -> Data?
 func saveSearchResult(userId: String, result: SearchResult) throws -> BookInfo
-func addBook(edit: BookEdit) throws -> BookInfo
+func addBook(userId: String, edit: BookEdit) throws -> BookInfo
 func book(bookId: String) throws -> BookInfo
-func editBook(bookId: String, edit: BookEdit) throws -> BookInfo
+func bookHistory(userId: String, bookId: String, dateFormat: DateFormat,
+                 utcOffsetMinutes: Int32) throws -> [HistoryLine]
+func editBook(userId: String, bookId: String, edit: BookEdit) throws -> BookInfo
 func findSourceMatch(userId: String, bookId: String, source: BookSource) throws -> SourceMatch?
 func applySourceMatch(userId: String, matched: SourceMatch, fields: [BookField]) throws -> BookInfo
 ```
@@ -439,9 +442,10 @@ void SetSearchSources(string userId, BookSource[] sources);
 byte[]? SearchThumbnail(string userId, string url);
 byte[]? SearchCoverThumbnail(string userId, long coverId);
 BookInfo SaveSearchResult(string userId, SearchResult result);
-BookInfo AddBook(BookEdit edit);
+BookInfo AddBook(string userId, BookEdit edit);
 BookInfo Book(string bookId);
-BookInfo EditBook(string bookId, BookEdit edit);
+HistoryLine[] BookHistory(string userId, string bookId, DateFormat dateFormat, int utcOffsetMinutes);
+BookInfo EditBook(string userId, string bookId, BookEdit edit);
 SourceMatch? FindSourceMatch(string userId, string bookId, BookSource source);
 BookInfo ApplySourceMatch(string userId, SourceMatch matched, BookField[] fields);
 ```
@@ -472,9 +476,9 @@ fn edited_pill(book: BookInfo, viewer_user_id: String) -> Option<String>
 fn edited_line(book: BookInfo, viewer_user_id: String, date_format: DateFormat,
                utc_offset_minutes: i32) -> Result<Option<String>>
 fn edit_mark(who: EditedBy) -> String
-fn replace_warning(who: EditedBy, names: Vec<String>) -> Option<String>
-fn replace_button(who: EditedBy, ticked: u32, replaced: u32) -> String
-fn replace_tail(who: EditedBy) -> String
+fn replace_warning(edits: Vec<ReplacedEdit>) -> Option<String>
+fn replace_button(who: Vec<EditedBy>, ticked: u32) -> String
+fn replace_tail(who: Vec<EditedBy>) -> String
 ```
 
 ```swift
@@ -487,9 +491,9 @@ func editedPill(book: BookInfo, viewerUserId: String) -> String?
 func editedLine(book: BookInfo, viewerUserId: String, dateFormat: DateFormat,
                 utcOffsetMinutes: Int32) throws -> String?
 func editMark(who: EditedBy) -> String
-func replaceWarning(who: EditedBy, names: [String]) -> String?
-func replaceButton(who: EditedBy, ticked: UInt32, replaced: UInt32) -> String
-func replaceTail(who: EditedBy) -> String
+func replaceWarning(edits: [ReplacedEdit]) -> String?
+func replaceButton(who: [EditedBy], ticked: UInt32) -> String
+func replaceTail(who: [EditedBy]) -> String
 ```
 
 ```csharp
@@ -502,31 +506,43 @@ BookshelfFfiMethods.EditedPill(BookInfo book, string viewerUserId)
 BookshelfFfiMethods.EditedLine(BookInfo book, string viewerUserId, DateFormat dateFormat,
                                int utcOffsetMinutes)
 BookshelfFfiMethods.EditMark(EditedBy who)
-BookshelfFfiMethods.ReplaceWarning(EditedBy who, string[] names)
-BookshelfFfiMethods.ReplaceButton(EditedBy who, uint ticked, uint replaced)
-BookshelfFfiMethods.ReplaceTail(EditedBy who)
+BookshelfFfiMethods.ReplaceWarning(ReplacedEdit[] edits)
+BookshelfFfiMethods.ReplaceButton(EditedBy[] who, uint ticked)
+BookshelfFfiMethods.ReplaceTail(EditedBy[] who)
 ```
 
 - `book_sources()` lists the seven sources to search, usual ones first,
   in the order results are merged. "Added by hand" isn't among them.
-- `edited_pill` gives "Edited by you" when the viewer made the last edit,
-  "Edited by Sam" for another profile, and "Edited" when that profile is
-  gone or unknown. None when the book isn't edited.
+- `edited_pill` gives "Edited by you" when the viewer made the edits
+  still on the book, "Edited by Sam" for another profile, "Edited" when
+  that profile is gone, and "Multiple editors" when the edits come from
+  more than one profile (`editors` has more than one entry). None when
+  the book isn't edited.
 - `edited_line` writes "You changed: title, cover · Dec 10, 2026" (or
-  "Sam changed: …", "Changed: …") on the same rule. It uses the profile's
+  "Sam changed: …", "Changed: …", "Sam and you changed: …") on the same
+  rule. It uses the profile's
   date format and the local day, with `utc_offset_minutes` as for
   `shelf`. None when the book isn't edited.
-- The update sheet's words name whose edit it is, from
-  `BookComparison.editor`:
-  - `edit_mark`: "✎ Your edit", "✎ Sam’s edit" or "✎ Edited".
-  - `replace_warning(who, names)`: "This replaces your edit: Title.",
-    "This replaces 2 of Sam’s edits: Title, Cover.", "This replaces an
-    edit: Title."; None when `names` is empty.
-  - `replace_button(who, ticked, replaced)`: "Nothing ticked", "Use 2
-    ticked", "Replace my edit and use 2", "Replace Sam’s edits and use 3",
-    "Replace the edit and use 2".
-  - `replace_tail`: "What you wrote there will be gone, though you can
-    always edit it again." ("What Sam wrote…", "What was written…").
+- The update sheet's words name whose edit each detail is, from
+  `FieldComparison.editor`:
+  - `edit_mark(row.editor ?? Someone)`: "✎ Your edit", "✎ Sam’s edit" or
+    "✎ Edited".
+  - `replace_warning(edits)`, one `ReplacedEdit { name, who }` per ticked
+    edited row: "This replaces your edit: Title.", "This replaces 2 of
+    Sam’s edits: Title, Cover.", "This replaces an edit: Title.", and for
+    different people "This replaces 2 edits by Ann and Sam: Title,
+    Author."; None when `edits` is empty.
+  - `replace_button(who, ticked)`, with the editors of the ticked edited
+    rows: "Nothing ticked", "Use 2 ticked", "Replace my edit and use 2",
+    "Replace Sam’s edits and use 3", "Replace the edit and use 2",
+    "Replace 2 edits and use 3".
+  - `replace_tail(who)`: "What you wrote there will be gone, though you
+    can always edit it again." ("What Sam wrote…", or "What was
+    written…" for a removed profile or several people).
+- `book_history` lists every change to a book, newest first:
+  `HistoryLine { text, day, at_ms }`, such as "Sam changed author",
+  "You took cover, year from Inventaire" or "You added this book by
+  hand", with the day in the profile's date format.
 
 ---
 
@@ -568,7 +584,7 @@ does too).
 ### Add a book by hand
 
 1. The edit form, empty, with the same fields and cover choices.
-2. Save with `add_book(edit)`. On `Invalid`, show the message by the form
+2. Save with `add_book(user, edit)`. On `Invalid`, show the message by the form
    and keep it open; nothing was saved.
 3. Add the returned book to a shelf with `add_to_shelf`.
 4. The book's pill reads "Added by hand", with no marker. It isn't shown
@@ -609,7 +625,7 @@ does too).
 4. Otherwise show `cmp.found_title`, then one row per field where
    `offered` is true:
    - current → incoming, with a box ticked per `ticked`;
-   - mark rows where `edited` is true with `edit_mark(cmp.editor ?? Someone)`;
+   - mark rows where `edited` is true with `edit_mark(row.editor ?? Someone)`;
    - for the cover row, show `current` (a file path) beside
      `search_thumbnail(cmp.incoming_cover_thumbnail_url)`.
 5. On Apply, take `ticked = rows the user left ticked`. If
@@ -741,28 +757,35 @@ blocks.
 - `record_cover` replaces a bare `models::set_cover_path` after a
   download. `set_cover_path` returns `bool`: false when the user's cover
   was kept.
-- `find_update(conn, sources, book_id, provider) -> Option<(NewBook,
-  Vec<edits::FieldComparison>)>`, then `apply_update(conn, sources,
-  paths, book_id, &candidate, &fields) -> Book`. Run both on a worker
+- `find_update(conn, sources, viewer, book_id, provider) ->
+  Option<(NewBook, Vec<edits::FieldComparison>)>`, then
+  `apply_update(conn, sources, paths, user_id, book_id, &candidate,
+  &fields) -> Book`. Run both on a worker
   thread with its own connection, as `pick` does.
 
 **Edits** (`edits`)
 
 - `BookField` (with `.label()`), `BookEdit`, and `CoverEdit::{Keep,
   Remove, Image(Vec<u8>)}`.
-- `edit_book(conn, paths, book_id, &edit) -> Book`.
-- `add_book(conn, paths, &edit) -> Book` adds a book by hand.
+- `edit_book(conn, paths, user_id, book_id, &edit) -> Book`.
+- `add_book(conn, paths, user_id, &edit) -> Book` adds a book by hand.
+- Each of these, and `apply_match`, writes one `book_changes` row
+  (`history::record`).
 - For a picked file, use `covers::read_image_file(path)` to read it,
   capped at 20 MB.
-- `compare(&book, &candidate)` returns the same rows as the FFI's
-  `FieldComparison`. The cover
+- `compare_for(conn, &book, &candidate, viewer)` returns the same rows as
+  the FFI's `FieldComparison`, each edited row naming its `editor`. The cover
   row's `current` is a file name; resolve it with `paths.cover_file`.
 
 **Presentation**
 
 - `present::edited_line(&who, &fields, edited_at, date_format, &tz)`.
 - `present::edit_mark`, `replace_warning`, `replace_button`,
-  `replace_tail`: the update sheet's words, given a `models::Editor`.
+  `replace_tail`: the update sheet's words, given each edit's
+  `models::Editor`.
+- `history::book_editors(conn, &book, viewer) -> Option<Editors>` (`pill`,
+  and `edited_line` takes it); `history::book_history(conn, book_id,
+  viewer)` with `present::change_line`/`change_day` for the history.
 
 ---
 
@@ -822,6 +845,15 @@ from `main` as of this branch.
 ## 9. Notes and decisions
 
 ### Decisions
+
+- **Every change is kept in a history** (migration 10, `book_changes`):
+  hand edits, updates from a source and adds by hand, each with the
+  profile, the details and the time. Each edited detail belongs to
+  whoever changed it last, so two people editing one book show as
+  "Multiple editors", and the update sheet names each detail's editor.
+  The history opens from that pill or from "Edit history…" on any edited
+  book. Edits made before this change move into the history, and
+  `books.edited_by` (migration 8) is dropped.
 
 - **Google Books is gone**, replaced by Inventaire. Google refused every
   anonymous request with 429 (a daily quota of 0 on its shared project),

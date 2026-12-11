@@ -207,7 +207,11 @@ Click any book to open its page. You'll find:
 
 Under the title, a pill says where the book came from: **From Open Library**, **From Inventaire**, one of the backups, or **Added by hand**.
 
-Once anyone has changed its details, a dark pill with a pencil appears beside it, with a line saying what was changed and when. If you made the change it says **Edited by you** (*You changed: title, cover · Dec 10, 2026*); if another profile on this computer did, it gives their name, such as **Edited by Sam** (*Sam changed: cover · Dec 10, 2026*). If that profile has since been removed, it just says **Edited**. On your shelves, the cover of an edited book has a small pencil badge in its corner.
+Once anyone has changed its details, a dark pill with a pencil appears beside it, with a line saying what was changed and when. If you made the change it says **Edited by you** (*You changed: title, cover · Dec 10, 2026*); if another profile on this computer did, it gives their name, such as **Edited by Sam** (*Sam changed: cover · Dec 10, 2026*). If that profile has since been removed, it just says **Edited**. When more than one person's changes are on the book, it says **Multiple editors** (*Sam and you changed: title, publisher · Dec 10, 2026*). Click it to see the edit history. On your shelves, the cover of an edited book has a small pencil badge in its corner.
+
+### The edit history
+
+For any edited book, choose **Edit history…** from the **⋯** menu (or click **Multiple editors**). It lists every change to the book's details, newest first, each with its day: *Sam changed author*, *You took cover, year from Inventaire*, *You added this book by hand*. Changes stay in the history even after newer ones replace them.
 
 Inventaire's descriptions are the opening of the book's English Wikipedia article, shared under the CC BY-SA licence. When a book's description came from there, the page says so under it: *Description from Wikipedia (CC BY-SA)*. The note goes away if you write your own description.
 
@@ -222,11 +226,11 @@ Nothing is sent anywhere: the changes stay on this computer. Books are shared by
 Choose **Update from a source…** from the **⋯** menu. Pick a source to compare with (the book's own source to start with; the backups are under **More sources**). Bookshelf finds its best match for the book and shows its details beside yours, with a tick box for each one that differs. Details that match just say **Same**.
 
 - To start, only the details your book doesn't have yet are ticked.
-- Edited details are never ticked for you. They're marked with whose edit they are: **✎ Your edit** if you made it, **✎ Sam's edit** if Sam did, or just **✎ Edited** once that profile has been removed.
+- Edited details are never ticked for you. Each one is marked with whose edit it is, the person who changed that detail last: **✎ Your edit** if you made it, **✎ Sam's edit** if Sam did, or just **✎ Edited** once that profile has been removed.
 
-Tick exactly what you want to take, such as only the cover or the publisher, and press the button. It says how many you'll take: **Use 2 ticked**. If you tick an edited detail, an orange warning names it (*This replaces your edit: Title.*, or *This replaces Sam's edit: Title.*) and the button turns into **Replace my edit and use 2** (or **Replace Sam's edit and use 2**). What was written there will be gone, though anyone can edit it again.
+Tick exactly what you want to take, such as only the cover or the publisher, and press the button. It says how many you'll take: **Use 2 ticked**. If you tick an edited detail, an orange warning names it (*This replaces your edit: Title.*, or *This replaces Sam's edit: Title.*) and the button turns into **Replace my edit and use 2** (or **Replace Sam's edit and use 2**). If the ticked edits are by different people, the warning names them all (*This replaces 2 edits by Ann and Sam: Title, Author.*) and the button says **Replace 2 edits and use 3**. What was written there will be gone, though anyone can edit it again.
 
-For a book added by hand, every detail filled in counts as edited, and is marked **✎ Edited**. Updating never changes where a book came from: it keeps its pill.
+For a book added by hand, every detail filled in counts as an edit by the person who added it, until a source replaces it. Updating never changes where a book came from: it keeps its pill.
 
 Only Open Library is sent your email (see *Your privacy*). The other sources get nothing but the book's title, author and ISBN.
 
