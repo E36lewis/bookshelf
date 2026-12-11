@@ -81,9 +81,6 @@ public sealed class JournalService : IDisposable
 
     public Task RestoreEntryAsync(RemovedEntry removed) => Run(() => _journal.RestoreEntry(removed));
 
-    public Task<BookSearch> SearchBooksAsync(string userId, string query, SearchBy by, BookSource[] sources) =>
-        Beside(() => _journal.SearchBooks(userId, query, by, sources));
-
     public Task<SearchHandle> StartSearchAsync(string userId, string query, SearchBy by, BookSource[] sources) =>
         Beside(() => _journal.StartSearch(userId, query, by, sources));
 
@@ -119,12 +116,9 @@ public sealed class JournalService : IDisposable
     public Task<byte[]?> SearchThumbnailAsync(string userId, string url) =>
         Beside(() => _journal.SearchThumbnail(userId, url));
 
-    public Task<byte[]?> SearchCoverThumbnailAsync(string userId, long coverId) =>
-        Beside(() => _journal.SearchCoverThumbnail(userId, coverId));
-
     public Task<BookInfo> BookAsync(string bookId) => Run(() => _journal.Book(bookId));
 
-    public Task<BookInfo> AddBookAsync(BookEdit edit) => Beside(() => _journal.AddBook(edit));
+    public Task<BookInfo> AddBookAsync(string userId, BookEdit edit) => Beside(() => _journal.AddBook(userId, edit));
 
     public Task<BookInfo> EditBookAsync(string userId, string bookId, BookEdit edit) =>
         Beside(() => _journal.EditBook(userId, bookId, edit));
@@ -148,6 +142,12 @@ public sealed class JournalService : IDisposable
         book.IsEdited
             ? Task.Run(() => BookshelfFfiMethods.EditedPill(book, viewerUserId))
             : Task.FromResult<string?>(null);
+
+    public Task<HistoryLine[]> BookHistoryAsync(string userId, string bookId, DateFormat format)
+    {
+        var offset = (int)TimeZoneInfo.Local.GetUtcOffset(DateTimeOffset.Now).TotalMinutes;
+        return Beside(() => _journal.BookHistory(userId, bookId, format, offset));
+    }
 
     public Task<BookInfo> SaveSearchResultAsync(string userId, SearchResult result) =>
         Beside(() => _journal.SaveSearchResult(userId, result));

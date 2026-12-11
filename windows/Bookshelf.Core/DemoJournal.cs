@@ -113,7 +113,11 @@ public static class DemoJournal
 
         await AddAsync(journal, sam, Lighthouse, today.AddDays(-5), null, LighthouseNotes);
         await AddAsync(journal, sam, Dune, new DateOnly(lastYear, 11, 1), new DateOnly(lastYear, 11, 30), "Read it for the second time. Slower, *better*.");
-        await AddAsync(journal, sam, Piranesi, null, null, "");
+        var shared = await AddAsync(journal, sam, Piranesi, null, null, "");
+        await journal.EditBookAsync(
+            sam.Id,
+            shared.Id,
+            (BookForm.From(shared) with { Isbn = "9781526622426" }).ToEdit(new CoverChange.Keep()));
         var teal = BookshelfFfiMethods.Accents().FirstOrDefault(a => a.Name == "Teal")?.Hex ?? "#2a7f7a";
         var settings = await journal.SettingsAsync(sam.Id);
         await journal.UpdateSettingsAsync(settings with

@@ -69,17 +69,25 @@ public sealed class AppLogicTests : IDisposable
         var piranesi = reading.Rows.OfType<ShelfRow.Entry>().Single(e => e.Item.Title == "Piranesi").Item;
         Assert.True(piranesi.IsEdited);
         var edited = await journal.BookAsync(piranesi.BookId);
-        Assert.Equal(new[] { BookField.Publisher, BookField.PageCount }, edited.EditedFields);
+        Assert.Equal(new[] { BookField.Publisher, BookField.PageCount, BookField.Isbn }, edited.EditedFields);
         Assert.Equal(272L, edited.PageCount);
+        Assert.Equal("9781526622426", edited.Isbn);
         Assert.Equal(BookSource.OpenLibrary, edited.Source);
-        Assert.Equal("Edited by you", piranesi.EditedWords);
+        Assert.Equal(new[] { "Sam", "Avery" }, edited.Editors.Select(e => e.Name));
+        Assert.Equal("Multiple editors", piranesi.EditedWords);
         Assert.Null(edited.DescriptionCredit);
-        Assert.Equal("Edited by you", await JournalService.EditedPillAsync(edited, demo.Avery.Id));
-        Assert.Equal("Edited by Avery", await JournalService.EditedPillAsync(edited, demo.Sam.Id));
-        Assert.StartsWith("You changed: publisher, pages · ",
+        Assert.Equal("Multiple editors", await JournalService.EditedPillAsync(edited, demo.Avery.Id));
+        Assert.Equal("Multiple editors", await JournalService.EditedPillAsync(edited, demo.Sam.Id));
+        Assert.StartsWith("Sam and you changed: publisher, pages, ISBN · ",
             await JournalService.EditedLineAsync(edited, demo.Avery.Id, DateFormat.Long));
-        Assert.StartsWith("Avery changed: publisher, pages · ",
+        Assert.StartsWith("You and Avery changed: publisher, pages, ISBN · ",
             await JournalService.EditedLineAsync(edited, demo.Sam.Id, DateFormat.Long));
+        var history = await journal.BookHistoryAsync(demo.Avery.Id, edited.Id, DateFormat.Long);
+        Assert.Equal(new[] { "Sam changed ISBN", "You changed publisher, pages" }, history.Select(h => h.Text));
+        Assert.All(history, h => Assert.False(string.IsNullOrWhiteSpace(h.Day)));
+        Assert.True(history[0].AtMs >= history[1].AtMs);
+        var samsHistory = await journal.BookHistoryAsync(demo.Sam.Id, edited.Id, DateFormat.Long);
+        Assert.Equal(new[] { "You changed ISBN", "Avery changed publisher, pages" }, samsHistory.Select(h => h.Text));
         Assert.Null(dune.EditedWords);
 
         var middlemarch = finished.Rows.OfType<ShelfRow.Entry>().Single(e => e.Item.Title == "Middlemarch").Item;
@@ -175,7 +183,7 @@ public sealed class AppLogicTests : IDisposable
 
     private static BookInfo Book() => new(
         "b", "Dune", null, null, null, "Ace", "Sand, and the people of it.", "1965", 412, null,
-        BookSource.OpenLibrary, false, [], null, null, null, null);
+        BookSource.OpenLibrary, false, [], null, [], null);
 
     private static BookSearch Searched(SearchResult[] results, params (BookSource Source, SourceState State)[] states) =>
         new(results, states.Select(s => new SourceStatus(s.Source, s.State)).ToArray(), true);
@@ -243,41 +251,57 @@ public sealed class AppLogicTests : IDisposable
     [Fact]
     public void UpdateFromASourceWords()
     {
-        FieldComparison Row(BookField field, bool offered, bool same, bool edited, bool ticked, string? current = "x") =>
-            new(field, current, "y", same, offered, edited, ticked);
+        var you = new EditedBy.You();
+        var sam = new EditedBy.Named("Sam");
+        FieldComparison Row(BookField field, bool offered, bool same, bool edited, bool ticked, string? current = "x", EditedBy? editor = null) =>
+            new(field, current, "y", same, offered, edited, ticked, editor);
         var comparison = new BookComparison("b", BookSource.Inventaire, "Piranesi", [
-            Row(BookField.Title, true, false, true, false),
+            Row(BookField.Title, true, false, true, false, editor: you),
             Row(BookField.Author, false, true, false, false),
             Row(BookField.PageCount, true, false, false, true, null),
             Row(BookField.Isbn, false, false, false, false, null),
-            Row(BookField.Cover, true, false, true, false),
-        ], true, null, new EditedBy.You());
-        var you = comparison.Editor;
+            Row(BookField.Cover, true, false, true, false, editor: you),
+        ], true, null);
         var rows = UpdateText.Rows(comparison);
         Assert.Equal(new[] { BookField.Title, BookField.Author, BookField.PageCount, BookField.Cover }, rows.Select(r => r.Field));
 
         var startTicked = rows.Where(r => r.Ticked).ToList();
-        Assert.Empty(UpdateText.ReplacedEdits(startTicked));
-        Assert.Null(UpdateText.Warning(you, UpdateText.ReplacedEdits(startTicked)));
-        Assert.Equal("Use 1 ticked", UpdateText.Button(you, 1, 0));
-        Assert.Equal("Nothing ticked", UpdateText.Button(you, 0, 0));
+        var none = UpdateText.ReplacedEdits(startTicked);
+        Assert.Empty(none);
+        Assert.Null(UpdateText.Warning(none));
+        Assert.Equal("Use 1 ticked", UpdateText.Button(1, none));
+        Assert.Equal("Nothing ticked", UpdateText.Button(0, none));
 
         var one = UpdateText.ReplacedEdits([rows[0], rows[2]]);
-        Assert.Equal("✎ Your edit", UpdateText.Mark(you));
-        Assert.Equal("This replaces your edit: Title.", UpdateText.Warning(you, one));
-        Assert.Equal("Replace my edit and use 2", UpdateText.Button(you, 2, one.Count));
-        Assert.StartsWith("What you wrote there", UpdateText.WarningMore(you));
+        Assert.Equal(new ReplacedEdit("Title", you), Assert.Single(one));
+        Assert.Equal("✎ Your edit", UpdateText.Mark(rows[0].Editor));
+        Assert.Equal("This replaces your edit: Title.", UpdateText.Warning(one));
+        Assert.Equal("Replace my edit and use 2", UpdateText.Button(2, one));
+        Assert.StartsWith("What you wrote there", UpdateText.WarningMore(one));
 
         var two = UpdateText.ReplacedEdits([rows[0], rows[3]]);
-        Assert.Equal("This replaces 2 of your edits: Title, Cover.", UpdateText.Warning(you, two));
-        Assert.Equal("Replace my edits and use 2", UpdateText.Button(you, 2, two.Count));
+        Assert.Equal("This replaces 2 of your edits: Title, Cover.", UpdateText.Warning(two));
+        Assert.Equal("Replace my edits and use 2", UpdateText.Button(2, two));
 
-        var sam = new EditedBy.Named("Sam");
+        var sams = UpdateText.ReplacedEdits([Row(BookField.Title, true, false, true, true, editor: sam)]);
         Assert.Equal("✎ Sam’s edit", UpdateText.Mark(sam));
-        Assert.Equal("This replaces Sam’s edit: Title.", UpdateText.Warning(sam, one));
-        Assert.Equal("Replace Sam’s edit and use 2", UpdateText.Button(sam, 2, one.Count));
-        Assert.StartsWith("What Sam wrote there", UpdateText.WarningMore(sam));
+        Assert.Equal("This replaces Sam’s edit: Title.", UpdateText.Warning(sams));
+        Assert.Equal("Replace Sam’s edit and use 2", UpdateText.Button(2, sams));
+        Assert.StartsWith("What Sam wrote there", UpdateText.WarningMore(sams));
         Assert.Equal("✎ Edited", UpdateText.Mark(null));
+
+        var unknown = UpdateText.ReplacedEdits([Row(BookField.Title, true, false, true, true)]);
+        Assert.Equal(new ReplacedEdit("Title", new EditedBy.Someone()), Assert.Single(unknown));
+        Assert.Equal("This replaces an edit: Title.", UpdateText.Warning(unknown));
+
+        var mixed = UpdateText.ReplacedEdits([
+            Row(BookField.Title, true, false, true, true, editor: new EditedBy.Named("Ann")),
+            Row(BookField.Author, true, false, true, true, editor: sam),
+            Row(BookField.PageCount, true, false, false, true),
+        ]);
+        Assert.Equal("This replaces 2 edits by Ann and Sam: Title, Author.", UpdateText.Warning(mixed));
+        Assert.Equal("Replace 2 edits and use 3", UpdateText.Button(3, mixed));
+        Assert.StartsWith("What was written there", UpdateText.WarningMore(mixed));
 
         Assert.Equal("Crossref has no match for this book.", UpdateText.NoMatch("Crossref"));
         Assert.EndsWith("half a minute.", UpdateText.Asking(BookSource.LibraryOfCongress));

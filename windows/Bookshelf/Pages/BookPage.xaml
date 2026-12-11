@@ -199,6 +199,16 @@
                                             <FontIcon Glyph="&#xE895;" />
                                         </MenuFlyoutItem.Icon>
                                     </MenuFlyoutItem>
+                                    <MenuFlyoutItem
+                                        x:Name="HistoryItem"
+                                        AutomationProperties.AutomationId="EditHistory"
+                                        Click="OnEditHistory"
+                                        Text="Edit history…"
+                                        Visibility="Collapsed">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE81C;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
                                     <MenuFlyoutSeparator />
                                     <MenuFlyoutItem Click="OnReadAgain" Text="Read it again">
                                         <MenuFlyoutItem.Icon>

@@ -58,6 +58,7 @@ public sealed partial class BookPage : BookshelfPage
         About.Visibility = string.IsNullOrWhiteSpace(book.Description) ? Visibility.Collapsed : Visibility.Visible;
         DescriptionCredit.Text = book.DescriptionCredit ?? "";
         DescriptionCredit.Visibility = book.DescriptionCredit is null ? Visibility.Collapsed : Visibility.Visible;
+        HistoryItem.Visibility = book.IsEdited ? Visibility.Visible : Visibility.Collapsed;
         _ = ShowProvenanceAsync(book);
 
         ShowDates(entry);
@@ -82,7 +83,10 @@ public sealed partial class BookPage : BookshelfPage
             StartupLog.Step($"No edited line: {ex.UserMessage()}");
         }
         if (!ReferenceEquals(_entry?.Book, book)) return;
-        if (pill is not null) Pills.Children.Add(SourcePills.Edited(pill));
+        if (pill is not null)
+        {
+            Pills.Children.Add(book.Editors.Length > 1 ? SourcePills.EditedButton(pill, OnEditHistory) : (FrameworkElement)SourcePills.Edited(pill));
+        }
         SetText(ChangedLine, line);
     }
 
@@ -98,6 +102,19 @@ public sealed partial class BookPage : BookshelfPage
         if (_entry is not { } entry || Session.Profile is not { } profile) return;
         if (await UpdateDialog.ShowAsync(profile.Id, entry.Book) is null) return;
         await ReloadAsync("Details updated");
+    }
+
+    private async void OnEditHistory(object sender, RoutedEventArgs e)
+    {
+        if (_entry is not { } entry || Session.Profile is not { } profile) return;
+        try
+        {
+            await EditHistoryDialog.ShowAsync(profile.Id, entry.Book.Id, Session.Settings?.DateFormat ?? DateFormat.Long);
+        }
+        catch (CoreException ex)
+        {
+            ShowProblem("Couldn't show the edit history", ex.UserMessage());
+        }
     }
 
     private async Task ReloadAsync(string done)

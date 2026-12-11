@@ -27,7 +27,6 @@ public sealed class EntryItem : INotifyPropertyChanged
         EmptyNote = entry.Excerpt.Length == 0 ? entry.EmptyNote ?? "" : "";
         _coverPath = entry.CoverPath;
         Initial = Title.TrimStart().Length > 0 ? char.ToUpperInvariant(Title.TrimStart()[0]).ToString() : "";
-        IsEdited = entry.IsEdited;
         EditedName = entry.EditedWords ?? "";
         var by = Author.Length > 0 ? $"By {Author}" : "";
         AutomationName = string.Join(". ", new[] { Title, by, EditedName, Meta, Excerpt.Length > 0 ? Excerpt : EmptyNote }
@@ -49,8 +48,6 @@ public sealed class EntryItem : INotifyPropertyChanged
     public string Initial { get; }
 
     public string AutomationName { get; }
-
-    public bool IsEdited { get; }
 
     public string EditedName { get; }
 
