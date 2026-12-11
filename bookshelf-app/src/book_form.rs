@@ -214,7 +214,9 @@ pub(crate) fn open(
         .margin_end(20)
         .build();
     if editing {
-        column.append(&muted("Only changes your copy of this book."));
+        column.append(&muted(
+            "Changes this book for everyone who uses Bookshelf on this computer.",
+        ));
     } else {
         column.append(&muted(
             "Only the title is needed. You can fill in the rest now or later.",

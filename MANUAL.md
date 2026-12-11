@@ -207,15 +207,15 @@ Click any book to open its page. You'll find:
 
 Under the title, a pill says where the book came from: **From Open Library**, **From Inventaire**, one of the backups, or **Added by hand**.
 
-Once you've changed any of its details, a dark **Edited by you** pill with a pencil appears beside it, with a line saying what you changed and when (*You changed: title, cover · Dec 10, 2026*). On your shelves, the cover of a book you've edited has a small pencil badge in its corner.
+Once anyone has changed its details, a dark pill with a pencil appears beside it, with a line saying what was changed and when. If you made the change it says **Edited by you** (*You changed: title, cover · Dec 10, 2026*); if another profile on this computer did, it gives their name, such as **Edited by Sam** (*Sam changed: cover · Dec 10, 2026*). If that profile has since been removed, it just says **Edited**. On your shelves, the cover of an edited book has a small pencil badge in its corner.
 
-Inventaire's descriptions are the opening of the book's English Wikipedia article, shared under the CC BY-SA licence. The page says so under the description: *Description from Wikipedia (CC BY-SA)*.
+Inventaire's descriptions are the opening of the book's English Wikipedia article, shared under the CC BY-SA licence. When a book's description came from there, the page says so under it: *Description from Wikipedia (CC BY-SA)*. The note goes away if you write your own description.
 
 ### Editing a book's details
 
 Choose **Edit details…** from the **⋯** menu on the book's page. You can change the title, subtitle, author, publisher, year, pages, ISBN and description. For the cover, **Choose image…** picks an image file (JPEG, PNG, GIF or WebP, up to 20 MB), and **No cover** removes it. Details you've changed before are marked **· edited**. Press **Save**.
 
-Your changes only change your copy of the book: nothing is sent anywhere. Books are shared by the profiles on this computer, so everyone sees the edit. Nothing replaces your edits on its own.
+Nothing is sent anywhere: the changes stay on this computer. Books are shared by all the profiles on this computer, so everyone who uses Bookshelf here sees the edit, along with your name. Nothing replaces an edit on its own.
 
 ### Updating details from a source
 

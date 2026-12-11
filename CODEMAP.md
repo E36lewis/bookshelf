@@ -45,7 +45,7 @@ Rules that cut across files:
   other source.
 - No user-facing API keys or accounts for any book source.
 - DB migrations are append-only (`bookshelf-core/src/db.rs` `MIGRATIONS`;
-  index+1 = `PRAGMA user_version`). There are 7 so far.
+  index+1 = `PRAGMA user_version`). There are 9 so far.
 
 ## Skip these (large, generated or data)
 
@@ -63,7 +63,7 @@ Rules that cut across files:
 
 | Task | Touch |
 |---|---|
-| Add/change a DB column | `bookshelf-core/src/db.rs` (new migration), `models.rs` (struct + queries) |
+| Add/change a DB column | `bookshelf-core/src/db.rs` (new migration), `models.rs` (struct + queries); bump the version assert in `bookshelf-core/tests/old_journals.rs` |
 | New call for Mac/Windows | `bookshelf-ffi/src/journal.rs` (method), `types.rs` or `books.rs` (records), then run `scripts/gen-bindings.sh` and commit the generated files (rerun after ANY change in `bookshelf-ffi/src`: the UniFFI checksums change too) |
 | Book search / sources (#43) | `bookshelf-core/src/sources.rs` (query, search-by, merge, per-source state), one client per source (`openlibrary.rs`, `inventaire.rs`, `loc.rs`, `dnb.rs`, `bnf.rs`, `crossref.rs`, `hathitrust.rs`), shared `fetch.rs`, `marc.rs`; `models.rs` `Provider`; FFI `books.rs` + `journal.rs` (`search_books`, `start_search`/`SearchHandle`); spec `docs/api-issue-43.md` |
 | Add a new book source | client file like `dnb.rs`, a `Provider` value (`models.rs`, append-only number), wire into `sources.rs` `ask`, FFI `BookSource` in `books.rs`, fixtures, then regen bindings |
@@ -85,8 +85,8 @@ Rules that cut across files:
 | File | What it does |
 |---|---|
 | `lib.rs` | module list; re-exports `rusqlite`, `Error`, `Result` |
-| `db.rs` | open DB, `MIGRATIONS` (users, user_settings, books, summaries, app_settings; #6 `books.edited_fields`/`edited_at`; #7 `user_settings.search_sources`), WAL checkpoint on quit |
-| `models.rs` | `Provider` (books.provider: 0 Open Library, 1 Inventaire, 2 Added by hand, 3 LoC, 4 DNB, 5 BnF, 6 Crossref, 7 HathiTrust; unknown reads as 0; pill/note/marker/usual), search sources setting, `User`, `UserSettings`, `NewBook` (search hit), `Book`, `BookUpdate`, `Summary`, `Milestone`; all CRUD queries; email validation |
+| `db.rs` | open DB, `MIGRATIONS` (users, user_settings, books, summaries, app_settings; #6 `books.edited_fields`/`edited_at`; #7 `user_settings.search_sources`; #8 `books.edited_by` (profile id); #9 `books.description_from` (provider the description came from, NULL = the book's own), WAL checkpoint on quit |
+| `models.rs` | `Provider` (books.provider: 0 Open Library, 1 Inventaire, 2 Added by hand, 3 LoC, 4 DNB, 5 BnF, 6 Crossref, 7 HathiTrust; unknown reads as 0; pill/note/marker/usual), search sources setting, `User`, `UserSettings`, `NewBook` (search hit), `Book` (`edited_by`, `description_from`, `description_credit` = Wikipedia credit only for Inventaire text not edited), `BookUpdate`, `Summary`, `Milestone`; `Editor` (You/Named/Someone, `pill`) + `book_editor`; `delete_user` clears `edited_by`; all CRUD queries; email validation |
 | `error.rs` | `Error`; `user_message()` sentences; network errors that name the service without leaking the URL |
 | `paths.rs` | `AppPaths`, per-OS data dir (Linux `~/.local/share/bookshelf`), `BOOKSHELF_DIR` override, preview channel, dir made 0700 |
 | `openlibrary.rs` | Open Library client: search (`SEARCH_FIELDS` with editions), work/edition details, covers, `with_contact` (email in UA, OL hosts only) |
@@ -102,8 +102,8 @@ Rules that cut across files:
 | `thumbnails.rs` | search-list cover thumbnails cached in memory by URL, few downloads at a time |
 | `covers.rs` | cover files: download, replace, user-picked (≤20 MB, ≤40 MP), header-sniffed type, atomic `.part` write |
 | `service.rs` | the "jobs": fetch details, save a book from search, cover download/backfill, find/apply update. Network steps never touch the DB |
-| `edits.rs` | #43 hand edits: `BookField`, edited-field set, `edit_book`/`save_edit`, `add_book` (by hand), `compare` with a source match, `apply_match` with picked fields, ISBN helpers |
-| `present.rs` | home shelves: dated lines, excerpts, year headings, counts, shelf search |
+| `edits.rs` | #43 hand edits: `BookField`, edited-field set, `edit_book`/`save_edit` (take the editing profile id), `add_book` (by hand), `compare` with a source match, `apply_match` with picked fields, ISBN helpers |
+| `present.rs` | home shelves: dated lines, excerpts, year headings, counts, shelf search; `edited_line` ("You/Sam changed: … · day") |
 | `render.rs` | Markdown → neutral block model (all apps); never interprets HTML |
 | `text/edit.rs` | formatting-bar edits (bold, heading, …) as one replacement |
 | `text/lists.rs` | list keys: Enter continues, Tab/Shift+Tab nest |
@@ -126,8 +126,8 @@ Rules that cut across files:
 |---|---|
 | `lib.rs` | UniFFI setup, free functions (`query_terms`, `matches`, `validate_email`, `display_path`, `core_version`), error mapping |
 | `journal.rs` | `Journal` object: one locked connection + `Sources` (network never under the lock). Profiles, settings, shelf, entries, dates, save/rescue body, remove/restore, `search_books`, `start_search` → `SearchHandle` (`next_update`/`latest`/`cancel`), `search_sources`/`set_search_sources`, `add_book`, thumbnails, `save_search_result`, `book`, `edit_book`, `find_source_match`, `apply_source_match`, backups, export |
-| `books.rs` | #43 records: `BookSource`, `SourceMarker`, `SearchBy`, `SourceState`, `SourceInfo`, `SourceStatus`, `BookField`, `BookSearch`, `BookEdit`, `SearchHandle` (streamed search), free fns `book_sources`/`book_source_name`/`book_source_pill`/`book_source_marker`/`book_field_label`/`edited_line`, `CoverChange`, `FieldComparison`, `BookComparison`, `SourceMatch` |
-| `types.rs` | `Channel`, `Profile`, `ProfileSettings`, `SearchResult`, `BookInfo`, `EntryDetail`, `ShelfView`/`ShelfRow`/`ShelfEntry`, `SaveResult`, `BackupStatus`, `ExportResult`; core ↔ FFI mapping |
+| `books.rs` | #43 records: `BookSource`, `SourceMarker`, `SearchBy`, `SourceState`, `SourceInfo`, `SourceStatus`, `BookField`, `BookSearch`, `BookEdit`, `SearchHandle` (streamed search), free fns `book_sources`/`book_source_name`/`book_source_pill`/`book_source_marker`/`book_field_label`/`edited_pill`/`edited_line` (both take the book + viewer id), `CoverChange`, `FieldComparison`, `BookComparison`, `SourceMatch` |
+| `types.rs` | `Channel`, `Profile`, `ProfileSettings`, `SearchResult` (`description_from`), `BookInfo` (`edited_by`, `edited_by_name`, `description_credit`; `load` names the editor), `EntryDetail`, `ShelfView`/`ShelfRow`/`ShelfEntry` (`edited_words`), `SaveResult`, `BackupStatus`, `ExportResult`; core ↔ FFI mapping |
 | `text.rs` | highlighting, format edits, list keys, render blocks (UTF-16 offsets) |
 | `look.rs` | accents, page measurements, prompts, word count, autosave delay |
 | `help.rs` | manual sections + shortcuts list |
@@ -143,7 +143,7 @@ Rules that cut across files:
 | `search.rs` | Add a Book search page: streams each source's answer (`Search::new` + `ask` per thread), status pills, Advanced search (search by, source cards, "Search these every time"), backups offer, "didn't answer" note, thumbnails by URL (3 at a time), pick → save → choose shelf |
 | `book_form.rs` | Edit details / Add the book by hand form (dialog; cover from a file); `edit_book`/`add_book` on a worker thread |
 | `update.rs` | Update details from a source: source chips, compare table with ticks, replace-your-edit warning and button label; `Finder` injectable for screenshots |
-| `pills.rs` | source pill + marker, "Edited by you" pill, shelf-card pencil badge, per-source status pill |
+| `pills.rs` | source pill + marker, "Edited by you/Sam" pill (`edited_pill`), shelf-card pencil badge (`edited_badge`), per-source status pill |
 | `wrap.rs` | wrapping layout for pills and chips |
 | `editor.rs` | book page: details, source/edited pills, "You changed" line, Wikipedia credit, ⋮ menu (Edit details…, Update from a source…, Read it again, Remove), dates, summary preview |
 | `writer.rs` | full-screen writing page: dimmed marks, focus mode, caret room (`keep_caret_clear`), autosave; GTK test gated by `BOOKSHELF_GTK_TESTS=1` (CI runs it under xvfb) |

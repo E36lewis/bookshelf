@@ -211,6 +211,7 @@ A book found by a search, not saved yet.
 | `thumbnail_url: Option<String>` ✱ (after `cover_url`) | `thumbnailUrl` | `ThumbnailUrl` | Pass to `search_thumbnail`. None means no cover to show. |
 | `cover_id: Option<i64>` | | | Open Library only. Superseded by `thumbnail_url`. |
 | `edition_key: Option<String>` | | | Open Library only. |
+| `description_from: Option<BookSource>` ✱ (last, default None) | `descriptionFrom` | `DescriptionFrom` | Where the description came from when another source filled it. Leave as it comes. |
 
 Treat it as opaque: show it, and pass it back unchanged to
 `save_search_result`. A book found by two sources comes once, as the
@@ -249,6 +250,9 @@ A saved book. New fields come after `cover_path`.
 | `is_edited: bool` ✱ | `isEdited` | `IsEdited` | Show the "Edited by you" label. |
 | `edited_fields: Vec<BookField>` ✱ | `editedFields` | `EditedFields` | In form order. |
 | `edited_at_ms: Option<i64>` ✱ | `editedAtMs` | `EditedAtMs` | Unix ms of the last edit. None exactly when `is_edited` is false. |
+| `edited_by: Option<String>` ✱ | `editedBy` | `EditedBy` | Id of the profile that last edited it. None if unknown or since removed. |
+| `edited_by_name: Option<String>` ✱ | `editedByName` | `EditedByName` | That profile's name. Use `edited_pill`/`edited_line` rather than building words from it. |
+| `description_credit: Option<String>` ✱ | `descriptionCredit` | `DescriptionCredit` | Show exactly this under the description when set ("Description from Wikipedia (CC BY-SA)"). The core sets it only when the description really is Inventaire's Wikipedia text and wasn't edited. |
 
 A new cover always gets a new `cover_path`, so an image cached by path is
 never stale. The old file is deleted.
@@ -257,7 +261,8 @@ never stale. The old file is deleted.
 
 | Rust | Swift | C# | |
 |---|---|---|---|
-| `is_edited: bool` ✱ (last field) | `isEdited` | `IsEdited` | The card's pencil badge. |
+| `is_edited: bool` ✱ | `isEdited` | `IsEdited` | The card's pencil badge. |
+| `edited_words: Option<String>` ✱ (last field) | `editedWords` | `EditedWords` | The badge's tooltip and spoken label: "Edited by you", "Edited by Sam" or "Edited". |
 
 ### `BookEdit` (new)
 
@@ -403,7 +408,7 @@ fn save_search_result(&self, user_id: String, result: SearchResult) -> Result<Bo
 // New
 fn add_book(&self, edit: BookEdit) -> Result<BookInfo>
 fn book(&self, book_id: String) -> Result<BookInfo>
-fn edit_book(&self, book_id: String, edit: BookEdit) -> Result<BookInfo>
+fn edit_book(&self, user_id: String, book_id: String, edit: BookEdit) -> Result<BookInfo>
 fn find_source_match(&self, user_id: String, book_id: String, source: BookSource)
     -> Result<Option<Arc<SourceMatch>>>
 fn apply_source_match(&self, user_id: String, matched: Arc<SourceMatch>, fields: Vec<BookField>)
@@ -462,8 +467,9 @@ fn book_source_name(source: BookSource) -> String
 fn book_source_pill(source: BookSource) -> String
 fn book_source_marker(source: BookSource) -> SourceMarker
 fn book_field_label(field: BookField) -> String
-fn edited_line(fields: Vec<BookField>, edited_at_ms: i64, date_format: DateFormat,
-               utc_offset_minutes: i32) -> Result<String>
+fn edited_pill(book: BookInfo, viewer_user_id: String) -> Option<String>
+fn edited_line(book: BookInfo, viewer_user_id: String, date_format: DateFormat,
+               utc_offset_minutes: i32) -> Result<Option<String>>
 ```
 
 ```swift
@@ -472,8 +478,9 @@ func bookSourceName(source: BookSource) -> String
 func bookSourcePill(source: BookSource) -> String
 func bookSourceMarker(source: BookSource) -> SourceMarker
 func bookFieldLabel(field: BookField) -> String
-func editedLine(fields: [BookField], editedAtMs: Int64, dateFormat: DateFormat,
-                utcOffsetMinutes: Int32) throws -> String
+func editedPill(book: BookInfo, viewerUserId: String) -> String?
+func editedLine(book: BookInfo, viewerUserId: String, dateFormat: DateFormat,
+                utcOffsetMinutes: Int32) throws -> String?
 ```
 
 ```csharp
@@ -482,15 +489,20 @@ BookshelfFfiMethods.BookSourceName(BookSource source)
 BookshelfFfiMethods.BookSourcePill(BookSource source)
 BookshelfFfiMethods.BookSourceMarker(BookSource source)
 BookshelfFfiMethods.BookFieldLabel(BookField field)
-BookshelfFfiMethods.EditedLine(BookField[] fields, long editedAtMs, DateFormat dateFormat,
+BookshelfFfiMethods.EditedPill(BookInfo book, string viewerUserId)
+BookshelfFfiMethods.EditedLine(BookInfo book, string viewerUserId, DateFormat dateFormat,
                                int utcOffsetMinutes)
 ```
 
 - `book_sources()` lists the seven sources to search, usual ones first,
   in the order results are merged. "Added by hand" isn't among them.
-- `edited_line` writes "You changed: title, cover · Dec 10, 2026". It uses
-  the profile's date format and the local day, with `utc_offset_minutes`
-  as for `shelf`. It's empty when `fields` is.
+- `edited_pill` gives "Edited by you" when the viewer made the last edit,
+  "Edited by Sam" for another profile, and "Edited" when that profile is
+  gone or unknown. None when the book isn't edited.
+- `edited_line` writes "You changed: title, cover · Dec 10, 2026" (or
+  "Sam changed: …", "Changed: …") on the same rule. It uses the profile's
+  date format and the local day, with `utc_offset_minutes` as for
+  `shelf`. None when the book isn't edited.
 
 ---
 
@@ -542,20 +554,23 @@ does too).
 ### The book page
 
 - Pill: `book_source_pill(book.source)`.
-- If `book.is_edited`, show "Edited by you" with the line from
-  `edited_line(book.edited_fields, book.edited_at_ms!, settings.date_format,
-  offset)`.
-- Shelf cards: show the pencil badge when `entry.is_edited`.
+- If `edited_pill(book, viewer)` is set, show it, with the line from
+  `edited_line(book, viewer, settings.date_format, offset)`.
+- Under the description, show `book.description_credit` when set.
+- Shelf cards: show the pencil badge when `entry.is_edited`, with
+  `entry.edited_words` as its tooltip and spoken label.
 
 ### Edit details…
 
 1. Fill the form from `BookInfo`.
 2. For the cover, offer "Choose image…" (`FromFile` or `FromBytes`),
    "No cover" (`Remove`), or leave it (`Keep`).
-3. Save with `edit_book(book_id, edit)`. Show the returned `BookInfo`.
+3. Save with `edit_book(user_id, book_id, edit)`, passing the open profile. Show the returned `BookInfo`.
 4. On an `Invalid` error, show its message by the form and keep the form
    open. Nothing was saved.
-5. Books are shared, so the edit shows for every profile.
+5. Books are shared, so the edit shows for every profile, with the
+   editor's name. Say so on the form: "Changes this book for everyone who
+   uses Bookshelf on this computer."
 
 ### Update from a source…
 
