@@ -168,6 +168,51 @@ pub fn edited_line<Tz: TimeZone>(
     format!("{who}: {} · {day}", names.join(", "))
 }
 
+pub fn edit_mark(who: &Editor) -> String {
+    match who {
+        Editor::You => "✎ Your edit".to_owned(),
+        Editor::Named(name) => format!("✎ {name}’s edit"),
+        Editor::Someone => "✎ Edited".to_owned(),
+    }
+}
+
+pub fn replace_warning(who: &Editor, names: &[String]) -> Option<String> {
+    let n = names.len();
+    let list = names.join(", ");
+    Some(match (who, n) {
+        (_, 0) => return None,
+        (Editor::You, 1) => format!("This replaces your edit: {list}."),
+        (Editor::You, _) => format!("This replaces {n} of your edits: {list}."),
+        (Editor::Named(name), 1) => format!("This replaces {name}’s edit: {list}."),
+        (Editor::Named(name), _) => format!("This replaces {n} of {name}’s edits: {list}."),
+        (Editor::Someone, 1) => format!("This replaces an edit: {list}."),
+        (Editor::Someone, _) => format!("This replaces {n} edits: {list}."),
+    })
+}
+
+pub fn replace_button(who: &Editor, ticked: usize, replaced: usize) -> String {
+    let whose = match who {
+        Editor::You => "my".to_owned(),
+        Editor::Named(name) => format!("{name}’s"),
+        Editor::Someone => "the".to_owned(),
+    };
+    match (ticked, replaced) {
+        (0, _) => "Nothing ticked".to_owned(),
+        (n, 0) => format!("Use {n} ticked"),
+        (n, 1) => format!("Replace {whose} edit and use {n}"),
+        (n, _) => format!("Replace {whose} edits and use {n}"),
+    }
+}
+
+pub fn replace_tail(who: &Editor) -> String {
+    let what = match who {
+        Editor::You => "What you wrote".to_owned(),
+        Editor::Named(name) => format!("What {name} wrote"),
+        Editor::Someone => "What was written".to_owned(),
+    };
+    format!("{what} there will be gone, though you can always edit it again.")
+}
+
 pub fn excerpt(body: &str) -> String {
     let mut text = String::new();
     let mut headings = String::new();
@@ -408,6 +453,59 @@ mod tests {
             edited_line(&Editor::Someone, &fields[..1], at, "long", &utc0),
             "Changed: title · Dec 10, 2026"
         );
+    }
+
+    #[test]
+    fn update_words_name_whose_edit_it_is() {
+        let sam = Editor::Named("Sam".into());
+        let one = ["Cover".to_owned()];
+        let two = ["Cover".to_owned(), "Title".to_owned()];
+
+        assert_eq!(edit_mark(&Editor::You), "✎ Your edit");
+        assert_eq!(edit_mark(&sam), "✎ Sam’s edit");
+        assert_eq!(edit_mark(&Editor::Someone), "✎ Edited");
+
+        assert_eq!(replace_warning(&sam, &[]), None);
+        assert_eq!(
+            replace_warning(&Editor::You, &one).as_deref(),
+            Some("This replaces your edit: Cover.")
+        );
+        assert_eq!(
+            replace_warning(&Editor::You, &two).as_deref(),
+            Some("This replaces 2 of your edits: Cover, Title.")
+        );
+        assert_eq!(
+            replace_warning(&sam, &one).as_deref(),
+            Some("This replaces Sam’s edit: Cover.")
+        );
+        assert_eq!(
+            replace_warning(&sam, &two).as_deref(),
+            Some("This replaces 2 of Sam’s edits: Cover, Title.")
+        );
+        assert_eq!(
+            replace_warning(&Editor::Someone, &two).as_deref(),
+            Some("This replaces 2 edits: Cover, Title.")
+        );
+
+        assert_eq!(replace_button(&sam, 0, 0), "Nothing ticked");
+        assert_eq!(replace_button(&sam, 3, 0), "Use 3 ticked");
+        assert_eq!(
+            replace_button(&Editor::You, 2, 1),
+            "Replace my edit and use 2"
+        );
+        assert_eq!(
+            replace_button(&Editor::You, 3, 2),
+            "Replace my edits and use 3"
+        );
+        assert_eq!(replace_button(&sam, 2, 1), "Replace Sam’s edit and use 2");
+        assert_eq!(
+            replace_button(&Editor::Someone, 3, 2),
+            "Replace the edits and use 3"
+        );
+
+        assert!(replace_tail(&Editor::You).starts_with("What you wrote there will be gone"));
+        assert!(replace_tail(&sam).starts_with("What Sam wrote there will be gone"));
+        assert!(replace_tail(&Editor::Someone).starts_with("What was written there"));
     }
 
     #[test]

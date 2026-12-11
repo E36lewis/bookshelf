@@ -19,6 +19,7 @@ public sealed partial class UpdateDialog : ContentDialog
     private readonly List<(RadioButton Choice, BookSource Source)> _choices = [];
     private readonly List<(CheckBox Box, FieldComparison Row)> _ticks = [];
     private SourceMatch? _match;
+    private EditedBy? _editor;
     private BookSource? _source;
     private int _asked;
     private bool _closed;
@@ -168,6 +169,7 @@ public sealed partial class UpdateDialog : ContentDialog
 
     private void BuildTable(BookComparison comparison, string name)
     {
+        _editor = comparison.Editor;
         Table.Children.Clear();
         Table.RowDefinitions.Clear();
         Table.ColumnDefinitions.Clear();
@@ -197,7 +199,7 @@ public sealed partial class UpdateDialog : ContentDialog
 
             var current = new StackPanel { Spacing = 2 };
             current.Children.Add(row.Field == BookField.Cover ? CoverCell(row.Current, null) : TextCell(row.Current));
-            if (row.EditedByYou) current.Children.Add(new TextBlock { Text = BookText.YourEdit, Style = Resource<Style>("PillTextStyle") });
+            if (row.Edited) current.Children.Add(new TextBlock { Text = UpdateText.Mark(_editor), Style = Resource<Style>("PillTextStyle") });
             Place(current, r, 2);
 
             Place(row.Same
@@ -277,14 +279,14 @@ public sealed partial class UpdateDialog : ContentDialog
     {
         var ticked = Ticked();
         var replaced = UpdateText.ReplacedEdits(ticked);
-        PrimaryButtonText = UpdateText.Button(ticked.Count, replaced.Count);
+        PrimaryButtonText = UpdateText.Button(_editor, ticked.Count, replaced.Count);
         IsPrimaryButtonEnabled = _match is not null && ticked.Count > 0;
         PrimaryButtonStyle = Resource<Style>(replaced.Count > 0 ? "DestructiveButtonStyle" : "PrimaryButtonStyle");
-        if (UpdateText.Warning(replaced) is { } warning)
+        if (UpdateText.Warning(_editor, replaced) is { } warning)
         {
             var opening = !Warning.IsOpen;
             Warning.Title = warning;
-            Warning.Message = UpdateText.WarningMore;
+            Warning.Message = UpdateText.WarningMore(_editor);
             if (opening) ScreenReader.Open(Warning);
         }
         else

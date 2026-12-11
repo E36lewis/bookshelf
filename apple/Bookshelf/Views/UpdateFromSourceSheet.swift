@@ -47,7 +47,7 @@ struct UpdateFromSourceSheet: View {
                     .padding(2)
             }
             if let warning {
-                WarningBox(headline: warning)
+                WarningBox(headline: warning, tail: ticks?.tail ?? "")
             }
             HStack(spacing: 10) {
                 if let problem {
@@ -66,7 +66,7 @@ struct UpdateFromSourceSheet: View {
                     .buttonStyle(PillButtonStyle())
                     .keyboardShortcut(.cancelAction)
                     .accessibilityIdentifier("update.cancel")
-                Button(ticks?.buttonTitle ?? Wording.useTicked(0, replacing: 0)) { apply() }
+                Button(ticks?.buttonTitle ?? "Nothing ticked") { apply() }
                     .buttonStyle(PillButtonStyle(kind: replacesEdits ? .destructive : .primary))
                     .keyboardShortcut(replacesEdits ? nil : KeyboardShortcut.defaultAction)
                     .disabled(nothingTicked || applying || phase != .ready)
@@ -301,8 +301,8 @@ struct CompareTable: View {
                     .font(.system(size: 13))
                     .foregroundStyle(Color.quietText)
             }
-            if row.editedByYou {
-                Text(Wording.yourEdit)
+            if row.edited {
+                Text(ticks.mark)
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Palette.ink)
             }
@@ -328,13 +328,14 @@ struct CompareTable: View {
 
 struct WarningBox: View {
     let headline: String
+    let tail: String
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: "exclamationmark.triangle")
                 .foregroundStyle(Palette.warningInk)
                 .accessibilityHidden(true)
-            (Text(headline).bold() + Text(" " + Wording.replacesEditsTail))
+            (Text(headline).bold() + Text(" " + tail))
                 .font(.system(size: 13))
                 .foregroundStyle(Palette.ink)
                 .fixedSize(horizontal: false, vertical: true)

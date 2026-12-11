@@ -1153,6 +1153,7 @@ fn a_source_match_ticks_gaps_and_applies_only_what_was_picked() {
         book.id.clone(),
         candidate,
         fields,
+        Some(bookshelf_core::models::Editor::Named("Sam".into())),
         &f.journal.paths,
     ));
 
@@ -1164,7 +1165,11 @@ fn a_source_match_ticks_gaps_and_applies_only_what_was_picked() {
     assert!(row(BookField::Title).same && !row(BookField::Title).offered);
     assert!(row(BookField::Subtitle).offered && row(BookField::Subtitle).ticked);
     let year = row(BookField::PublishedDate);
-    assert!(year.offered && year.edited_by_you && !year.ticked);
+    assert!(year.offered && year.edited && !year.ticked);
+    assert_eq!(
+        shown.editor,
+        Some(crate::books::EditedBy::Named { name: "Sam".into() })
+    );
     assert!(row(BookField::PageCount).offered && !row(BookField::PageCount).ticked);
 
     let picked = vec![BookField::Subtitle, BookField::PublishedDate];

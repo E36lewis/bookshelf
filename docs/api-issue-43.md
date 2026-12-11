@@ -294,7 +294,7 @@ One row of the comparison.
 | `incoming: Option<String>` | `incoming` | `Incoming` | The source's value. For `Cover`, the image URL; show `incoming_cover_thumbnail_url` instead. Pages come as text ("412"). |
 | `same: bool` | `same` | `Same` | Both say the same, ignoring spacing. An ISBN-10 and ISBN-13 of one book count as the same. |
 | `offered: bool` | `offered` | `Offered` | The source has a value and it differs. **Show only these rows.** |
-| `edited_by_you: bool` | `editedByYou` | `EditedByYou` | The current value is the user's, so ticking it replaces what they entered. |
+| `edited: bool` | `edited` | `Edited` | The current value was entered by a profile (or the book was added by hand), so ticking it replaces that edit. `BookComparison.editor` says whose. |
 | `ticked: bool` | `ticked` | `Ticked` | Whether the box starts ticked. |
 
 `ticked` is true only when the row is offered, the book has nothing there,
@@ -311,6 +311,7 @@ book added by hand, every field it has a value in counts as the user's.
 | `fields: Vec<FieldComparison>` | `fields` | `Fields` | All nine, in form order. |
 | `has_changes: bool` | `hasChanges` | `HasChanges` | Any row offered. If false, say "Already up to date". |
 | `incoming_cover_thumbnail_url: Option<String>` | `incomingCoverThumbnailUrl` | `IncomingCoverThumbnailUrl` | Pass to `search_thumbnail` for the cover row. |
+| `editor: Option<EditedBy>` ✱ | `editor` | `Editor` | Whose edits these are, as the viewer sees it: `You`, `Named { name }` or `Someone` (profile removed, or added by hand with no edits). None when the book has no edits; treat it as `Someone`. |
 
 ---
 
@@ -470,6 +471,10 @@ fn book_field_label(field: BookField) -> String
 fn edited_pill(book: BookInfo, viewer_user_id: String) -> Option<String>
 fn edited_line(book: BookInfo, viewer_user_id: String, date_format: DateFormat,
                utc_offset_minutes: i32) -> Result<Option<String>>
+fn edit_mark(who: EditedBy) -> String
+fn replace_warning(who: EditedBy, names: Vec<String>) -> Option<String>
+fn replace_button(who: EditedBy, ticked: u32, replaced: u32) -> String
+fn replace_tail(who: EditedBy) -> String
 ```
 
 ```swift
@@ -481,6 +486,10 @@ func bookFieldLabel(field: BookField) -> String
 func editedPill(book: BookInfo, viewerUserId: String) -> String?
 func editedLine(book: BookInfo, viewerUserId: String, dateFormat: DateFormat,
                 utcOffsetMinutes: Int32) throws -> String?
+func editMark(who: EditedBy) -> String
+func replaceWarning(who: EditedBy, names: [String]) -> String?
+func replaceButton(who: EditedBy, ticked: UInt32, replaced: UInt32) -> String
+func replaceTail(who: EditedBy) -> String
 ```
 
 ```csharp
@@ -492,6 +501,10 @@ BookshelfFfiMethods.BookFieldLabel(BookField field)
 BookshelfFfiMethods.EditedPill(BookInfo book, string viewerUserId)
 BookshelfFfiMethods.EditedLine(BookInfo book, string viewerUserId, DateFormat dateFormat,
                                int utcOffsetMinutes)
+BookshelfFfiMethods.EditMark(EditedBy who)
+BookshelfFfiMethods.ReplaceWarning(EditedBy who, string[] names)
+BookshelfFfiMethods.ReplaceButton(EditedBy who, uint ticked, uint replaced)
+BookshelfFfiMethods.ReplaceTail(EditedBy who)
 ```
 
 - `book_sources()` lists the seven sources to search, usual ones first,
@@ -503,6 +516,17 @@ BookshelfFfiMethods.EditedLine(BookInfo book, string viewerUserId, DateFormat da
   "Sam changed: …", "Changed: …") on the same rule. It uses the profile's
   date format and the local day, with `utc_offset_minutes` as for
   `shelf`. None when the book isn't edited.
+- The update sheet's words name whose edit it is, from
+  `BookComparison.editor`:
+  - `edit_mark`: "✎ Your edit", "✎ Sam’s edit" or "✎ Edited".
+  - `replace_warning(who, names)`: "This replaces your edit: Title.",
+    "This replaces 2 of Sam’s edits: Title, Cover.", "This replaces an
+    edit: Title."; None when `names` is empty.
+  - `replace_button(who, ticked, replaced)`: "Nothing ticked", "Use 2
+    ticked", "Replace my edit and use 2", "Replace Sam’s edits and use 3",
+    "Replace the edit and use 2".
+  - `replace_tail`: "What you wrote there will be gone, though you can
+    always edit it again." ("What Sam wrote…", "What was written…").
 
 ---
 
@@ -585,12 +609,13 @@ does too).
 4. Otherwise show `cmp.found_title`, then one row per field where
    `offered` is true:
    - current → incoming, with a box ticked per `ticked`;
-   - mark rows where `edited_by_you` is true as "your edit";
+   - mark rows where `edited` is true with `edit_mark(cmp.editor ?? Someone)`;
    - for the cover row, show `current` (a file path) beside
      `search_thumbnail(cmp.incoming_cover_thumbnail_url)`.
 5. On Apply, take `ticked = rows the user left ticked`. If
-   `match.edits_among(ticked)` isn't empty, warn first: "This replaces
-   your changes to: year, cover. Continue?"
+   `match.edits_among(ticked)` isn't empty, warn first with
+   `replace_warning` and `replace_tail`, and label the button with
+   `replace_button`.
 6. Call `apply_source_match(user, match, ticked)` and show the returned
    `BookInfo`.
    - Exactly the ticked fields change.
@@ -730,12 +755,14 @@ blocks.
 - For a picked file, use `covers::read_image_file(path)` to read it,
   capped at 20 MB.
 - `compare(&book, &candidate)` returns the same rows as the FFI's
-  `FieldComparison`, with `edited` in place of `edited_by_you`. The cover
+  `FieldComparison`. The cover
   row's `current` is a file name; resolve it with `paths.cover_file`.
 
 **Presentation**
 
-- `present::edited_line(&fields, edited_at, date_format, &tz)`.
+- `present::edited_line(&who, &fields, edited_at, date_format, &tz)`.
+- `present::edit_mark`, `replace_warning`, `replace_button`,
+  `replace_tail`: the update sheet's words, given a `models::Editor`.
 
 ---
 
@@ -815,7 +842,7 @@ from `main` as of this branch.
   other. Two results from one source are never merged.
 - **A book added by hand isn't shown as edited.** Every field is the
   user's, so a label would say nothing. Instead, comparisons treat every
-  field it has a value in as the user's (`edited_by_you`), so "Update
+  field it has a value in as edited (`edited`), so "Update
   from a source…" never starts any of them ticked and warns before
   replacing one. A field the source fills where the user left a blank
   starts ticked, as for any book. After an update it is still "Added by

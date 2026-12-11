@@ -586,6 +586,11 @@ RustBuffer uniffi_bookshelf_ffi_fn_func_book_sources(RustCallStatus *_Nonnull ou
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_EDIT_MARK
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_EDIT_MARK
+RustBuffer uniffi_bookshelf_ffi_fn_func_edit_mark(RustBuffer who, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_EDITED_LINE
 #define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_EDITED_LINE
 RustBuffer uniffi_bookshelf_ffi_fn_func_edited_line(RustBuffer book, RustBuffer viewer_user_id, RustBuffer date_format, int32_t utc_offset_minutes, RustCallStatus *_Nonnull out_status
@@ -594,6 +599,21 @@ RustBuffer uniffi_bookshelf_ffi_fn_func_edited_line(RustBuffer book, RustBuffer 
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_EDITED_PILL
 #define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_EDITED_PILL
 RustBuffer uniffi_bookshelf_ffi_fn_func_edited_pill(RustBuffer book, RustBuffer viewer_user_id, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_REPLACE_BUTTON
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_REPLACE_BUTTON
+RustBuffer uniffi_bookshelf_ffi_fn_func_replace_button(RustBuffer who, uint32_t ticked, uint32_t replaced, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_REPLACE_TAIL
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_REPLACE_TAIL
+RustBuffer uniffi_bookshelf_ffi_fn_func_replace_tail(RustBuffer who, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_REPLACE_WARNING
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_REPLACE_WARNING
+RustBuffer uniffi_bookshelf_ffi_fn_func_replace_warning(RustBuffer who, RustBuffer names, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_MANUAL
@@ -994,6 +1014,12 @@ uint16_t uniffi_bookshelf_ffi_checksum_func_book_sources(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_EDIT_MARK
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_EDIT_MARK
+uint16_t uniffi_bookshelf_ffi_checksum_func_edit_mark(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_EDITED_LINE
 #define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_EDITED_LINE
 uint16_t uniffi_bookshelf_ffi_checksum_func_edited_line(void
@@ -1003,6 +1029,24 @@ uint16_t uniffi_bookshelf_ffi_checksum_func_edited_line(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_EDITED_PILL
 #define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_EDITED_PILL
 uint16_t uniffi_bookshelf_ffi_checksum_func_edited_pill(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_REPLACE_BUTTON
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_REPLACE_BUTTON
+uint16_t uniffi_bookshelf_ffi_checksum_func_replace_button(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_REPLACE_TAIL
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_REPLACE_TAIL
+uint16_t uniffi_bookshelf_ffi_checksum_func_replace_tail(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_REPLACE_WARNING
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_FUNC_REPLACE_WARNING
+uint16_t uniffi_bookshelf_ffi_checksum_func_replace_warning(void
     
 );
 #endif

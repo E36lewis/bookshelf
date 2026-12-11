@@ -54,7 +54,8 @@ extension AppModel {
     func findUpdate(for book: BookInfo, from source: BookSource) async throws -> SourceUpdate? {
         guard let worker, let profile else { return nil }
         if options.journal == .demo {
-            let comparison = DemoJournal.comparison(for: book, from: source, named: words.name(source))
+            let comparison = DemoJournal.comparison(
+                for: book, from: source, named: words.name(source), viewer: profile.id)
             return SourceUpdate(comparison: comparison, match: nil)
         }
         return try await worker.findSourceMatch(source, book: book.id, for: profile.id)

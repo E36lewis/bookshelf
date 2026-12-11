@@ -155,8 +155,6 @@ public static class SourceText
 
 public static class BookText
 {
-    public const string YourEdit = "✎ Your edit";
-
     public static string Label(BookField field) => field switch
     {
         BookField.Title => "Title",
@@ -193,9 +191,7 @@ public static class UpdateText
 
     public const string Explainer =
         "Tick what you want to take. To start, only details you don’t have yet are ticked; " +
-        "your own edits (" + BookText.YourEdit + ") are never ticked for you.";
-
-    public const string WarningMore = "What you wrote there will be gone, though you can always edit it again.";
+        "edited details (✎) are never ticked for you.";
 
     public const string UpToDate = "Already up to date.";
 
@@ -207,19 +203,19 @@ public static class UpdateText
         comparison.Fields.Where(f => f.Offered || (f.Same && !string.IsNullOrWhiteSpace(f.Current))).ToList();
 
     public static IReadOnlyList<BookField> ReplacedEdits(IEnumerable<FieldComparison> ticked) =>
-        ticked.Where(f => f.Offered && f.EditedByYou).Select(f => f.Field).ToList();
+        ticked.Where(f => f.Offered && f.Edited).Select(f => f.Field).ToList();
 
-    public static string? Warning(IReadOnlyList<BookField> replaced) => replaced.Count switch
-    {
-        0 => null,
-        1 => $"This replaces your edit: {BookText.Label(replaced[0])}.",
-        var n => $"This replaces {n} of your edits: {string.Join(", ", replaced.Select(BookText.Label))}.",
-    };
+    public static string Mark(EditedBy? who) => BookshelfFfiMethods.EditMark(Who(who));
 
-    public static string Button(int ticked, int replaced) =>
-        ticked == 0 ? "Nothing ticked"
-        : replaced == 0 ? $"Use {ticked} ticked"
-        : $"Replace {(replaced > 1 ? "my edits" : "my edit")} and use {ticked}";
+    public static string? Warning(EditedBy? who, IReadOnlyList<BookField> replaced) =>
+        BookshelfFfiMethods.ReplaceWarning(Who(who), replaced.Select(BookText.Label).ToArray());
+
+    public static string WarningMore(EditedBy? who) => BookshelfFfiMethods.ReplaceTail(Who(who));
+
+    public static string Button(EditedBy? who, int ticked, int replaced) =>
+        BookshelfFfiMethods.ReplaceButton(Who(who), (uint)ticked, (uint)replaced);
+
+    private static EditedBy Who(EditedBy? who) => who ?? new EditedBy.Someone();
 
     public static string From(string source) => $"From {source}";
 

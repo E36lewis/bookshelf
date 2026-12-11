@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use adw::prelude::*;
 use bookshelf_core::edits::{BookField, FieldComparison};
-use bookshelf_core::models::{Book, NewBook, Provider};
-use bookshelf_core::{db, service};
+use bookshelf_core::models::{self, Book, Editor, NewBook, Provider};
+use bookshelf_core::{db, present, service};
 use gtk::glib;
 
 use crate::search::decode_thumbnail;
@@ -18,13 +18,13 @@ pub(crate) type Finder = Arc<
 >;
 
 const THUMB: (i32, i32) = (34, 51);
-const KEEP_WORDS: &str = "What you wrote there will be gone, though you can always edit it again.";
 
 #[derive(Clone)]
 struct Ui {
     ctx: Rc<Ctx>,
     user_id: String,
     book_id: String,
+    editor: Editor,
     finder: Finder,
     generation: Rc<Cell<u64>>,
     candidate: Rc<RefCell<Option<NewBook>>>,
@@ -152,7 +152,7 @@ pub(crate) fn open_with(
     let explain = gtk::Label::builder()
         .label(
             "Tick what you want to take. To start, only details you don't have yet are \
-             ticked; your own edits (✎ Your edit) are never ticked for you.",
+             ticked; edited details (✎) are never ticked for you.",
         )
         .wrap(true)
         .xalign(0.0)
@@ -204,7 +204,7 @@ pub(crate) fn open_with(
         .build();
     let cancel = gtk::Button::builder().label("Cancel").build();
     let go = gtk::Button::builder()
-        .label(apply_label(0, 0))
+        .label("Nothing ticked")
         .sensitive(false)
         .build();
     go.add_css_class("suggested-action");
@@ -249,6 +249,10 @@ pub(crate) fn open_with(
         ctx: ctx.clone(),
         user_id: user_id.to_owned(),
         book_id: book.id.clone(),
+        editor: models::book_editor(&ctx.conn, book, user_id)
+            .ok()
+            .flatten()
+            .unwrap_or(Editor::Someone),
         finder,
         generation: Rc::default(),
         candidate: Rc::default(),
@@ -489,7 +493,7 @@ fn current_cell(ui: &Ui, row: &FieldComparison) -> gtk::Box {
     if row.edited {
         line.append(
             &gtk::Label::builder()
-                .label("✎ Your edit")
+                .label(present::edit_mark(&ui.editor))
                 .xalign(0.0)
                 .valign(gtk::Align::Center)
                 .css_classes(["your-edit"])
@@ -544,7 +548,11 @@ fn refresh_button(ui: &Ui) {
         .filter(|(_, edited, _)| *edited)
         .map(|(f, _, _)| detail_name(*f))
         .collect();
-    ui.go.set_label(&apply_label(ticked.len(), replaced.len()));
+    ui.go.set_label(&present::replace_button(
+        &ui.editor,
+        ticked.len(),
+        replaced.len(),
+    ));
     ui.go.set_sensitive(!ticked.is_empty());
     if replaced.is_empty() {
         ui.go.remove_css_class("warn-action");
@@ -553,12 +561,12 @@ fn refresh_button(ui: &Ui) {
         ui.go.remove_css_class("suggested-action");
         ui.go.add_css_class("warn-action");
     }
-    match warning(&replaced) {
+    match present::replace_warning(&ui.editor, &replaced) {
         Some(head) => {
             ui.warning_text.set_markup(&format!(
                 "<b>{}</b> {}",
                 glib::markup_escape_text(&head),
-                glib::markup_escape_text(KEEP_WORDS)
+                glib::markup_escape_text(&present::replace_tail(&ui.editor))
             ));
             ui.warning.set_visible(true);
         }
@@ -623,27 +631,6 @@ pub(crate) fn detail_name(field: BookField) -> String {
     }
 }
 
-fn apply_label(ticked: usize, replaced: usize) -> String {
-    match (ticked, replaced) {
-        (0, _) => "Nothing ticked".into(),
-        (n, 0) => format!("Use {n} ticked"),
-        (n, 1) => format!("Replace my edit and use {n}"),
-        (n, _) => format!("Replace my edits and use {n}"),
-    }
-}
-
-fn warning(replaced: &[String]) -> Option<String> {
-    match replaced {
-        [] => None,
-        [one] => Some(format!("This replaces your edit: {one}.")),
-        many => Some(format!(
-            "This replaces {} of your edits: {}.",
-            many.len(),
-            many.join(", ")
-        )),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -658,28 +645,6 @@ mod tests {
             edited: false,
             ticked: false,
         }
-    }
-
-    #[test]
-    fn the_button_says_what_it_will_do() {
-        assert_eq!(apply_label(0, 0), "Nothing ticked");
-        assert_eq!(apply_label(1, 0), "Use 1 ticked");
-        assert_eq!(apply_label(3, 0), "Use 3 ticked");
-        assert_eq!(apply_label(2, 1), "Replace my edit and use 2");
-        assert_eq!(apply_label(3, 2), "Replace my edits and use 3");
-    }
-
-    #[test]
-    fn ticking_an_edit_warns_by_name() {
-        assert_eq!(warning(&[]), None);
-        assert_eq!(
-            warning(&["Cover".into()]).as_deref(),
-            Some("This replaces your edit: Cover.")
-        );
-        assert_eq!(
-            warning(&["Cover".into(), "Title".into()]).as_deref(),
-            Some("This replaces 2 of your edits: Cover, Title.")
-        );
     }
 
     #[test]

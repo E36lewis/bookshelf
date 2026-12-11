@@ -404,10 +404,12 @@ impl Journal {
             return Ok(None);
         };
         let fields = edits::compare(&book, &candidate);
+        let editor = models::book_editor(&self.conn(), &book, &user_id)?;
         Ok(Some(Arc::new(SourceMatch::new(
             book_id,
             candidate,
             fields,
+            editor,
             &self.paths,
         ))))
     }

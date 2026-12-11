@@ -103,7 +103,7 @@ Rules that cut across files:
 | `covers.rs` | cover files: download, replace, user-picked (≤20 MB, ≤40 MP), header-sniffed type, atomic `.part` write |
 | `service.rs` | the "jobs": fetch details, save a book from search, cover download/backfill, find/apply update. Network steps never touch the DB |
 | `edits.rs` | #43 hand edits: `BookField`, edited-field set, `edit_book`/`save_edit` (take the editing profile id), `add_book` (by hand), `compare` with a source match, `apply_match` with picked fields, ISBN helpers |
-| `present.rs` | home shelves: dated lines, excerpts, year headings, counts, shelf search; `edited_line` ("You/Sam changed: … · day") |
+| `present.rs` | home shelves: dated lines, excerpts, year headings, counts, shelf search; `edited_line` ("You/Sam changed: … · day"); update-sheet words `edit_mark`/`replace_warning`/`replace_button`/`replace_tail` (whose edit: you, Sam, or unknown) |
 | `render.rs` | Markdown → neutral block model (all apps); never interprets HTML |
 | `text/edit.rs` | formatting-bar edits (bold, heading, …) as one replacement |
 | `text/lists.rs` | list keys: Enter continues, Tab/Shift+Tab nest |
@@ -126,7 +126,7 @@ Rules that cut across files:
 |---|---|
 | `lib.rs` | UniFFI setup, free functions (`query_terms`, `matches`, `validate_email`, `display_path`, `core_version`), error mapping |
 | `journal.rs` | `Journal` object: one locked connection + `Sources` (network never under the lock). Profiles, settings, shelf, entries, dates, save/rescue body, remove/restore, `search_books`, `start_search` → `SearchHandle` (`next_update`/`latest`/`cancel`), `search_sources`/`set_search_sources`, `add_book`, thumbnails, `save_search_result`, `book`, `edit_book`, `find_source_match`, `apply_source_match`, backups, export |
-| `books.rs` | #43 records: `BookSource`, `SourceMarker`, `SearchBy`, `SourceState`, `SourceInfo`, `SourceStatus`, `BookField`, `BookSearch`, `BookEdit`, `SearchHandle` (streamed search), free fns `book_sources`/`book_source_name`/`book_source_pill`/`book_source_marker`/`book_field_label`/`edited_pill`/`edited_line` (both take the book + viewer id), `CoverChange`, `FieldComparison`, `BookComparison`, `SourceMatch` |
+| `books.rs` | #43 records: `BookSource`, `SourceMarker`, `SearchBy`, `SourceState`, `SourceInfo`, `SourceStatus`, `BookField`, `BookSearch`, `BookEdit`, `SearchHandle` (streamed search), free fns `book_sources`/`book_source_name`/`book_source_pill`/`book_source_marker`/`book_field_label`/`edited_pill`/`edited_line` (both take the book + viewer id), `EditedBy` with `edit_mark`/`replace_warning`/`replace_button`/`replace_tail`, `CoverChange`, `FieldComparison` (`edited`), `BookComparison` (`editor`), `SourceMatch` |
 | `types.rs` | `Channel`, `Profile`, `ProfileSettings`, `SearchResult` (`description_from`), `BookInfo` (`edited_by`, `edited_by_name`, `description_credit`; `load` names the editor), `EntryDetail`, `ShelfView`/`ShelfRow`/`ShelfEntry` (`edited_words`), `SaveResult`, `BackupStatus`, `ExportResult`; core ↔ FFI mapping |
 | `text.rs` | highlighting, format edits, list keys, render blocks (UTF-16 offsets) |
 | `look.rs` | accents, page measurements, prompts, word count, autosave delay |
@@ -142,7 +142,7 @@ Rules that cut across files:
 | `main.rs` | app id, `Ctx` shared state (connection, `Sources`, toasts, cover cache), window, profiles page, shelves/home (cards, pencil badge), startup error page, daily backup; `on_thread` (one thread per network job), `sources_for` (profile email to Open Library only) |
 | `search.rs` | Add a Book search page: streams each source's answer (`Search::new` + `ask` per thread), status pills, Advanced search (search by, source cards, "Search these every time"), backups offer, "didn't answer" note, thumbnails by URL (3 at a time), pick → save → choose shelf |
 | `book_form.rs` | Edit details / Add the book by hand form (dialog; cover from a file); `edit_book`/`add_book` on a worker thread |
-| `update.rs` | Update details from a source: source chips, compare table with ticks, replace-your-edit warning and button label; `Finder` injectable for screenshots |
+| `update.rs` | Update details from a source: source chips, compare table with ticks; the edit mark, warning and button come from core `present.rs` for the book's editor; `Finder` injectable for screenshots |
 | `pills.rs` | source pill + marker, "Edited by you/Sam" pill (`edited_pill`), shelf-card pencil badge (`edited_badge`), per-source status pill |
 | `wrap.rs` | wrapping layout for pills and chips |
 | `editor.rs` | book page: details, source/edited pills, "You changed" line, Wikipedia credit, ⋮ menu (Edit details…, Update from a source…, Read it again, Remove), dates, summary preview |

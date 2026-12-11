@@ -1745,16 +1745,18 @@ public struct BookComparison: Equatable, Hashable {
     public var fields: [FieldComparison]
     public var hasChanges: Bool
     public var incomingCoverThumbnailUrl: String?
+    public var editor: EditedBy?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(bookId: String, source: BookSource, foundTitle: String, fields: [FieldComparison], hasChanges: Bool, incomingCoverThumbnailUrl: String?) {
+    public init(bookId: String, source: BookSource, foundTitle: String, fields: [FieldComparison], hasChanges: Bool, incomingCoverThumbnailUrl: String?, editor: EditedBy? = nil) {
         self.bookId = bookId
         self.source = source
         self.foundTitle = foundTitle
         self.fields = fields
         self.hasChanges = hasChanges
         self.incomingCoverThumbnailUrl = incomingCoverThumbnailUrl
+        self.editor = editor
     }
 
     
@@ -1778,7 +1780,8 @@ public struct FfiConverterTypeBookComparison: FfiConverterRustBuffer {
                 foundTitle: FfiConverterString.read(from: &buf), 
                 fields: FfiConverterSequenceTypeFieldComparison.read(from: &buf), 
                 hasChanges: FfiConverterBool.read(from: &buf), 
-                incomingCoverThumbnailUrl: FfiConverterOptionString.read(from: &buf)
+                incomingCoverThumbnailUrl: FfiConverterOptionString.read(from: &buf), 
+                editor: FfiConverterOptionTypeEditedBy.read(from: &buf)
         )
     }
 
@@ -1789,6 +1792,7 @@ public struct FfiConverterTypeBookComparison: FfiConverterRustBuffer {
         FfiConverterSequenceTypeFieldComparison.write(value.fields, into: &buf)
         FfiConverterBool.write(value.hasChanges, into: &buf)
         FfiConverterOptionString.write(value.incomingCoverThumbnailUrl, into: &buf)
+        FfiConverterOptionTypeEditedBy.write(value.editor, into: &buf)
     }
 }
 
@@ -2208,18 +2212,18 @@ public struct FieldComparison: Equatable, Hashable {
     public var incoming: String?
     public var same: Bool
     public var offered: Bool
-    public var editedByYou: Bool
+    public var edited: Bool
     public var ticked: Bool
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(field: BookField, current: String?, incoming: String?, same: Bool, offered: Bool, editedByYou: Bool, ticked: Bool) {
+    public init(field: BookField, current: String?, incoming: String?, same: Bool, offered: Bool, edited: Bool, ticked: Bool) {
         self.field = field
         self.current = current
         self.incoming = incoming
         self.same = same
         self.offered = offered
-        self.editedByYou = editedByYou
+        self.edited = edited
         self.ticked = ticked
     }
 
@@ -2244,7 +2248,7 @@ public struct FfiConverterTypeFieldComparison: FfiConverterRustBuffer {
                 incoming: FfiConverterOptionString.read(from: &buf), 
                 same: FfiConverterBool.read(from: &buf), 
                 offered: FfiConverterBool.read(from: &buf), 
-                editedByYou: FfiConverterBool.read(from: &buf), 
+                edited: FfiConverterBool.read(from: &buf), 
                 ticked: FfiConverterBool.read(from: &buf)
         )
     }
@@ -2255,7 +2259,7 @@ public struct FfiConverterTypeFieldComparison: FfiConverterRustBuffer {
         FfiConverterOptionString.write(value.incoming, into: &buf)
         FfiConverterBool.write(value.same, into: &buf)
         FfiConverterBool.write(value.offered, into: &buf)
-        FfiConverterBool.write(value.editedByYou, into: &buf)
+        FfiConverterBool.write(value.edited, into: &buf)
         FfiConverterBool.write(value.ticked, into: &buf)
     }
 }
@@ -4237,6 +4241,83 @@ public func FfiConverterTypeDateFormat_lower(_ value: DateFormat) -> RustBuffer 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 
+public enum EditedBy: Equatable, Hashable {
+    
+    case you
+    case named(name: String
+    )
+    case someone
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension EditedBy: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeEditedBy: FfiConverterRustBuffer {
+    typealias SwiftType = EditedBy
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> EditedBy {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .you
+        
+        case 2: return .named(name: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 3: return .someone
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: EditedBy, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .you:
+            writeInt(&buf, Int32(1))
+        
+        
+        case let .named(name):
+            writeInt(&buf, Int32(2))
+            FfiConverterString.write(name, into: &buf)
+            
+        
+        case .someone:
+            writeInt(&buf, Int32(3))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeEditedBy_lift(_ buf: RustBuffer) throws -> EditedBy {
+    return try FfiConverterTypeEditedBy.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeEditedBy_lower(_ value: EditedBy) -> RustBuffer {
+    return FfiConverterTypeEditedBy.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
 public enum FormatAction: Equatable, Hashable {
     
     case bold
@@ -6059,6 +6140,30 @@ fileprivate struct FfiConverterOptionTypeBookSource: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeEditedBy: FfiConverterRustBuffer {
+    typealias SwiftType = EditedBy?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeEditedBy.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeEditedBy.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceString: FfiConverterRustBuffer {
     typealias SwiftType = [String]
 
@@ -6600,6 +6705,13 @@ public func bookSources() -> [SourceInfo]  {
     )
 })
 }
+public func editMark(who: EditedBy) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_bookshelf_ffi_fn_func_edit_mark(
+        FfiConverterTypeEditedBy_lower(who),$0
+    )
+})
+}
 public func editedLine(book: BookInfo, viewerUserId: String, dateFormat: DateFormat, utcOffsetMinutes: Int32)throws  -> String?  {
     return try  FfiConverterOptionString.lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_func_edited_line(
@@ -6615,6 +6727,30 @@ public func editedPill(book: BookInfo, viewerUserId: String) -> String?  {
     uniffi_bookshelf_ffi_fn_func_edited_pill(
         FfiConverterTypeBookInfo_lower(book),
         FfiConverterString.lower(viewerUserId),$0
+    )
+})
+}
+public func replaceButton(who: EditedBy, ticked: UInt32, replaced: UInt32) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_bookshelf_ffi_fn_func_replace_button(
+        FfiConverterTypeEditedBy_lower(who),
+        FfiConverterUInt32.lower(ticked),
+        FfiConverterUInt32.lower(replaced),$0
+    )
+})
+}
+public func replaceTail(who: EditedBy) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_bookshelf_ffi_fn_func_replace_tail(
+        FfiConverterTypeEditedBy_lower(who),$0
+    )
+})
+}
+public func replaceWarning(who: EditedBy, names: [String]) -> String?  {
+    return try!  FfiConverterOptionString.lift(try! rustCall() {
+    uniffi_bookshelf_ffi_fn_func_replace_warning(
+        FfiConverterTypeEditedBy_lower(who),
+        FfiConverterSequenceString.lower(names),$0
     )
 })
 }
@@ -6772,10 +6908,22 @@ private let initializationResult: InitializationResult = {
     if (uniffi_bookshelf_ffi_checksum_func_book_sources() != 31040) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_bookshelf_ffi_checksum_func_edit_mark() != 42653) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_bookshelf_ffi_checksum_func_edited_line() != 65360) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_bookshelf_ffi_checksum_func_edited_pill() != 12744) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_func_replace_button() != 41972) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_func_replace_tail() != 60140) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_func_replace_warning() != 61481) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_bookshelf_ffi_checksum_func_manual() != 49124) {

@@ -222,11 +222,11 @@ Nothing is sent anywhere: the changes stay on this computer. Books are shared by
 Choose **Update from a source…** from the **⋯** menu. Pick a source to compare with (the book's own source to start with; the backups are under **More sources**). Bookshelf finds its best match for the book and shows its details beside yours, with a tick box for each one that differs. Details that match just say **Same**.
 
 - To start, only the details your book doesn't have yet are ticked.
-- Your own edits, marked **✎ Your edit**, are never ticked for you.
+- Edited details are never ticked for you. They're marked with whose edit they are: **✎ Your edit** if you made it, **✎ Sam's edit** if Sam did, or just **✎ Edited** once that profile has been removed.
 
-Tick exactly what you want to take, such as only the cover or the publisher, and press the button. It says how many you'll take: **Use 2 ticked**. If you tick one of your own edits, an orange warning names it (*This replaces your edit: Title.*) and the button turns into **Replace my edit and use 2**. What you wrote there will be gone, though you can always edit it again.
+Tick exactly what you want to take, such as only the cover or the publisher, and press the button. It says how many you'll take: **Use 2 ticked**. If you tick an edited detail, an orange warning names it (*This replaces your edit: Title.*, or *This replaces Sam's edit: Title.*) and the button turns into **Replace my edit and use 2** (or **Replace Sam's edit and use 2**). What was written there will be gone, though anyone can edit it again.
 
-For a book you added by hand, every detail you filled in counts as your own edit. Updating never changes where a book came from: it keeps its pill.
+For a book added by hand, every detail filled in counts as edited, and is marked **✎ Edited**. Updating never changes where a book came from: it keeps its pill.
 
 Only Open Library is sent your email (see *Your privacy*). The other sources get nothing but the book's title, author and ISBN.
 

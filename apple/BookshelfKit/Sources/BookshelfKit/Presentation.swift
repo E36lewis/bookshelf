@@ -194,15 +194,13 @@ public enum Wording {
         return "One copy a day of every profile; the last \(status.keep) are kept. \(when)"
     }
 
-    public static let yourEdit = "✎ Your edit"
     public static let notSet = "Not set"
     public static let same = "Same"
     public static let backupsHint = "Try the backup sources. They’re slower and most have no covers, "
         + "but they know books the usual two don’t."
     public static let editNote = "Changes this book for everyone who uses Bookshelf on this computer."
     public static let updateIntro = "Tick what you want to take. To start, only details you don’t have yet are "
-        + "ticked; your own edits (✎ Your edit) are never ticked for you."
-    public static let replacesEditsTail = "What you wrote there will be gone, though you can always edit it again."
+        + "ticked; edited details (✎) are never ticked for you."
 
     public static let searchKinds: [SearchBy] = [.anything, .title, .author, .isbn]
 
@@ -269,22 +267,6 @@ public enum Wording {
         count == 0 ? "· pick at least one" : "· \(count) of \(total) picked"
     }
 
-    public static func replacesEdits(_ names: [String]) -> String? {
-        switch names.count {
-        case 0: return nil
-        case 1: return "This replaces your edit: \(names[0])."
-        default: return "This replaces \(names.count) of your edits: \(names.joined(separator: ", "))."
-        }
-    }
-
-    public static func useTicked(_ count: Int, replacing edits: Int) -> String {
-        if count == 0 { return "Nothing ticked" }
-        switch edits {
-        case 0: return "Use \(count) ticked"
-        case 1: return "Replace my edit and use \(count)"
-        default: return "Replace my edits and use \(count)"
-        }
-    }
 
     public static func useFrom(_ source: String, _ label: String) -> String {
         "Use the \(label) from \(source)"
@@ -469,9 +451,11 @@ public struct BookForm: Equatable, Sendable {
 
 public struct UpdateTicks: Equatable, Sendable {
     public let rows: [FieldComparison]
+    public let editor: EditedBy
     public private(set) var ticked: Set<BookField>
 
     public init(_ comparison: BookComparison) {
+        editor = comparison.editor ?? .someone
         rows = comparison.fields.filter { $0.offered || ($0.same && !($0.current ?? "").isEmpty) }
         ticked = Set(comparison.fields.filter { $0.offered && $0.ticked }.map(\.field))
     }
@@ -494,15 +478,23 @@ public struct UpdateTicks: Equatable, Sendable {
     }
 
     public var replacedEdits: [BookField] {
-        rows.filter { $0.editedByYou && ticked.contains($0.field) }.map(\.field)
+        rows.filter { $0.edited && ticked.contains($0.field) }.map(\.field)
     }
 
     public func warning(_ words: BookWords) -> String? {
-        Wording.replacesEdits(replacedEdits.map { words.fieldName($0) })
+        replaceWarning(who: editor, names: replacedEdits.map { words.fieldName($0) })
     }
 
     public var buttonTitle: String {
-        Wording.useTicked(ticked.count, replacing: replacedEdits.count)
+        replaceButton(who: editor, ticked: UInt32(ticked.count), replaced: UInt32(replacedEdits.count))
+    }
+
+    public var mark: String {
+        editMark(who: editor)
+    }
+
+    public var tail: String {
+        replaceTail(who: editor)
     }
 }
 

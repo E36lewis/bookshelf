@@ -251,23 +251,33 @@ public sealed class AppLogicTests : IDisposable
             Row(BookField.PageCount, true, false, false, true, null),
             Row(BookField.Isbn, false, false, false, false, null),
             Row(BookField.Cover, true, false, true, false),
-        ], true, null);
+        ], true, null, new EditedBy.You());
+        var you = comparison.Editor;
         var rows = UpdateText.Rows(comparison);
         Assert.Equal(new[] { BookField.Title, BookField.Author, BookField.PageCount, BookField.Cover }, rows.Select(r => r.Field));
 
         var startTicked = rows.Where(r => r.Ticked).ToList();
         Assert.Empty(UpdateText.ReplacedEdits(startTicked));
-        Assert.Null(UpdateText.Warning(UpdateText.ReplacedEdits(startTicked)));
-        Assert.Equal("Use 1 ticked", UpdateText.Button(1, 0));
-        Assert.Equal("Nothing ticked", UpdateText.Button(0, 0));
+        Assert.Null(UpdateText.Warning(you, UpdateText.ReplacedEdits(startTicked)));
+        Assert.Equal("Use 1 ticked", UpdateText.Button(you, 1, 0));
+        Assert.Equal("Nothing ticked", UpdateText.Button(you, 0, 0));
 
         var one = UpdateText.ReplacedEdits([rows[0], rows[2]]);
-        Assert.Equal("This replaces your edit: Title.", UpdateText.Warning(one));
-        Assert.Equal("Replace my edit and use 2", UpdateText.Button(2, one.Count));
+        Assert.Equal("✎ Your edit", UpdateText.Mark(you));
+        Assert.Equal("This replaces your edit: Title.", UpdateText.Warning(you, one));
+        Assert.Equal("Replace my edit and use 2", UpdateText.Button(you, 2, one.Count));
+        Assert.StartsWith("What you wrote there", UpdateText.WarningMore(you));
 
         var two = UpdateText.ReplacedEdits([rows[0], rows[3]]);
-        Assert.Equal("This replaces 2 of your edits: Title, Cover.", UpdateText.Warning(two));
-        Assert.Equal("Replace my edits and use 2", UpdateText.Button(2, two.Count));
+        Assert.Equal("This replaces 2 of your edits: Title, Cover.", UpdateText.Warning(you, two));
+        Assert.Equal("Replace my edits and use 2", UpdateText.Button(you, 2, two.Count));
+
+        var sam = new EditedBy.Named("Sam");
+        Assert.Equal("✎ Sam’s edit", UpdateText.Mark(sam));
+        Assert.Equal("This replaces Sam’s edit: Title.", UpdateText.Warning(sam, one));
+        Assert.Equal("Replace Sam’s edit and use 2", UpdateText.Button(sam, 2, one.Count));
+        Assert.StartsWith("What Sam wrote there", UpdateText.WarningMore(sam));
+        Assert.Equal("✎ Edited", UpdateText.Mark(null));
 
         Assert.Equal("Crossref has no match for this book.", UpdateText.NoMatch("Crossref"));
         Assert.EndsWith("half a minute.", UpdateText.Asking(BookSource.LibraryOfCongress));

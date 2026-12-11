@@ -103,7 +103,9 @@ public enum DemoJournal {
         return CGImageDestinationFinalize(file) ? data as Data : nil
     }
 
-    public static func comparison(for book: BookInfo, from source: BookSource, named name: String) -> BookComparison {
+    public static func comparison(
+        for book: BookInfo, from source: BookSource, named name: String, viewer: String
+    ) -> BookComparison {
         let original = (averysBooks + samsBooks).first { $0.title == book.title }
         func row(_ field: BookField, _ current: String?, _ incoming: String?) -> FieldComparison {
             let same = current == incoming
@@ -111,7 +113,7 @@ public enum DemoJournal {
             let yours = book.editedFields.contains(field) || (book.source == .addedByHand && current != nil)
             return FieldComparison(
                 field: field, current: current, incoming: incoming, same: same, offered: offered,
-                editedByYou: yours, ticked: offered && current == nil && !yours)
+                edited: yours, ticked: offered && current == nil && !yours)
         }
         let pages = book.pageCount.map { String($0) }
         let fields = [
@@ -127,7 +129,14 @@ public enum DemoJournal {
         ]
         return BookComparison(
             bookId: book.id, source: source, foundTitle: book.title, fields: fields,
-            hasChanges: fields.contains { $0.offered }, incomingCoverThumbnailUrl: nil)
+            hasChanges: fields.contains { $0.offered }, incomingCoverThumbnailUrl: nil,
+            editor: editor(of: book, viewer: viewer))
+    }
+
+    static func editor(of book: BookInfo, viewer: String) -> EditedBy? {
+        guard book.isEdited else { return nil }
+        if book.editedBy == viewer { return .you }
+        return book.editedByName.map { .named(name: $0) } ?? .someone
     }
 
     public static func applying(_ comparison: BookComparison, fields: [BookField], to book: BookInfo) -> BookEdit {

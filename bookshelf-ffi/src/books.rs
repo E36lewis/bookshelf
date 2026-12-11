@@ -412,8 +412,55 @@ pub struct FieldComparison {
     pub incoming: Option<String>,
     pub same: bool,
     pub offered: bool,
-    pub edited_by_you: bool,
+    pub edited: bool,
     pub ticked: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, uniffi::Enum)]
+pub enum EditedBy {
+    You,
+    Named { name: String },
+    Someone,
+}
+
+impl From<Editor> for EditedBy {
+    fn from(who: Editor) -> Self {
+        match who {
+            Editor::You => EditedBy::You,
+            Editor::Named(name) => EditedBy::Named { name },
+            Editor::Someone => EditedBy::Someone,
+        }
+    }
+}
+
+impl From<EditedBy> for Editor {
+    fn from(who: EditedBy) -> Self {
+        match who {
+            EditedBy::You => Editor::You,
+            EditedBy::Named { name } => Editor::Named(name),
+            EditedBy::Someone => Editor::Someone,
+        }
+    }
+}
+
+#[uniffi::export]
+pub fn edit_mark(who: EditedBy) -> String {
+    present::edit_mark(&who.into())
+}
+
+#[uniffi::export]
+pub fn replace_warning(who: EditedBy, names: Vec<String>) -> Option<String> {
+    present::replace_warning(&who.into(), &names)
+}
+
+#[uniffi::export]
+pub fn replace_button(who: EditedBy, ticked: u32, replaced: u32) -> String {
+    present::replace_button(&who.into(), ticked as usize, replaced as usize)
+}
+
+#[uniffi::export]
+pub fn replace_tail(who: EditedBy) -> String {
+    present::replace_tail(&who.into())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, uniffi::Record)]
@@ -424,6 +471,8 @@ pub struct BookComparison {
     pub fields: Vec<FieldComparison>,
     pub has_changes: bool,
     pub incoming_cover_thumbnail_url: Option<String>,
+    #[uniffi(default = None)]
+    pub editor: Option<EditedBy>,
 }
 
 #[derive(uniffi::Object)]
@@ -443,7 +492,7 @@ impl SourceMatch {
         self.comparison
             .fields
             .iter()
-            .filter(|f| f.edited_by_you && fields.contains(&f.field))
+            .filter(|f| f.edited && fields.contains(&f.field))
             .map(|f| f.field)
             .collect()
     }
@@ -454,6 +503,7 @@ impl SourceMatch {
         book_id: String,
         candidate: NewBook,
         fields: Vec<edits::FieldComparison>,
+        editor: Option<Editor>,
         paths: &AppPaths,
     ) -> Self {
         let fields: Vec<FieldComparison> = fields
@@ -468,7 +518,7 @@ impl SourceMatch {
                 incoming: f.incoming,
                 same: f.same,
                 offered: f.offered,
-                edited_by_you: f.edited,
+                edited: f.edited,
                 ticked: f.ticked,
             })
             .collect();
@@ -486,6 +536,7 @@ impl SourceMatch {
                 .thumbnail_url
                 .clone()
                 .or_else(|| candidate.cover_url.clone()),
+            editor: editor.map(Into::into),
         };
         Self {
             book_id,

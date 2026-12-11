@@ -79,7 +79,7 @@ final class DemoJournalTests: XCTestCase {
         let fromBackup = try await worker.saveSearchResult(DemoJournal.searchResults[4], for: avery.id)
         XCTAssertEqual(fromBackup.source, .libraryOfCongress)
 
-        let comparison = DemoJournal.comparison(for: book, from: .inventaire, named: "Inventaire")
+        let comparison = DemoJournal.comparison(for: book, from: .inventaire, named: "Inventaire", viewer: avery.id)
         let ticks = UpdateTicks(comparison)
         XCTAssertEqual(ticks.fields, [.pageCount, .isbn])
         let updated = try await worker.editBook(
