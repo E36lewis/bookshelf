@@ -32,13 +32,15 @@ final class DemoJournalTests: XCTestCase {
         XCTAssertTrue(all.contains { $0.excerpt.contains("Gobrin Ice") })
         XCTAssertTrue(all.contains { $0.emptyNote != nil })
         XCTAssertEqual(all.filter(\.isEdited).map(\.title), ["Piranesi"])
+        XCTAssertEqual(all.compactMap(\.editedWords), ["Edited by you"])
 
         let piranesi = try await worker.entry(try XCTUnwrap(all.first { $0.title == "Piranesi" }).summaryId).book
         XCTAssertEqual(piranesi.publisher, DemoJournal.editedPublisher)
         XCTAssertEqual(piranesi.editedFields, [.publisher])
         let moby = try await worker.entry(try XCTUnwrap(all.first { $0.title == "Moby-Dick" }).summaryId).book
         XCTAssertEqual(moby.source, .inventaire)
-        XCTAssertNotNil(Wording.descriptionCredit(moby))
+        XCTAssertEqual(moby.descriptionCredit, "Description from Wikipedia (CC BY-SA)")
+        XCTAssertNil(piranesi.descriptionCredit)
 
         guard case let .entry(first) = reading.rows.first else { return XCTFail("no entry") }
         let removal = try await worker.remove(first.summaryId)
@@ -81,7 +83,7 @@ final class DemoJournalTests: XCTestCase {
         let ticks = UpdateTicks(comparison)
         XCTAssertEqual(ticks.fields, [.pageCount, .isbn])
         let updated = try await worker.editBook(
-            book.id, DemoJournal.applying(comparison, fields: ticks.fields, to: book))
+            book.id, DemoJournal.applying(comparison, fields: ticks.fields, to: book), for: avery.id)
         XCTAssertEqual(updated.pageCount, 300)
         XCTAssertEqual(updated.isbn, DemoJournal.demoIsbn)
     }

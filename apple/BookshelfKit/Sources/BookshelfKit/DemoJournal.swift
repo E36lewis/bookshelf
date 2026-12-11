@@ -161,7 +161,7 @@ public enum DemoJournal {
         if let publisher = book.editedPublisher, saved.publisher != publisher {
             var form = BookForm(book: saved)
             form.publisher = publisher
-            _ = try await worker.editBook(saved.id, form.edit(cover: .keep))
+            _ = try await worker.editBook(saved.id, form.edit(cover: .keep), for: profile.id)
         }
         let id = try await worker.addToShelf(.eventually, for: profile.id, book: saved.id)
 

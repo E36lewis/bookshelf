@@ -58,7 +58,7 @@ struct BookPageView: View {
                                 .foregroundStyle(Palette.ink)
                                 .lineSpacing(3)
                                 .textSelection(.enabled)
-                            if let credit = Wording.descriptionCredit(book) {
+                            if let credit = book.descriptionCredit {
                                 Text(credit)
                                     .font(.system(size: 12))
                                     .foregroundStyle(Color.quietText)
@@ -165,14 +165,14 @@ struct BookPageView: View {
                 HStack(spacing: 8) {
                     SourcePill(text: model.words.pill(book.source), marker: model.words.marker(book.source))
                         .accessibilityIdentifier("book.source")
-                    if book.isEdited {
-                        EditedPill()
+                    if let pill = model.edited.pill {
+                        EditedPill(text: pill)
                             .accessibilityIdentifier("book.edited")
                     }
                 }
                 .padding(.top, 6)
-                if !model.editNote.isEmpty {
-                    Text(model.editNote)
+                if let line = model.edited.line {
+                    Text(line)
                         .font(.system(size: 12))
                         .foregroundStyle(Color.quietText)
                         .accessibilityIdentifier("book.editNote")

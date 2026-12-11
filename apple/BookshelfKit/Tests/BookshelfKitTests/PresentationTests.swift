@@ -5,7 +5,7 @@ final class PresentationTests: XCTestCase {
     private func entry(_ id: String, _ haystack: String) -> ShelfEntry {
         ShelfEntry(
             summaryId: id, bookId: "b\(id)", title: id, author: nil, coverPath: nil, meta: "", excerpt: "",
-            emptyNote: nil, haystack: haystack, isEdited: false)
+            emptyNote: nil, haystack: haystack, isEdited: false, editedWords: nil)
     }
 
     func testShelvesBecomeSections() {
@@ -92,7 +92,8 @@ final class PresentationTests: XCTestCase {
         let book = BookInfo(
             id: "b", title: "Dune", subtitle: nil, author: "Frank Herbert", isbn: nil, publisher: "Ace",
             description: nil, publishedDate: "1965", pageCount: 412, coverPath: nil,
-            source: .openLibrary, isEdited: false, editedFields: [], editedAtMs: nil)
+            source: .openLibrary, isEdited: false, editedFields: [], editedAtMs: nil, editedBy: nil,
+            editedByName: nil, descriptionCredit: nil)
         XCTAssertEqual(Wording.bookFacts(book), "Ace · 1965 · 412 pages")
         var bare = book
         bare.publisher = nil
@@ -111,11 +112,14 @@ final class PresentationTests: XCTestCase {
         XCTAssertTrue(Wording.backup(away, format: .long).hasPrefix("That folder isn't available"))
     }
 
-    private func dune(source: BookSource = .openLibrary, edited: [BookField] = []) -> BookInfo {
+    private func dune(
+        source: BookSource = .openLibrary, edited: [BookField] = [], by editor: String? = nil, named name: String? = nil
+    ) -> BookInfo {
         BookInfo(
             id: "b", title: "Dune", subtitle: nil, author: "Frank Herbert", isbn: nil, publisher: "Ace",
             description: "Sand.", publishedDate: "1965", pageCount: 412, coverPath: nil, source: source,
-            isEdited: !edited.isEmpty, editedFields: edited, editedAtMs: edited.isEmpty ? nil : 1_765_000_000_000)
+            isEdited: !edited.isEmpty, editedFields: edited, editedAtMs: edited.isEmpty ? nil : 1_765_000_000_000,
+            editedBy: editor, editedByName: name, descriptionCredit: nil)
     }
 
     private func row(
@@ -200,14 +204,24 @@ final class PresentationTests: XCTestCase {
         XCTAssertFalse(SearchPicture(BookSearch(results: [], sources: [], finished: false)).nothingFound)
     }
 
-    func testTheBookPagesWords() {
-        XCTAssertNil(Wording.descriptionCredit(dune()))
-        XCTAssertEqual(Wording.descriptionCredit(dune(source: .inventaire)), "Description from Wikipedia (CC BY-SA)")
-        XCTAssertNil(Wording.descriptionCredit(dune(source: .inventaire, edited: [.description])))
-        XCTAssertNotNil(Wording.descriptionCredit(dune(source: .inventaire, edited: [.title])))
-        var bare = dune(source: .inventaire)
-        bare.description = nil
-        XCTAssertNil(Wording.descriptionCredit(bare))
+    func testTheEditedWordsNameWhoEdited() async {
+        let mine = await JournalWorker.editedWords(
+            for: dune(edited: [.publisher], by: "u1", named: "Avery"), viewer: "u1", format: .long)
+        XCTAssertEqual(mine.pill, "Edited by you")
+        XCTAssertTrue(mine.line?.hasPrefix("You changed: publisher · ") ?? false, mine.line ?? "nil")
+
+        let sams = await JournalWorker.editedWords(
+            for: dune(edited: [.publisher], by: "u2", named: "Sam"), viewer: "u1", format: .long)
+        XCTAssertEqual(sams.pill, "Edited by Sam")
+        XCTAssertTrue(sams.line?.hasPrefix("Sam changed: publisher · ") ?? false, sams.line ?? "nil")
+
+        let gone = await JournalWorker.editedWords(
+            for: dune(edited: [.publisher], by: "u3"), viewer: "u1", format: .long)
+        XCTAssertEqual(gone.pill, "Edited")
+        XCTAssertTrue(gone.line?.hasPrefix("Changed: publisher · ") ?? false, gone.line ?? "nil")
+
+        let plain = await JournalWorker.editedWords(for: dune(), viewer: "u1", format: .long)
+        XCTAssertEqual(plain, .unedited)
     }
 
     func testTheFormBecomesAnEdit() {

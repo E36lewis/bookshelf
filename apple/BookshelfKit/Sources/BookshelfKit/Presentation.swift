@@ -194,16 +194,12 @@ public enum Wording {
         return "One copy a day of every profile; the last \(status.keep) are kept. \(when)"
     }
 
-    public static let editedByYou = "Edited by you"
     public static let yourEdit = "✎ Your edit"
     public static let notSet = "Not set"
     public static let same = "Same"
-    public static let wikipediaCredit = "Description from Wikipedia (CC BY-SA)"
     public static let backupsHint = "Try the backup sources. They’re slower and most have no covers, "
         + "but they know books the usual two don’t."
-    public static let editNote = "Saving marks the book “Edited by you” and each changed detail “✎ Your edit”. "
-        + "Nothing replaces them on its own: “Update from a source…” never ticks them, and warns you before "
-        + "you replace one."
+    public static let editNote = "Changes this book for everyone who uses Bookshelf on this computer."
     public static let updateIntro = "Tick what you want to take. To start, only details you don’t have yet are "
         + "ticked; your own edits (✎ Your edit) are never ticked for you."
     public static let replacesEditsTail = "What you wrote there will be gone, though you can always edit it again."
@@ -271,13 +267,6 @@ public enum Wording {
 
     public static func sourcesPicked(_ count: Int, of total: Int) -> String {
         count == 0 ? "· pick at least one" : "· \(count) of \(total) picked"
-    }
-
-    public static func descriptionCredit(_ book: BookInfo) -> String? {
-        guard book.source == .inventaire, !book.editedFields.contains(.description),
-              let about = book.description, !about.isEmpty
-        else { return nil }
-        return wikipediaCredit
     }
 
     public static func replacesEdits(_ names: [String]) -> String? {

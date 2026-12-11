@@ -123,25 +123,32 @@ final class JournalWorkerTests: XCTestCase {
 
         var form = BookForm(book: saved)
         form.publisher = "Chilton Books"
-        let edited = try await worker.editBook(saved.id, form.edit(cover: .keep))
+        let edited = try await worker.editBook(saved.id, form.edit(cover: .keep), for: avery.id)
         XCTAssertTrue(edited.isEdited)
+        XCTAssertEqual(edited.editedBy, avery.id)
+        XCTAssertEqual(edited.editedByName, "Avery")
         XCTAssertEqual(edited.publisher, "Chilton Books")
         XCTAssertEqual(edited.editedFields, [.publisher])
         XCTAssertNotNil(edited.editedAtMs)
         let read = try await worker.book(saved.id)
         XCTAssertEqual(read, edited)
-        let note = await JournalWorker.editNote(for: edited, format: .long)
-        XCTAssertTrue(note.hasPrefix("You changed: publisher · "), note)
-        let none = await JournalWorker.editNote(for: saved, format: .long)
-        XCTAssertEqual(none, "")
+        let mine = await JournalWorker.editedWords(for: edited, viewer: avery.id, format: .long)
+        XCTAssertEqual(mine.pill, "Edited by you")
+        XCTAssertTrue(mine.line?.hasPrefix("You changed: publisher · ") ?? false, mine.line ?? "nil")
+        let sam = try await worker.createProfile(named: "Sam")
+        let seenBySam = await JournalWorker.editedWords(for: read, viewer: sam.id, format: .long)
+        XCTAssertEqual(seenBySam.pill, "Edited by Avery")
+        XCTAssertTrue(seenBySam.line?.hasPrefix("Avery changed: publisher · ") ?? false, seenBySam.line ?? "nil")
+        let none = await JournalWorker.editedWords(for: saved, viewer: avery.id, format: .long)
+        XCTAssertEqual(none, .unedited)
 
-        let unchanged = try await worker.editBook(saved.id, BookForm(book: edited).edit(cover: .keep))
+        let unchanged = try await worker.editBook(saved.id, BookForm(book: edited).edit(cover: .keep), for: avery.id)
         XCTAssertEqual(unchanged.editedFields, [.publisher])
 
         var bad = BookForm(book: edited)
         bad.pages = "many"
         do {
-            _ = try await worker.editBook(saved.id, bad.edit(cover: .keep))
+            _ = try await worker.editBook(saved.id, bad.edit(cover: .keep), for: avery.id)
             XCTFail("pages that aren't a number should be refused")
         } catch let error as CoreError {
             guard case .Invalid = error else { return XCTFail("unexpected \(error)") }

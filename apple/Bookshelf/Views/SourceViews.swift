@@ -60,28 +60,32 @@ struct SourcePill: View {
 }
 
 struct EditedPill: View {
+    let text: String
+
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: "pencil")
                 .imageScale(.small)
                 .accessibilityHidden(true)
-            Text(Wording.editedByYou)
+            Text(text)
         }
         .modifier(PillChrome(filled: true))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Wording.editedByYou)
+        .accessibilityLabel(text)
     }
 }
 
 struct EditedBadge: View {
+    let text: String
+
     var body: some View {
         Image(systemName: "pencil")
             .font(.system(size: 10, weight: .bold))
             .foregroundStyle(Palette.card)
             .frame(width: 22, height: 22)
             .background(Circle().fill(Palette.ink))
-            .help(Wording.editedByYou)
-            .accessibilityLabel(Wording.editedByYou)
+            .help(text)
+            .accessibilityLabel(text)
     }
 }
 

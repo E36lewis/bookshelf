@@ -56,12 +56,28 @@ extension JournalWorker {
         BookWords.fromCore()
     }
 
-    public static func editNote(for book: BookInfo, format: DateFormat, calendar: Calendar = .current) async -> String {
-        guard book.isEdited, let at = book.editedAtMs else { return "" }
-        let offset = JournalDate.utcOffsetMinutes(at: Date(unixMilliseconds: at), calendar: calendar)
+    public static func editedWords(
+        for book: BookInfo, viewer userId: String, format: DateFormat, calendar: Calendar = .current
+    ) async -> EditedWords {
+        guard book.isEdited else { return .unedited }
+        let offset = book.editedAtMs.map {
+            JournalDate.utcOffsetMinutes(at: Date(unixMilliseconds: $0), calendar: calendar)
+        } ?? 0
         let line = try? BookshelfFFI.editedLine(
-            fields: book.editedFields, editedAtMs: at, dateFormat: format, utcOffsetMinutes: offset)
-        return line ?? ""
+            book: book, viewerUserId: userId, dateFormat: format, utcOffsetMinutes: offset)
+        return EditedWords(pill: BookshelfFFI.editedPill(book: book, viewerUserId: userId), line: line)
+    }
+}
+
+public struct EditedWords: Equatable, Sendable {
+    public var pill: String?
+    public var line: String?
+
+    public static let unedited = EditedWords(pill: nil, line: nil)
+
+    public init(pill: String?, line: String?) {
+        self.pill = pill
+        self.line = line
     }
 }
 

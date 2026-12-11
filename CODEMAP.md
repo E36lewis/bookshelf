@@ -167,7 +167,7 @@ Rules that cut across files:
 | `Bookshelf/App/Commands.swift`, `WriterCommands.swift` | menu bar from core shortcut table |
 | `Bookshelf/App/AppDelegate.swift`, `LaunchOptions.swift`, `SystemBridges.swift` | quit/save/checkpoint; UI-test launch options; light/dark |
 | `Bookshelf/Views/RootView.swift` | one-page-at-a-time navigation |
-| `Bookshelf/Views/ProfilesView.swift`, `ShelfPage.swift`, `BookPageView.swift`, `AddBookSheet.swift`, `ReaderView.swift` | profiles, shelves (cards, pencil badge on edited books), book page (source pill, "Edited by you", Wikipedia credit, Edit/Update menu), add-a-book search (advanced search, per-source status, backups, add by hand), reader |
+| `Bookshelf/Views/ProfilesView.swift`, `ShelfPage.swift`, `BookPageView.swift`, `AddBookSheet.swift`, `ReaderView.swift` | profiles, shelves (cards, pencil badge on edited books), book page (source pill, who-edited pill, the core's description credit, Edit/Update menu), add-a-book search (advanced search, per-source status, backups, add by hand), reader |
 | `Bookshelf/Views/SourceViews.swift`, `BookFormView.swift`, `UpdateFromSourceSheet.swift` | source markers/pills/status row and a wrapping layout; the book details form and Edit Details sheet; Update Details from a Source sheet (compare table, ticks, warning) |
 | `Bookshelf/Writer/*` | writing page: `WriterView`, `WritingEditor`, `WritingTextView` (TextKit 1, caret room, typewriter), `RescueAlert`, `FullScreenToolbar`, `WritingPreferences` |
 | `Bookshelf/Settings/*` | Settings window; Data tab (export, backups) |
