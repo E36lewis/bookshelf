@@ -207,6 +207,7 @@ struct EditDetailsSheet: View {
         .padding(24)
         .frame(width: 640, height: 600)
         .background(Palette.paper)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("edit.sheet")
     }
 

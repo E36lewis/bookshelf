@@ -56,6 +56,7 @@ struct SourcePill: View {
         .modifier(PillChrome())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(text)
+        .accessibilityAddTraits(.isStaticText)
     }
 }
 
@@ -72,6 +73,7 @@ struct EditedPill: View {
         .modifier(PillChrome(filled: true))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(text)
+        .accessibilityAddTraits(.isStaticText)
     }
 }
 

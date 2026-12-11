@@ -44,6 +44,7 @@ struct EditHistorySheet: View {
         .background(Palette.paper)
         .onExitCommand { dismiss() }
         .task { await load() }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("history.sheet")
     }
 
