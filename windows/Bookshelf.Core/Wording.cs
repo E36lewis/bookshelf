@@ -202,18 +202,21 @@ public static class UpdateText
     public static IReadOnlyList<FieldComparison> Rows(BookComparison comparison) =>
         comparison.Fields.Where(f => f.Offered || (f.Same && !string.IsNullOrWhiteSpace(f.Current))).ToList();
 
-    public static IReadOnlyList<BookField> ReplacedEdits(IEnumerable<FieldComparison> ticked) =>
-        ticked.Where(f => f.Offered && f.Edited).Select(f => f.Field).ToList();
+    public static IReadOnlyList<ReplacedEdit> ReplacedEdits(IEnumerable<FieldComparison> ticked) =>
+        ticked.Where(f => f.Offered && f.Edited).Select(f => new ReplacedEdit(BookText.Label(f.Field), Who(f.Editor))).ToList();
 
     public static string Mark(EditedBy? who) => BookshelfFfiMethods.EditMark(Who(who));
 
-    public static string? Warning(EditedBy? who, IReadOnlyList<BookField> replaced) =>
-        BookshelfFfiMethods.ReplaceWarning(Who(who), replaced.Select(BookText.Label).ToArray());
+    public static string? Warning(IReadOnlyList<ReplacedEdit> replaced) =>
+        BookshelfFfiMethods.ReplaceWarning(replaced.ToArray());
 
-    public static string WarningMore(EditedBy? who) => BookshelfFfiMethods.ReplaceTail(Who(who));
+    public static string WarningMore(IReadOnlyList<ReplacedEdit> replaced) =>
+        BookshelfFfiMethods.ReplaceTail(Whose(replaced));
 
-    public static string Button(EditedBy? who, int ticked, int replaced) =>
-        BookshelfFfiMethods.ReplaceButton(Who(who), (uint)ticked, (uint)replaced);
+    public static string Button(int ticked, IReadOnlyList<ReplacedEdit> replaced) =>
+        BookshelfFfiMethods.ReplaceButton(Whose(replaced), (uint)ticked);
+
+    private static EditedBy[] Whose(IReadOnlyList<ReplacedEdit> replaced) => replaced.Select(r => r.Who).ToArray();
 
     private static EditedBy Who(EditedBy? who) => who ?? new EditedBy.Someone();
 

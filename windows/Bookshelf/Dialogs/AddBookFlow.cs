@@ -16,7 +16,7 @@ internal static class AddBookFlow
         var search = new AddBookDialog { UserId = profile.Id };
         await DialogHost.ShowAsync(search);
         var book = search.Saved;
-        if (book is null && search.WantsHandForm) book = await BookFormDialog.AddAsync(search.HandForm);
+        if (book is null && search.WantsHandForm) book = await BookFormDialog.AddAsync(profile.Id, search.HandForm);
         if (book is null) return;
 
         if (search.ExistingEntry is { } existing)

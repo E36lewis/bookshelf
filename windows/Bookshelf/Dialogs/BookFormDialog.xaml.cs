@@ -67,9 +67,9 @@ public sealed partial class BookFormDialog : ContentDialog
         (AboutBox, BookField.Description),
     ];
 
-    internal static async Task<BookInfo?> AddAsync(BookForm start)
+    internal static async Task<BookInfo?> AddAsync(string userId, BookForm start)
     {
-        var dialog = new BookFormDialog("", null, start);
+        var dialog = new BookFormDialog(userId, null, start);
         await DialogHost.ShowAsync(dialog);
         return dialog.Saved;
     }
@@ -105,7 +105,7 @@ public sealed partial class BookFormDialog : ContentDialog
             var journal = MainWindow.Instance.Session.Journal;
             Saved = _book is { } book
                 ? await journal.EditBookAsync(_userId, book.Id, edit)
-                : await journal.AddBookAsync(edit);
+                : await journal.AddBookAsync(_userId, edit);
         }
         catch (CoreException ex)
         {

@@ -515,12 +515,27 @@ Step 'An edited book: its card, its pills and what changed' {
     Wait-Name 'ShelfHeading' 'Reading now' | Out-Null
     $card = Shelf-Cards | Where-Object { $_.Current.Name -like 'Piranesi*' } | Select-Object -First 1
     if (-not $card) { throw 'no Piranesi on Reading' }
-    if ($card.Current.Name -notlike '*Edited by you*') { throw "Piranesi's card says '$($card.Current.Name)'" }
+    if ($card.Current.Name -notlike '*Multiple editors*') { throw "Piranesi's card says '$($card.Current.Name)'" }
     Open-Book '^1' 'Piranesi'
-    Wait-Name 'BookChanged' 'You changed: publisher, pages*' | Out-Null
+    Wait-Name 'BookChanged' 'Sam and you changed: publisher, pages, ISBN*' | Out-Null
+    Wait-Name 'EditorsButton' 'Multiple editors*' | Out-Null
     Snap '04c-book-edited'
     Check-Names 'an edited book'
-    Keys '%{LEFT}'
+}
+Step 'The edit history: newest first, then Esc closes it' {
+    Invoke-Id 'EditorsButton'
+    try {
+        $lines = @(List-Items 'EditHistoryList' | ForEach-Object { $_.Current.Name })
+        Write-Host ("      " + ($lines -join ' | '))
+        if ($lines.Count -ne 2 -or $lines[0] -notlike 'Sam changed ISBN, *' -or $lines[1] -notlike 'You changed publisher, pages, *') { throw "the history says '$($lines -join ' | ')'" }
+        Snap '04d-edit-history'
+        Check-Names 'the edit history'
+    }
+    finally {
+        Keys '{ESC}'
+        Keys '%{LEFT}'
+    }
+    Wait-Gone 'EditHistoryList'
     Wait-Name 'ShelfHeading' 'Reading now' | Out-Null
 }
 Step 'Open a book' {
