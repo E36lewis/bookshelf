@@ -2,8 +2,6 @@ use adw::prelude::*;
 use bookshelf_core::models::{Marker, Provider};
 use bookshelf_core::sources::SourceState;
 
-pub(crate) const EDITED: &str = "Edited by you";
-
 pub(crate) fn marker(provider: Provider) -> Option<gtk::Box> {
     let shape = match provider.marker() {
         Marker::Dot => "marker-dot",
@@ -44,7 +42,7 @@ pub(crate) fn source_pill(provider: Provider, text: &str) -> gtk::Box {
     pill
 }
 
-pub(crate) fn edited_pill() -> gtk::Box {
+pub(crate) fn edited_pill(words: &str) -> gtk::Box {
     let pill = pill_box();
     pill.add_css_class("filled");
     pill.append(
@@ -54,17 +52,17 @@ pub(crate) fn edited_pill() -> gtk::Box {
             .accessible_role(gtk::AccessibleRole::Presentation)
             .build(),
     );
-    pill.append(&pill_label(EDITED));
+    pill.append(&pill_label(words));
     pill
 }
 
-pub(crate) fn edited_badge() -> gtk::Box {
+pub(crate) fn edited_badge(words: &str) -> gtk::Box {
     let badge = gtk::Box::builder()
         .halign(gtk::Align::End)
         .valign(gtk::Align::Start)
         .margin_top(6)
         .margin_end(6)
-        .tooltip_text(EDITED)
+        .tooltip_text(words)
         .css_classes(["edited-badge"])
         .build();
     badge.append(
@@ -75,7 +73,7 @@ pub(crate) fn edited_badge() -> gtk::Box {
             .halign(gtk::Align::Center)
             .build(),
     );
-    badge.update_property(&[gtk::accessible::Property::Label(EDITED)]);
+    badge.update_property(&[gtk::accessible::Property::Label(words)]);
     badge
 }
 

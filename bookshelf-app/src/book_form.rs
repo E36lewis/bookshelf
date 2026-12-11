@@ -34,6 +34,7 @@ struct Fields {
 pub(crate) fn open(
     ctx: &Rc<Ctx>,
     near: &impl IsA<gtk::Widget>,
+    editor: &str,
     book: Option<&Book>,
     on_saved: impl Fn(Book) + 'static,
 ) {
@@ -276,6 +277,7 @@ pub(crate) fn open(
     let fields = Rc::new(fields);
     let on_saved = Rc::new(on_saved);
     let book_id = book.map(|b| b.id.clone());
+    let editor = editor.to_owned();
     {
         let ctx = ctx.clone();
         let dialog = dialog.downgrade();
@@ -287,6 +289,7 @@ pub(crate) fn open(
             };
             let cover = cover_choice.borrow().clone();
             let paths = ctx.paths.clone();
+            let editor = editor.clone();
             let book_id = book_id.clone();
             let error = error.clone();
             let dialog = dialog.clone();
@@ -294,9 +297,10 @@ pub(crate) fn open(
             let btn = btn.clone();
             btn.set_sensitive(false);
             glib::spawn_future_local(async move {
-                let saved = on_thread(move || save_book(&paths, book_id.as_deref(), edit, cover))
-                    .await
-                    .unwrap_or_else(|| Err("Couldn't save the book.".into()));
+                let saved =
+                    on_thread(move || save_book(&paths, &editor, book_id.as_deref(), edit, cover))
+                        .await
+                        .unwrap_or_else(|| Err("Couldn't save the book.".into()));
                 btn.set_sensitive(true);
                 match saved {
                     Ok(book) => {
@@ -424,6 +428,7 @@ fn pages_from(text: &str) -> Result<Option<i64>, String> {
 
 fn save_book(
     paths: &bookshelf_core::paths::AppPaths,
+    editor: &str,
     book_id: Option<&str>,
     mut edit: BookEdit,
     cover: Cover,
@@ -437,7 +442,7 @@ fn save_book(
     };
     let conn = db::open(&paths.db_path).map_err(|e| friendly(&e))?;
     match book_id {
-        Some(id) => edits::edit_book(&conn, paths, id, &edit),
+        Some(id) => edits::edit_book(&conn, paths, editor, id, &edit),
         None => edits::add_book(&conn, paths, &edit),
     }
     .map_err(|e| friendly(&e))

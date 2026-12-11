@@ -986,10 +986,13 @@ fn book_card(
     let picture = cover_picture(ctx, &item.book, width, height);
     picture.set_halign(gtk::Align::Fill);
     picture.set_valign(gtk::Align::Fill);
-    let edited = !item.book.edited.is_empty();
+    let edited = bookshelf_core::models::book_editor(&ctx.conn, &item.book, &item.summary.user_id)
+        .ok()
+        .flatten()
+        .map(|who| who.pill());
     let framed = gtk::Overlay::builder().child(&picture).build();
-    if edited {
-        framed.add_overlay(&pills::edited_badge());
+    if let Some(words) = &edited {
+        framed.add_overlay(&pills::edited_badge(words));
     }
     let cover = shelf_grid::fixed_size(&framed, width, height);
     cover.set_halign(gtk::Align::Center);
@@ -1013,8 +1016,8 @@ fn book_card(
         content.append(&card_label(author, "entry-byline", 1));
         then(&format!("By {author}"));
     }
-    if edited {
-        then(pills::EDITED);
+    if let Some(words) = &edited {
+        then(words);
     }
     if !entry.meta.is_empty() {
         content.append(&card_label(&entry.meta, "entry-meta", 1));

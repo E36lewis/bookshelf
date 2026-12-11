@@ -30,7 +30,14 @@ pub fn summary_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
     let about = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
         .build();
-    show_book(ctx, &book, &settings.date_format, &top, &about);
+    show_book(
+        ctx,
+        &summary.user_id,
+        &book,
+        &settings.date_format,
+        &top,
+        &about,
+    );
     let current = Rc::new(RefCell::new(book.clone()));
 
     let overlay = adw::ToastOverlay::new();
@@ -229,8 +236,9 @@ pub fn summary_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
         let current = current.clone();
         let page = page.downgrade();
         let date_format = settings.date_format.clone();
+        let viewer = summary.user_id.clone();
         Rc::new(move |book: Book| {
-            show_book(&ctx, &book, &date_format, &top, &about);
+            show_book(&ctx, &viewer, &book, &date_format, &top, &about);
             if let Some(page) = page.upgrade() {
                 page.set_title(&book.title);
             }
@@ -243,6 +251,7 @@ pub fn summary_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
         let show = show.clone();
         let popover = popover.downgrade();
         let overlay = overlay.downgrade();
+        let viewer = summary.user_id.clone();
         edit_btn.connect_clicked(move |btn| {
             if let Some(p) = popover.upgrade() {
                 p.popdown();
@@ -250,7 +259,7 @@ pub fn summary_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
             let show = show.clone();
             let overlay = overlay.clone();
             let book = current.borrow().clone();
-            book_form::open(&ctx, btn, Some(&book), move |saved| {
+            book_form::open(&ctx, btn, &viewer, Some(&book), move |saved| {
                 show(saved);
                 toast(&overlay, "Details saved");
             });
@@ -459,7 +468,14 @@ fn clear(container: &gtk::Box) {
     }
 }
 
-fn show_book(ctx: &Rc<Ctx>, book: &Book, date_format: &str, top: &gtk::Box, about: &gtk::Box) {
+fn show_book(
+    ctx: &Rc<Ctx>,
+    viewer: &str,
+    book: &Book,
+    date_format: &str,
+    top: &gtk::Box,
+    about: &gtk::Box,
+) {
     clear(top);
     clear(about);
     top.append(&cover_picture(ctx, book, 120, 180));
@@ -505,12 +521,16 @@ fn show_book(ctx: &Rc<Ctx>, book: &Book, date_format: &str, top: &gtk::Box, abou
         .margin_top(6)
         .build();
     badges.append(&pills::source_pill(book.source(), &book.source().pill()));
-    if !book.edited.is_empty() {
-        badges.append(&pills::edited_pill());
+    let editor = bookshelf_core::models::book_editor(&ctx.conn, book, viewer)
+        .ok()
+        .flatten();
+    if let Some(who) = &editor {
+        badges.append(&pills::edited_pill(&who.pill()));
     }
     info.append(&badges);
-    if let Some(at) = book.edited_at {
-        let line = present::edited_line(&book.edited.fields(), at, date_format, &chrono::Local);
+    if let (Some(who), Some(at)) = (&editor, book.edited_at) {
+        let line =
+            present::edited_line(who, &book.edited.fields(), at, date_format, &chrono::Local);
         if !line.is_empty() {
             info.append(&styled_label(&line, "book-edited"));
         }

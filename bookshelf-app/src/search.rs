@@ -945,7 +945,9 @@ fn pick(ui: &Ui, picked: NewBook) {
 
 fn add_by_hand(ui: &Ui, near: &gtk::Button) {
     let this = ui.clone();
-    book_form::open(&ui.ctx, near, None, move |book| ask_shelf(&this, &book));
+    book_form::open(&ui.ctx, near, &ui.user.id, None, move |book| {
+        ask_shelf(&this, &book)
+    });
 }
 
 fn open_entry(ui: &Ui, summary_id: &str) {

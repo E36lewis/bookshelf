@@ -104,7 +104,7 @@ pub(crate) fn run(ctx: &Rc<Ctx>, window: &adw::ApplicationWindow) {
                     pause().await;
                     let book = book_of(&ctx, &piranesi);
                     if step == "edit" {
-                        crate::book_form::open(&ctx, &page, Some(&book), |_| {});
+                        crate::book_form::open(&ctx, &page, &user.id, Some(&book), |_| {});
                     } else {
                         crate::update::open_with(
                             &ctx,
@@ -445,7 +445,11 @@ fn edit_piranesi(ctx: &Ctx, summary_id: &str) {
         description: book.description.clone(),
         cover: CoverEdit::Keep,
     };
-    edits::edit_book(&ctx.conn, &ctx.paths, &book.id, &edit).expect("editing the demo book");
+    let editor = get_summary(&ctx.conn, summary_id)
+        .expect("the demo entry")
+        .user_id;
+    edits::edit_book(&ctx.conn, &ctx.paths, &editor, &book.id, &edit)
+        .expect("editing the demo book");
 }
 
 fn demo_finder(book: Book) -> crate::update::Finder {
