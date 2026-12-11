@@ -81,11 +81,67 @@ public sealed class JournalService : IDisposable
 
     public Task RestoreEntryAsync(RemovedEntry removed) => Run(() => _journal.RestoreEntry(removed));
 
-    public Task<SearchResult[]> SearchBooksAsync(string userId, string query) =>
-        Beside(() => _journal.SearchBooks(userId, query));
+    public Task<BookSearch> SearchBooksAsync(string userId, string query, SearchBy by, BookSource[] sources) =>
+        Beside(() => _journal.SearchBooks(userId, query, by, sources));
+
+    public Task<SearchHandle> StartSearchAsync(string userId, string query, SearchBy by, BookSource[] sources) =>
+        Beside(() => _journal.StartSearch(userId, query, by, sources));
+
+    public static async IAsyncEnumerable<BookSearch> UpdatesAsync(SearchHandle handle)
+    {
+        while (await Task.Factory.StartNew(
+                   () => NextUpdate(handle),
+                   CancellationToken.None,
+                   TaskCreationOptions.LongRunning,
+                   TaskScheduler.Default).ConfigureAwait(false) is { } update)
+        {
+            yield return update;
+        }
+    }
+
+    private static BookSearch? NextUpdate(SearchHandle handle)
+    {
+        try
+        {
+            return handle.NextUpdate();
+        }
+        catch (ObjectDisposedException)
+        {
+            return null;
+        }
+    }
+
+    public Task<BookSource[]> SearchSourcesAsync(string userId) => Run(() => _journal.SearchSources(userId));
+
+    public Task SetSearchSourcesAsync(string userId, BookSource[] sources) =>
+        Run(() => _journal.SetSearchSources(userId, sources));
+
+    public Task<byte[]?> SearchThumbnailAsync(string userId, string url) =>
+        Beside(() => _journal.SearchThumbnail(userId, url));
 
     public Task<byte[]?> SearchCoverThumbnailAsync(string userId, long coverId) =>
         Beside(() => _journal.SearchCoverThumbnail(userId, coverId));
+
+    public Task<BookInfo> BookAsync(string bookId) => Run(() => _journal.Book(bookId));
+
+    public Task<BookInfo> AddBookAsync(BookEdit edit) => Beside(() => _journal.AddBook(edit));
+
+    public Task<BookInfo> EditBookAsync(string bookId, BookEdit edit) => Beside(() => _journal.EditBook(bookId, edit));
+
+    public Task<SourceMatch?> FindSourceMatchAsync(string userId, string bookId, BookSource source) =>
+        Beside(() => _journal.FindSourceMatch(userId, bookId, source));
+
+    public static Task<BookComparison> ComparisonAsync(SourceMatch match) => Task.Run(() => match.Comparison());
+
+    public Task<BookInfo> ApplySourceMatchAsync(string userId, SourceMatch matched, BookField[] fields) =>
+        Beside(() => _journal.ApplySourceMatch(userId, matched, fields));
+
+    public static Task<string> EditedLineAsync(BookInfo book, DateFormat format)
+    {
+        if (!book.IsEdited || book.EditedAtMs is not { } ms) return Task.FromResult("");
+        var offset = (int)TimeZoneInfo.Local.GetUtcOffset(DateTimeOffset.FromUnixTimeMilliseconds(ms)).TotalMinutes;
+        return Task.Run(() => BookshelfFfiMethods.EditedLine(book.EditedFields, ms, format, offset));
+    }
 
     public Task<BookInfo> SaveSearchResultAsync(string userId, SearchResult result) =>
         Beside(() => _journal.SaveSearchResult(userId, result));

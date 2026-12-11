@@ -64,6 +64,18 @@ public sealed class AppLogicTests : IDisposable
         Assert.Equal("Dune", dune.Title);
         Assert.Contains("water", dune.Excerpt);
         Assert.Null(dune.CoverPath);
+        Assert.False(dune.IsEdited);
+
+        var piranesi = reading.Rows.OfType<ShelfRow.Entry>().Single(e => e.Item.Title == "Piranesi").Item;
+        Assert.True(piranesi.IsEdited);
+        var edited = await journal.BookAsync(piranesi.BookId);
+        Assert.Equal(new[] { BookField.Publisher, BookField.PageCount }, edited.EditedFields);
+        Assert.Equal(272L, edited.PageCount);
+        Assert.Equal(BookSource.OpenLibrary, edited.Source);
+        Assert.StartsWith("You changed: publisher, pages · ", await JournalService.EditedLineAsync(edited, DateFormat.Long));
+
+        var middlemarch = finished.Rows.OfType<ShelfRow.Entry>().Single(e => e.Item.Title == "Middlemarch").Item;
+        Assert.True(BookText.CreditsWikipedia(await journal.BookAsync(middlemarch.BookId)));
 
         var sam = await journal.SettingsAsync(demo.Sam.Id);
         Assert.Equal(Theme.Dark, sam.Theme);
@@ -87,6 +99,16 @@ public sealed class AppLogicTests : IDisposable
         var book = await journal.SaveSearchResultAsync(avery.Id, DemoJournal.SearchResults[2]);
         Assert.Equal("An Ambiguous Utopia", book.Subtitle);
         Assert.Null(book.CoverPath);
+        Assert.Equal(BookSource.OpenLibrary, book.Source);
+
+        var usual = DemoJournal.Search([]);
+        Assert.True(usual.Finished);
+        Assert.Equal(4, usual.Results.Length);
+        Assert.Equal(new[] { BookSource.OpenLibrary, BookSource.Inventaire }, usual.Sources.Select(s => s.Source));
+        Assert.Equal(new SourceState.Found(2), usual.Sources[1].State);
+        var backups = DemoJournal.Search(SourceText.Backups);
+        Assert.Empty(backups.Results);
+        Assert.All(backups.Sources, s => Assert.IsType<SourceState.NothingFound>(s.State));
     }
 
     [Fact]
@@ -129,14 +151,145 @@ public sealed class AppLogicTests : IDisposable
     [Fact]
     public void SearchResultLines()
     {
-        var full = new SearchResult("/works/OL1W", "Dune", null, "Frank Herbert", null, null, null, "1965", null, null, null, null);
+        var full = new SearchResult(
+            BookSource.OpenLibrary, "/works/OL1W", "Dune", null, "Frank Herbert", null, null, null, "1965", null, null, null,
+            null, null);
         Assert.Equal("Frank Herbert · 1965", SearchText.Byline(full));
         Assert.Equal("1965", SearchText.Byline(full with { Author = null }));
         Assert.Equal("", SearchText.Byline(full with { Author = " ", PublishedDate = null }));
+        Assert.Equal("Frank Herbert · 1965 · ISBN 9780441013593", SearchText.Byline(full with { Isbn = " 9780441013593" }));
 
-        var book = new BookInfo("b", "Dune", null, null, null, "Ace", null, "1965", 412, null);
+        var book = Book();
         Assert.Equal("Ace · 1965 · 412 pages", SearchText.Details(book));
         Assert.Equal("", SearchText.Details(book with { Publisher = null, PublishedDate = null, PageCount = 0 }));
+    }
+
+    private static BookInfo Book() => new(
+        "b", "Dune", null, null, null, "Ace", "Sand, and the people of it.", "1965", 412, null,
+        BookSource.OpenLibrary, false, [], null);
+
+    private static BookSearch Searched(SearchResult[] results, params (BookSource Source, SourceState State)[] states) =>
+        new(results, states.Select(s => new SourceStatus(s.Source, s.State)).ToArray(), true);
+
+    [Fact]
+    public void SourceWords()
+    {
+        Assert.Equal(new[] { BookSource.OpenLibrary, BookSource.Inventaire }, SourceText.Usual);
+        Assert.Equal(5, SourceText.Backups.Length);
+        Assert.DoesNotContain(BookSource.AddedByHand, SourceText.All.Select(s => s.Source));
+        Assert.Equal(
+            new[] { BookSource.OpenLibrary, BookSource.HathiTrust },
+            SourceText.InOrder([BookSource.HathiTrust, BookSource.AddedByHand, BookSource.OpenLibrary]));
+        Assert.Equal("Library of Congress", SourceText.Name(BookSource.LibraryOfCongress));
+
+        Assert.Equal("Searching…", SourceText.State(new SourceState.Searching()));
+        Assert.Equal("Found 12", SourceText.State(new SourceState.Found(12)));
+        Assert.Equal("Nothing found", SourceText.State(new SourceState.NothingFound()));
+        Assert.Equal("Needs an ISBN", SourceText.State(new SourceState.Skipped("Needs an ISBN")));
+        Assert.Equal("Unavailable", SourceText.State(new SourceState.Unavailable("Couldn't connect to Crossref.")));
+        Assert.Equal("Crossref: Couldn't connect to Crossref.",
+            SourceText.Spoken(new SourceStatus(BookSource.Crossref, new SourceState.Unavailable("Couldn't connect to Crossref."))));
+
+        Assert.Equal("· pick at least one", SourceText.Picked(0, 7));
+        Assert.Equal("· 3 of 7 picked", SourceText.Picked(3, 7));
+        Assert.Equal("A, B or C", SourceText.Or(["A", "B", "C"]));
+        Assert.Equal("A and B", SourceText.And(["A", "B"]));
+        Assert.Equal("1 book found", SourceText.Found(1));
+        Assert.Equal("4 books found", SourceText.Found(4));
+    }
+
+    [Fact]
+    public void WhatASearchSaysWhenSourcesComeUpEmptyOrDontAnswer()
+    {
+        var nothing = Searched([], (BookSource.OpenLibrary, new SourceState.NothingFound()),
+            (BookSource.Inventaire, new SourceState.NothingFound()));
+        Assert.Equal("Nothing found in Open Library or Inventaire", SourceText.NothingFound(nothing));
+        Assert.Null(SourceText.Unanswered(nothing));
+        Assert.False(SourceText.AllFailed(nothing));
+
+        var halfDown = Searched([DemoJournal.SearchResults[0]], (BookSource.OpenLibrary, new SourceState.Found(1)),
+            (BookSource.Inventaire, new SourceState.Unavailable("Couldn't connect to Inventaire.")));
+        Assert.Equal("Inventaire didn't answer, so these are from Open Library only.", SourceText.Unanswered(halfDown));
+
+        var allDown = Searched([], (BookSource.OpenLibrary, new SourceState.Unavailable("x")),
+            (BookSource.Inventaire, new SourceState.Unavailable("y")));
+        Assert.True(SourceText.AllFailed(allDown));
+        Assert.Equal("Open Library and Inventaire didn't answer.", SourceText.Unanswered(allDown));
+    }
+
+    [Fact]
+    public void BookWords()
+    {
+        var book = Book();
+        Assert.False(BookText.CreditsWikipedia(book));
+        var fromInventaire = book with { Source = BookSource.Inventaire };
+        Assert.True(BookText.CreditsWikipedia(fromInventaire));
+        Assert.False(BookText.CreditsWikipedia(fromInventaire with { EditedFields = [BookField.Description], IsEdited = true }));
+        Assert.False(BookText.CreditsWikipedia(fromInventaire with { Description = " " }));
+
+        Assert.Equal("Year", BookText.Label(BookField.PublishedDate));
+        Assert.Equal("About", BookText.Label(BookField.Description));
+        Assert.Equal("Title", BookText.FormLabel(BookField.Title, book));
+        Assert.Equal("Title · edited", BookText.FormLabel(BookField.Title, book with { EditedFields = [BookField.Title] }));
+        Assert.Equal("About this book", BookText.FormLabel(BookField.Description, null));
+        Assert.Equal("Use Inventaire’s page count", BookText.UseLabel("Inventaire", BookField.PageCount));
+        Assert.Equal("Use Inventaire’s ISBN", BookText.UseLabel("Inventaire", BookField.Isbn));
+        Assert.Equal("Use Inventaire’s cover", BookText.UseLabel("Inventaire", BookField.Cover));
+    }
+
+    [Fact]
+    public void UpdateFromASourceWords()
+    {
+        FieldComparison Row(BookField field, bool offered, bool same, bool edited, bool ticked, string? current = "x") =>
+            new(field, current, "y", same, offered, edited, ticked);
+        var comparison = new BookComparison("b", BookSource.Inventaire, "Piranesi", [
+            Row(BookField.Title, true, false, true, false),
+            Row(BookField.Author, false, true, false, false),
+            Row(BookField.PageCount, true, false, false, true, null),
+            Row(BookField.Isbn, false, false, false, false, null),
+            Row(BookField.Cover, true, false, true, false),
+        ], true, null);
+        var rows = UpdateText.Rows(comparison);
+        Assert.Equal(new[] { BookField.Title, BookField.Author, BookField.PageCount, BookField.Cover }, rows.Select(r => r.Field));
+
+        var startTicked = rows.Where(r => r.Ticked).ToList();
+        Assert.Empty(UpdateText.ReplacedEdits(startTicked));
+        Assert.Null(UpdateText.Warning(UpdateText.ReplacedEdits(startTicked)));
+        Assert.Equal("Use 1 ticked", UpdateText.Button(1, 0));
+        Assert.Equal("Nothing ticked", UpdateText.Button(0, 0));
+
+        var one = UpdateText.ReplacedEdits([rows[0], rows[2]]);
+        Assert.Equal("This replaces your edit: Title.", UpdateText.Warning(one));
+        Assert.Equal("Replace my edit and use 2", UpdateText.Button(2, one.Count));
+
+        var two = UpdateText.ReplacedEdits([rows[0], rows[3]]);
+        Assert.Equal("This replaces 2 of your edits: Title, Cover.", UpdateText.Warning(two));
+        Assert.Equal("Replace my edits and use 2", UpdateText.Button(2, two.Count));
+
+        Assert.Equal("Crossref has no match for this book.", UpdateText.NoMatch("Crossref"));
+        Assert.EndsWith("half a minute.", UpdateText.Asking(BookSource.LibraryOfCongress));
+    }
+
+    [Fact]
+    public void TheBookFormBecomesAnEdit()
+    {
+        var form = BookForm.From(Book());
+        Assert.Equal("412", form.Pages);
+        Assert.Equal("", form.Subtitle);
+        var edit = form.ToEdit(new CoverChange.Keep());
+        Assert.Equal("Dune", edit.Title);
+        Assert.Null(edit.Subtitle);
+        Assert.Equal(412L, edit.PageCount);
+        Assert.IsType<CoverChange.Keep>(edit.Cover);
+
+        var typed = BookForm.Empty with { Title = "Notes", Pages = " 1,200 ", Description = "One\r\nTwo\rThree", Isbn = "  " };
+        Assert.Null(typed.Problem);
+        var made = typed.ToEdit(new CoverChange.Remove());
+        Assert.Equal(1200L, made.PageCount);
+        Assert.Equal("One\nTwo\nThree", made.Description);
+        Assert.Null(made.Isbn);
+
+        Assert.Equal("Pages must be a whole number.", (typed with { Pages = "about 300" }).Problem);
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Globalization;
+using Bookshelf.Core;
 using Bookshelf.Ffi;
 using Bookshelf.Services;
 using Microsoft.UI.Xaml;
@@ -27,8 +28,10 @@ public sealed class EntryItem : INotifyPropertyChanged
         EmptyNote = entry.Excerpt.Length == 0 ? entry.EmptyNote ?? "" : "";
         _coverPath = entry.CoverPath;
         Initial = Title.TrimStart().Length > 0 ? char.ToUpperInvariant(Title.TrimStart()[0]).ToString() : "";
+        IsEdited = entry.IsEdited;
         var by = Author.Length > 0 ? $"By {Author}" : "";
-        AutomationName = string.Join(". ", new[] { Title, by, Meta, Excerpt.Length > 0 ? Excerpt : EmptyNote }
+        var edited = IsEdited ? BookText.EditedByYou : "";
+        AutomationName = string.Join(". ", new[] { Title, by, edited, Meta, Excerpt.Length > 0 ? Excerpt : EmptyNote }
             .Select(s => s.TrimEnd('.', ' ')).Where(s => s.Length > 0));
     }
 
@@ -47,6 +50,12 @@ public sealed class EntryItem : INotifyPropertyChanged
     public string Initial { get; }
 
     public string AutomationName { get; }
+
+    public bool IsEdited { get; }
+
+    public string EditedName => BookText.EditedByYou;
+
+    public Visibility EditedVisibility => IsEdited ? Visibility.Visible : Visibility.Collapsed;
 
     public int Position { get; set; }
 

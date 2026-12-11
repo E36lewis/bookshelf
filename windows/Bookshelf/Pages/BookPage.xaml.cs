@@ -1,5 +1,6 @@
 using Bookshelf.Controls;
 using Bookshelf.Core;
+using Bookshelf.Dialogs;
 using Bookshelf.Ffi;
 using Bookshelf.Services;
 using Microsoft.UI.Xaml;
@@ -55,9 +56,61 @@ public sealed partial class BookPage : BookshelfPage
 
         Description.Text = book.Description ?? "";
         About.Visibility = string.IsNullOrWhiteSpace(book.Description) ? Visibility.Collapsed : Visibility.Visible;
+        DescriptionCredit.Text = BookText.WikipediaCredit;
+        DescriptionCredit.Visibility = BookText.CreditsWikipedia(book) ? Visibility.Visible : Visibility.Collapsed;
+        _ = ShowProvenanceAsync(book);
 
         ShowDates(entry);
         _ = ShowSummaryAsync(entry.Body);
+    }
+
+    private async Task ShowProvenanceAsync(BookInfo book)
+    {
+        Pills.Children.Clear();
+        Pills.Children.Add(SourcePills.From(book.Source));
+        if (book.IsEdited) Pills.Children.Add(SourcePills.Edited());
+        var line = "";
+        try
+        {
+            line = await JournalService.EditedLineAsync(book, Session.Settings?.DateFormat ?? DateFormat.Long);
+        }
+        catch (CoreException ex)
+        {
+            StartupLog.Step($"No edited line: {ex.UserMessage()}");
+        }
+        if (!ReferenceEquals(_entry?.Book, book)) return;
+        SetText(ChangedLine, line);
+    }
+
+    private async void OnEditDetails(object sender, RoutedEventArgs e)
+    {
+        if (_entry is not { } entry) return;
+        if (await BookFormDialog.EditAsync(entry.Book) is null) return;
+        await ReloadAsync("Details saved");
+    }
+
+    private async void OnUpdateFromSource(object sender, RoutedEventArgs e)
+    {
+        if (_entry is not { } entry || Session.Profile is not { } profile) return;
+        if (await UpdateDialog.ShowAsync(profile.Id, entry.Book) is null) return;
+        await ReloadAsync("Details updated");
+    }
+
+    private async Task ReloadAsync(string done)
+    {
+        try
+        {
+            var entry = await Session.Journal.EntryAsync(_id);
+            Show(entry);
+            Shell.RetitleBook(_id, entry.Book.Title);
+            Problem.IsOpen = false;
+            Shell.Announce(done);
+            await Session.RefreshShelvesAsync();
+        }
+        catch (CoreException ex)
+        {
+            ShowProblem("Couldn't open this book", ex.UserMessage());
+        }
     }
 
     private static void SetText(TextBlock block, string? text)
