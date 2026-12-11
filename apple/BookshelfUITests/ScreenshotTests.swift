@@ -453,9 +453,10 @@ final class ScreenshotTests: XCTestCase {
     @MainActor
     func testTheReaderFollowsTheTextSize() throws {
         let app = launch(.demo, .light)
+        XCTAssertTrue(entry(app, "The Left Hand of Darkness").waitForExistence(timeout: 30))
         app.typeKey("2", modifierFlags: .command)
         let piranesi = entry(app, "Piranesi")
-        XCTAssertTrue(piranesi.waitForExistence(timeout: 30))
+        XCTAssertTrue(piranesi.waitForExistence(timeout: 5))
         piranesi.click()
         XCTAssertTrue(app.staticTexts["book.title"].waitForExistence(timeout: 5))
         app.typeKey("r", modifierFlags: .command)
