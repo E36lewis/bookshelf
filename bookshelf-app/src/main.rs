@@ -444,11 +444,11 @@ fn label_then_icon(label: &str, icon: &str) -> gtk::Box {
 }
 
 pub(crate) fn email_row() -> adw::EntryRow {
-    const WHY: &str = "Optional. Book details and covers come from Open Library, a free \
+    const WHY: &str = "Optional. Most book details and covers come from Open Library, a free \
                        public library service run by the Internet Archive. If you add an \
-                       email, it's sent along with your book searches and cover downloads so \
-                       they can contact you if there's ever a problem. It goes nowhere else. \
-                       Leave it blank to send nothing.";
+                       email, it's sent to Open Library only, along with your book searches \
+                       and cover downloads, so they can contact you if there's ever a problem. \
+                       No other source gets it. Leave it blank to send nothing.";
     let row = adw::EntryRow::builder()
         .title("Email (optional)")
         .input_purpose(gtk::InputPurpose::Email)
