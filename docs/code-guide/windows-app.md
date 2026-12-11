@@ -57,9 +57,13 @@ Only release builds (`-p:BookshelfChannel=Stable`) are called "Bookshelf" and op
 
 They live in the journal's `logs` folder, with `%TEMP%` as a fallback. Nothing anyone wrote is ever logged.
 
-### Note: book search is being changed
+### Books: many sources, shared details
 
-The core's book search changed for issue #43. It now searches several sources and can search by field, and its results carry more. The Windows app still calls the old shape (`AddBookDialog`, `JournalService`, `DemoJournal`), so it does not build against the current bindings until that is updated.
+Adding a book searches several book sources at once (issue #43). Open Library and Inventaire are "the usual two"; the others (Library of Congress, the German and French national libraries, Crossref, HathiTrust) are "backups", slower and mostly without covers. The list of sources, their names, notes and markers, and which ones are usual all come from the core (`book_sources`).
+
+The search is live. `JournalService.StartSearchAsync` gives back a `SearchHandle`, and `JournalService.UpdatesAsync` hands over a new `BookSearch` each time a source answers: every source's state so far, and all the results so far. The dialog simply shows the latest one. Typing again, or changing what to search, cancels the handle.
+
+A book's details (title, author, cover and so on) belong to the journal, not to a profile. So when one profile edits a book, every profile sees the change. The core remembers which profile made the edit, and the app always asks the core for the words, passing the profile that is looking: "Edited by you", "Edited by Sam", or just "Edited" once Sam's profile is gone. Edits are never overwritten on their own: "Update from a source" never ticks an edited detail for you, and warns you before you replace one.
 
 ### Where to start reading
 
@@ -73,6 +77,7 @@ The core's book search changed for issue #43. It now searches several sources an
 
 - The threading model: `Bookshelf.Core/JournalService.cs`.
 - The writing editor (undo, highlighting, focus mode and the typewriter, caret room, saving and rescue, paste): `Bookshelf/WritingBox.cs`, `Bookshelf/Writing/Typewriter.cs`, `Bookshelf/Pages/WriterPage.xaml.cs` and `Bookshelf.Core/Editing/`.
+- Adding, editing and updating books: `Bookshelf/Dialogs/AddBookDialog.xaml.cs`, `Bookshelf/Dialogs/AddBookFlow.cs`, `Bookshelf/Dialogs/BookFormDialog.xaml.cs`, `Bookshelf/Dialogs/UpdateDialog.xaml.cs`, and the words in `Bookshelf.Core/Wording.cs`.
 - One window and the startup log: `Bookshelf/SingleInstance.cs`, `Bookshelf/StartupLog.cs`, `Bookshelf/Program.cs`.
 - Narrator and accessibility: `Bookshelf/Services/ScreenReader.cs`, `Bookshelf/Controls/ShelfTabs.cs`, `Bookshelf/Dialogs/ShortcutsDialog.cs`, and the notes in each page.
 - Keyboard shortcuts: `Bookshelf/Services/Keys.cs` and `Bookshelf.Core/ShortcutKeys.cs`.
@@ -89,7 +94,7 @@ The project file for the WinUI 3 app. The app is unpackaged (no MSIX) and self-c
 - `ApplicationIcon`: `Assets\Bookshelf.ico` is the exe's icon in Explorer, the Start menu and on shortcuts. `windows/scripts/make-icon.sh` makes it.
 - `EnableMsixTooling`: this builds the app's resource index (`Bookshelf.pri`), which holds the compiled XAML. Without it an unpackaged app can't load its windows, even though it is not an MSIX package.
 - `PublishSingleFile` and `IncludeAllContentForSelfExtract`: `dotnet publish` makes one `Bookshelf.exe` that works wherever it's put. A plain folder build only runs next to its roughly 520 other files; if you move the exe on its own, it can't find `Bookshelf.dll` and exits without any message. The single exe unpacks everything to `%TEMP%\.net\Bookshelf` on its first start (slower once, then quick). This is supported for unpackaged, self-contained WinUI apps. The installer does not use the single exe: it installs a folder build (see `windows/installer/build-installer.ps1`), so there is nothing to unpack.
-- CET: the exe stays CET-compatible, as .NET 9 and later mark it. On PCs whose processor has CET (most from 2021 on), Windows then guards return addresses with a "shadow stack". Such a PC also needs a Windows update that .NET relies on. Without it, .NET stops at startup with "Your Windows doesn't fully support CET" (0x80131506), before any of our code runs. The installer checks for that update (`CetSupportMissing` in `windows/installer/Bookshelf.iss`, which says which updates are needed). There is no setting in the project for this; the note explains why it is left on.
+- CET: the exe stays CET-compatible, as .NET 9 and later mark it. On PCs whose processor has CET (most from 2021 on), Windows then guards return addresses with a "shadow stack". Such a PC also needs a Windows update that .NET relies on. Without it, .NET stops at startup with "Your Windows doesn't fully support CET" (0x80131506), before any of our code runs. The installer checks for that update (`CetSupportMissing` in `windows/installer/Bookshelf.iss`, which says which updates are needed). There is no setting in the project for this: CET is left on on purpose, and the installer's check is what protects PCs without the update.
 - `Version`, `AssemblyVersion`, `FileVersion`: the version used everywhere: the exe's details, Settings › About, and the installer. The release workflow checks it against `Cargo.toml` and the Mac `project.yml`.
 - `BookshelfChannel`: which journal the app opens. It defaults to `Preview`. Only release builds say `Stable` (`dotnet publish -p:BookshelfChannel=Stable`): those are called "Bookshelf" and open the real journal. Every other build is "Bookshelf Preview" with a journal of its own, so dev and CI builds can never touch real books. A `Stable` build defines `BOOKSHELF_STABLE`, which `AppFolders.cs` reads. The `CheckBookshelfChannel` target stops the build if the value is anything other than Stable or Preview.
 - `DISABLE_XAML_GENERATED_MAIN`: turns off the `Main` that XAML would generate, because `Program.cs` has its own, which logs each startup step.
@@ -133,6 +138,12 @@ Colours only ever come from the theme brushes defined here. That is what lets li
 - `JournalToggleTemplate` / `CircleToggleButtonStyle`: a toggle button (the header's search button). When switched on it is filled with ink, and its icon takes the card's colour.
 - `ShelfTabStyle`: a shelf tab in the header: a pill with an icon and a name. The open shelf is filled with ink.
 - `BookCardStyle`: a book on a shelf. The whole card is one button. It tints very slightly toward ink when you point at it.
+- `PillStyle`, `PillTextStyle`, `PillQuietTextStyle`: a small outlined pill with a word or two, such as "From Open Library" or a source's search state. `FilledPillStyle`, `FilledPillTextStyle` and `FilledPillIconStyle` are the filled kind (a pencil and "Edited by you").
+- `MarkerDotStyle`, `MarkerSquareStyle`, `MarkerRingStyle`: the small mark that tells book sources apart (a dot for Open Library, an accent square for Inventaire, a ring for the backups). Which source gets which mark comes from the core.
+- `SourceCardStyle`: one source's card in Add a book's Advanced panel.
+- `ThumbFrameStyle`: the frame around a small cover in Update from a source.
+- `EditBadgeStyle`: the round pencil badge on the corner of an edited book's card.
+- `PillToggleButtonStyle`: a pill-shaped toggle button (Add a book's Advanced button).
 
 ### `windows/Bookshelf/App.xaml.cs`
 
@@ -211,6 +222,7 @@ Profiles and navigation:
 - `OnNavigated`: after each page change. Going back to the profiles page closes the profile, the search and the look. Leaving reading or writing ends full screen. It sets the header's title and focus. The writing and reading pages, Settings and the profiles page focus what they need themselves.
 - `SettleFocus`: a page that has just opened takes the focus (its first card or button). Otherwise the focus would be lost with the last page, or fall back to Back. On a shelf, this is what makes typing start a search.
 - `ShowPageTitle` / `ShowBookTitleAsync`: the header's title on pages that aren't shelves: "Settings", "User manual", or the book's title (fetched from the journal). It remembers which entry it is fetching, so a late answer for an old page is ignored. If the fetch fails, the header just has no title; the page itself says what went wrong.
+- `RetitleBook`: puts a book's new title in the header after its details were edited or updated, if the header is still showing that book.
 - `OnNavigationFailed`: notes a page that failed to open in the startup log.
 
 Search:
@@ -369,39 +381,93 @@ The three shelves as a row of pills at the top of the window, as in the GTK app,
   - `ShelfTabListPeer`: its automation peer. It reports the "Tab" control type and the selection pattern (one tab, always required).
 - `ShelfTab`: one shelf's tab. It is a radio button underneath, but Narrator knows it as a tab item. Its peer hides the toggle pattern, because a tab is selected, not toggled; only the selection pattern is offered.
 
+### `windows/Bookshelf/Controls/SourcePills.cs`
+
+Builds the small pills that say where a book's details came from, who edited them, and how each source's search is going. The looks are the pill and marker styles in `App.xaml`; the words come from the core.
+
+- `Marker`: a source's mark (dot, square or ring), or nothing for a book added by hand.
+- `From`: "From Open Library" (or "Added by hand"), with the source's mark. The book page shows it.
+- `Edited`: a filled pill with a pencil and the words it is given ("Edited by you", "Edited by Sam", "Edited"). The pencil is hidden from Narrator; the words say it all.
+- `Status`: one source in a running search: a spinning ring while it is searching, then its mark, its name and its state ("Found 12", "Nothing found", "Needs an ISBN", "Unavailable"). For an unavailable source, the reason is the state's tooltip and its name for Narrator.
+- `Pill`: an outlined pill with an optional leading element and some text.
+
+### `windows/Bookshelf/Controls/WrapPanel.cs`
+
+A simple panel that lays its children out in a row and starts a new row when the next one wouldn't fit, like words in a line of text. WinUI has none of its own, and this keeps the app free of extra packages. It holds the book page's pills, Add a book's search states and backup choices, and Update from a source's list of sources. `Spacing` is the gap between children in a row, `LineSpacing` the gap between rows (both 8). Collapsed children take no room.
+
 ## Dialogs: `windows/Bookshelf/Dialogs/`
 
 ### `windows/Bookshelf/Dialogs/AddBookDialog.xaml`
 
-The search dialog for adding a book: a search box, a busy bar and an error bar, the results list, and a hint shown in place of the list (when nothing has been typed, or nothing was found).
+The search dialog for adding a book. From the top: the search box and the Advanced button; the Advanced panel (hidden until asked for); a row of pills, one per source being searched; a busy bar and an error bar; and then, in one place, either the results, a hint, or the "nothing found" panel. At the bottom sit a note when some sources didn't answer, and a "Not here?" line.
 
-- `ResultTemplate`: one result: its cover (or a stand-in with the title's initial and an accent stripe), title, subtitle, author and year. The cover is decoration and hidden from Narrator; the row's name says which book it is.
-- `HintTitle` is a polite live region, so Narrator reads out changes like "No books found".
+- `ResultTemplate`: one result: its cover (or a stand-in with the title's initial and an accent stripe), title, subtitle and byline, and on the right a pill with the source's mark and name. The cover and the pill are decoration and hidden from Narrator; the row's name says which book it is and where it came from.
+- `AdvancedPanel`: "Search by" (Anything, Title, Author or ISBN, as a row of pills), "Sources" with how many are picked and a "Use the usual two" link, a grid of source cards (`SourceGrid`, filled in from code), and the "Search these every time" check box.
+- `Statuses`: the source pills (see `SourcePills.Status`), shown once a search starts.
+- `Hint`: an icon, a title and a line, shown in place of the list before anything is typed, while the first answers are on their way, or when a search can't run. `HintTitle` is a polite live region, so Narrator reads out changes.
+- `Nothing`: what a finished search with no results shows: "Nothing found in Open Library or Inventaire", buttons to search the backups (all of them, or one), and "Still nothing? Add the book by hand". Its title is a heading and a polite live region.
+- `UnansweredNote`: a quiet note such as "Inventaire didn't answer, so these are from Open Library only.", with "Search the backups too".
+- `Footer`: "Not here? Try the backups or add it by hand", once a search has finished with results.
 
 ### `windows/Bookshelf/Dialogs/AddBookDialog.xaml.cs`
 
-The first step of adding a book: search as you type, then save the book that was picked. The flow goes on in `AddBookFlow`.
+The first step of adding a book: search the chosen sources as you type, watch each one answer, then save the book that was picked. If nothing fits, it hands over to the add-by-hand form. The flow goes on in `AddBookFlow`.
 
-Note: this dialog still uses the old single search (`SearchBooksAsync(userId, query)`), and its hint text says results come from Open Library. The core's search has since changed for issue #43 (many sources, search by field); the Windows app does not compile against the new bindings yet, and this dialog is expected to change when that is fixed.
-
-- `ResultItem`: a search result as the dialog lists it. It has the title, subtitle, a byline (author and year, from `SearchText.Byline`), and the title's initial for the stand-in cover. Covers are 40 by 60; `Cover` is null until loaded, which shows the stand-in. `AutomationName` (also returned by `ToString`) is what Narrator reads for the item.
+- `ResultItem`: a search result as the dialog lists it. It has the title, subtitle, a byline (author, year and ISBN, from `SearchText.Byline`), the source's name and mark, and the title's initial for the stand-in cover. Covers are 40 by 60; `Cover` is null until loaded, which shows the stand-in. `AutomationName` (also returned by `ToString`) is what Narrator reads for the item, ending with the source pill's words ("From Inventaire").
 - `AddBookDialog`:
-  - Typing waits for a 400 ms pause before searching (the `_debounce` timer); Enter searches at once.
-  - `_generation` goes up with every keystroke and search, and a search's results are only shown if no newer one has started. So only the latest search's results ever appear.
-  - `_shown` goes up whenever the list changes, so covers for a list that's gone aren't loaded.
+  - Fields worth knowing: `_picked` (the sources ticked, the usual two to start with), `_by` (search by), `_only` (a one-off search of just some sources, from the backup buttons; it is forgotten as soon as the text or the sources change), `_handle` (the running search), and `_generation`, which goes up with every keystroke and search. An update is only shown if no newer search has started, so only the latest search ever appears.
+  - Typing waits for a 400 ms pause before searching (the `_debounce` timer); Enter searches at once. Changing "search by" or the sources searches again at once.
   - `UserId`: whose shelves the book is for. Their email goes with the search (the core sends it to Open Library only).
-  - `Saved`: the book that was picked and saved, if any. `ExistingEntry`: the profile's entry for that book, if it already has one.
+  - `Saved`: the book that was picked and saved, if any. `ExistingEntry`: the profile's entry for that book, if it already has one. `WantsHandForm` and `HandForm`: the person chose "Add the book by hand"; the form starts with what they typed, in the ISBN or author box when searching by that, otherwise as the title.
+  - `OnOpened`: focuses the search box and reads the profile's saved sources. If they are not just the usual two, "Search these every time" starts ticked. If they can't be read, that is only logged.
+  - `BuildSourceCards`: one check box card per source, from the core's list, two to a row: the mark, the name, "· usual" for the usual two, and the source's note (which is also its help text for Narrator).
+  - `OnSourceClick`, `OnUseUsual`, `OnEveryTimeClick`: change the sources and search again. With "Search these every time" ticked, every change is saved for the profile; unticking it saves the usual two back. With nothing picked, "every time" is greyed out and there is no search, only the hint "Pick a source to search."
   - `OnQueryKeyDown`: Esc cancels the dialog. Without this, the search box would keep the key and the dialog would stay open.
-  - `SearchAsync`: runs the search through the journal. A demo journal never goes online; it uses fixed results. It announces how many books were found.
-  - `OnResultClick`: saves the picked result. The core fetches the description and the cover, then the dialog checks for an existing entry and closes. Everything is disabled while it saves, and nothing else lands meanwhile.
-  - `LoadCoverAsync`: loads a result's cover through the core, at most three at a time (the core keeps to a few as well), without holding up the list. Any trouble just leaves the stand-in, since covers are decoration.
+  - `StopSearch`: cancels the running search and raises `_generation`.
+  - `SearchAsync`: starts a live search through the journal and shows each update as it comes (see "Books: many sources, shared details" above). However it ends, the handle is cancelled and let go. A demo journal never goes online: it shows `DemoJournal.Search` at once.
+  - `Show`: shows one update: the source pills, the busy bar until the search has finished, and then the results, "Searching…", "Couldn't search" (every source failed; the first reason is shown), or the nothing-found panel. It also decides whether to offer the backups (only if not all of them were searched already), the unanswered note and the footer. The list is only rebuilt when the results really changed. Narrator hears "4 books found" when results first appear, and again when the search finishes if the count changed.
+  - `ShowNothing`: fills the nothing-found panel, with "Search all backups" and a button per backup source.
+  - `OnBackupsToo`: searches what was searched plus all the backups.
+  - `OnResultClick`: stops the search and saves the picked result. The core fetches the description and the cover, then the dialog checks for an existing entry and closes. Everything is disabled while it saves, and nothing else lands meanwhile.
+  - `ShowCoverAsync` / `LoadCoverAsync`: load a result's small cover through the core from its thumbnail link (or a made-up one in a demo journal), at most three at a time, without holding up the list. Each link is loaded once for the life of the dialog, however often the list is rebuilt. Any trouble just leaves the stand-in, since covers are decoration.
 
 ### `windows/Bookshelf/Dialogs/AddBookFlow.cs`
 
-Adding a book, as a sequence of dialogs. WinUI shows only one dialog at a time, so they come one after another: search and pick; then "You've logged this book before" if so; then which shelf. The new entry's page opens at the end.
+Adding a book, as a sequence of dialogs. WinUI shows only one dialog at a time, so they come one after another: search and pick (or fill in the add-by-hand form); then "You've logged this book before" if so; then which shelf. The new entry's page opens at the end.
 
-- `RunAsync`: runs the whole flow. It does nothing if no profile is open or a dialog is already showing. For a book logged before, "Open my entry" opens the old entry and "Read it again" carries on to make a new one. If adding fails, a notice says why.
+- `RunAsync`: runs the whole flow. It does nothing if no profile is open or a dialog is already showing. If the search dialog closed asking for the form, `BookFormDialog.AddAsync` comes next; cancelling it ends the flow. For a book logged before, "Open my entry" opens the old entry and "Read it again" carries on to make a new one. If adding fails, a notice says why.
 - `AskShelfAsync`: asks which shelf the new book goes on (Someday, Reading now, or Finished; Reading now is the default). Its dates start as today and can be changed afterwards. Returns null if cancelled.
+
+### `windows/Bookshelf/Dialogs/BookFormDialog.xaml`
+
+The book form: a note at the top, an error bar, the cover (or a stand-in with the title's initial) with "Choose image…", "No cover" and a polite status line under it, then the fields (title, subtitle, author, publisher and year, pages and ISBN) and a box for "About this book". At the bottom, only when editing, a line explains how edits are kept.
+
+### `windows/Bookshelf/Dialogs/BookFormDialog.xaml.cs`
+
+One form for two jobs: "Add the book by hand" (a new book, from Add a book) and "Edit details" (a book already in the journal, from the book page's More menu).
+
+- Constructor: sets the title, button ("Add" or "Save") and note. When editing, the note says the change is for everyone who uses Bookshelf on this computer, because a book's details are shared by every profile. Each field's label comes from `BookText.FormLabel`, which adds "· edited" to a detail that was edited before. The stand-in's initial follows the title as you type. A saved cover is loaded to show.
+- `AddAsync`: shows the empty form (or one started from the search text) and returns the new book, or null if cancelled.
+- `EditAsync`: shows the form filled in from the book. It takes the open profile's id, because the core records who made the edit.
+- `OnSave`: checks the form first (`BookForm.Problem`: pages must be a whole number) and keeps the dialog open with the reason if it's wrong. Then it saves through the journal (`AddBookAsync` or `EditBookAsync`); if the core refuses, for example a blank title, the dialog stays open and says why.
+- `OnChooseCover`: the Windows App SDK file picker, for JPEG, PNG, GIF or WebP. The picked file is checked and decoded first (`Covers.PickedAsync`), so an image Bookshelf can't use is refused right there ("up to 20 MB"). The core copies the file when the form is saved.
+- `OnNoCover`: takes the cover away. When editing a book that had one, the same link then says "Keep the old cover" and puts it back.
+
+### `windows/Bookshelf/Dialogs/UpdateDialog.xaml`
+
+"Update details from a source": a row of sources to compare with, an "Asking…" line with a spinner, a line for the outcome ("Already up to date."), an error bar, and the comparison: what was found, a short explanation, a scrolling table, and a warning bar. The main button starts disabled, as "Nothing ticked".
+
+### `windows/Bookshelf/Dialogs/UpdateDialog.xaml.cs`
+
+Updates a book's details from a source: it asks the source for the same book, shows what it has beside what you have, and takes only the details you tick. Opened from the book page's More menu.
+
+- `ShowAsync`: shows the dialog and returns the updated book, or null if it was cancelled.
+- Constructor: starts with the source the book came from (Open Library for a book added by hand). Only the usual two are offered at first, with a "More sources" link that adds the backups; if the book came from a backup, all are offered from the start. The first choice is picked when the dialog opens, which starts the first comparison.
+- `Pick`: asks the core for this book in a source (`FindSourceMatchAsync`), saying "Asking Crossref…" meanwhile (the Library of Congress can take half a minute, and says so). Then it has the core compare the two (`ComparisonAsync`). `_asked` counts the questions, so the answer to an older one is dropped and its match let go. The outcome is "Crossref has no match for this book.", "Already up to date." or the table.
+- `ForgetMatch`: clears the table and lets go of the match the core is holding. Picking another source and closing the dialog both do this.
+- `BuildTable`: four columns: Use, Detail, Yours now, and "From Crossref". The rows are the details the source offers, plus those that are the same and not empty (`UpdateText.Rows`). Only an offered detail has a tick box, ticked as the core suggests: details you don't have yet are ticked, edited ones never. An edited detail carries the core's edit mark for whoever made the edit ("✎ Your edit", "✎ Sam's edit", or "✎ Edited"). Covers show as small pictures: yours from the covers folder, the source's through its thumbnail link.
+- `UpdateButton`: after every tick. The main button's words come from the core and name whose edit would be lost ("Use 2 ticked", "Replace my edit and use 2", "Replace Sam's edits and use 3"). When a ticked detail would replace an edit, the button turns destructive and the warning bar opens with the core's warning ("This replaces Sam's edit: Title.") and its follow-up line ("What Sam wrote there will be gone, though you can always edit it again."). Narrator hears the warning when it opens.
+- `OnApply`: applies the ticked details through the core (`ApplySourceMatchAsync`). If that fails, the dialog stays open and says why.
 
 ### `windows/Bookshelf/Dialogs/ShortcutsDialog.cs`
 
@@ -414,12 +480,15 @@ The keyboard shortcuts dialog (Ctrl+?). It lists every shortcut from the core's 
 
 ### `windows/Bookshelf/Pages/BookPage.xaml`
 
-The layout of a book's page. At the top sit the cover, the title, the subtitle, the author and the details. Under them are the Write, Read and More buttons. Then come "About this book", the reading dates and "My summary".
+The layout of a book's page. At the top sit the cover, the title, the subtitle, the author and the details, then pills saying where the details came from and who edited them, and a line saying what was changed. Under them are the Write, Read and More buttons. Then come "About this book", the reading dates and "My summary".
 
 - Theme colours for the `Expander`: "About this book" folds away, and these brushes make it look like the app's other panels (white in light mode, dark card colour in dark mode).
 - Wide and Narrow visual states: when the window is narrower than 560 pixels, Write, Read and More move under the cover, and the date pickers get narrower.
 - `CoverFrame`: the cover, or a stand-in with the title's first letter. It is decoration only (hidden from Narrator), because the title sits right beside it.
 - `Problem`: an error bar at the top, used when loading or saving fails.
+- `Pills` (a `WrapPanel`) and `ChangedLine`: "From Open Library" and, for an edited book, a filled pill with a pencil and "Edited by you"; then a line like "You changed: publisher, pages · Sep 20, 2026". Both are filled in from code.
+- The More menu: Edit details…, Update from a source…, Read it again, and Remove from my shelf (Del).
+- `DescriptionCredit`: a small line under the description inside "About this book", such as "Description from Wikipedia (CC BY-SA)". Hidden when there is nothing to credit.
 - Reading dates panel: a date picker, a Today button and a Clear button for Started and for Finished. A date is saved the moment it is picked. `DaysText` ("14 days") is a polite live region, so Narrator reads it when it changes.
 - `SummaryCard`: what was written, laid out like a finished page. Clicking (tapping) it opens the writer. When nothing is written yet, it shows "Nothing written yet. Select Write to begin." instead.
 
@@ -429,7 +498,10 @@ The code behind a book's page. It shows what the book is, when it was read, and 
 
 - `BookPage` (constructor): Wires up the keys. The Write and Read shortcuts come from the core's shortcut table. Delete removes the book, but not while you are typing in a text box (there Delete deletes text).
 - `OnNavigatedTo`: The navigation parameter is the summary id. It asks the journal for the entry and shows it, or shows an error bar.
-- `Show`: Fills in title, subtitle, author, details and the stand-in cover's initial, starts loading the real cover, and hides "About this book" when there is no description.
+- `Show`: Fills in title, subtitle, author, details and the stand-in cover's initial, starts loading the real cover, and hides "About this book" when there is no description. The description's credit is the core's `DescriptionCredit`: the core credits Wikipedia only when the text really came from Inventaire and nobody has edited it.
+- `ShowProvenanceAsync`: The source pill, the edited pill and the changed line. The edited words come from the core, for the profile that is looking (`EditedPillAsync`, `EditedLineAsync`), so Sam sees "Edited by Avery" and "Avery changed: …" where Avery sees "Edited by you" and "You changed: …". If the page has moved on to another book meanwhile, the answer is dropped.
+- `OnEditDetails` / `OnUpdateFromSource`: Open `BookFormDialog` or `UpdateDialog` for this book, with the open profile. If something was saved, `ReloadAsync` follows.
+- `ReloadAsync`: Reads the entry again and shows it, puts the new title in the header (`RetitleBook`), tells Narrator "Details saved" or "Details updated", and refreshes the shelves, whose cards show the same details.
 - `ShowDates`: Sets the pickers from the entry. It uses the profile's week start and date format. Any day from 120 years ago to 20 years ahead can be picked, but a start can't be after the finish, and a finish can't be before the start. Today and Clear are greyed out when they would change nothing or contradict the other date. The `_updating` flag is set meanwhile, so setting a picker from code isn't mistaken for the person picking a date.
 - `SaveDatesAsync`: Saves both dates through the journal, shows the saved result, tells Narrator "Dates saved" (with the day count when there is one), and refreshes the shelves. If the save fails, it shows the problem and puts the pickers back.
 - `ShowSummaryAsync`: Shows the summary, rendered from Markdown by the core (off the UI thread) and drawn by `MarkdownRenderer`. The Write button says "Edit" when there is already text. The button's content is an icon plus a label, which leaves a button nameless for Narrator, so the code sets its accessible name by hand each time. Read is hidden when there is nothing to read.
@@ -529,8 +601,9 @@ The code behind the settings. Every change is saved and applied at once.
 The small objects the shelf page's grid shows.
 
 - `EntryItem`: One book as its card shows it. Card covers are 104 by 156 pixels (2:3).
-  - `AutomationName`: what Narrator reads for the whole card, for example "Dune. By Frank Herbert. Finished Sep 24, 2026 · 14 days. The spice…", as in the GTK app. `ToString` returns the same, so Narrator also gets it from the list.
+  - `AutomationName`: what Narrator reads for the whole card, for example "Dune. By Frank Herbert. Finished Sep 24, 2026 · 14 days. The spice…", as in the GTK app. For an edited book the core's words come after the author: "Piranesi. By Susanna Clarke. Edited by you. …". `ToString` returns the same, so Narrator also gets it from the list.
   - `MetaCaps`: the dates in small capitals for the eye; Narrator reads the normal `Meta` in the card's name.
+  - `EditedName` / `EditedVisibility`: who edited the book's details, in the core's words for this profile (`EditedWords`: "Edited by you", "Edited by Sam", "Edited"), or empty. The card's pencil badge shows only when there are words.
   - `Initial`: the title's first letter, for the stand-in cover.
   - `Position` / `SetSize`: "3 of 12", counted from 1, for Narrator.
   - `Cover`: the cover once loaded; null shows the stand-in. Reading this property is what starts loading the cover, so only the cards on screen (and the few the grid builds ahead) read theirs from disk.
@@ -543,7 +616,7 @@ The small objects the shelf page's grid shows.
 
 One shelf as a grid of book cards.
 
-- `CardTemplate`: A book: its cover (or a stand-in with its initial), title, author, dates and the start of what was written, centred on a card. The whole card is one button, named for Narrator, with its place in the set; everything on it is decoration (hidden from Narrator).
+- `CardTemplate`: A book: its cover (or a stand-in with its initial), title, author, dates and the start of what was written, centred on a card, with a round pencil badge in the top corner when the book's details were edited (its tooltip says who). The whole card is one button, named for Narrator, with its place in the set; everything on it is decoration (hidden from Narrator).
 - `CardRowTemplate`: A row of cards, laid out by `CardRowLayout`. All cards share one `CardHeights`, so every card on the shelf is as tall as the tallest.
 - `YearTemplate`: "2026 · 12 books" above the Finished shelf's books of each year.
 - A zero-height border 688 pixels wide holds the column at its full width when the shelf is empty.
@@ -621,12 +694,12 @@ Loads book covers from the journal's covers folder for display. The file is read
 
 - `LoadAsync`: the cover at a path, decoded at a given width in logical pixels, or nothing if there is no cover or it can't be read. Call it on the UI thread. Results are cached by path and width; the cache holds up to 400 images and is simply emptied when full.
 - `FromBytesAsync`: a search result's cover from the image bytes the core already downloaded and checked. These are not cached here, because the core keeps the bytes itself.
-- `Read`: runs off the UI thread. It refuses files that are empty or over 15 MB ("covers are small; anything bigger isn't one"), and it reads the image header to refuse pictures over 40 million pixels, because a small file can still decode to gigabytes. A missing, unreadable or non-picture file just means "no cover".
-- Gotcha: the core now accepts a cover picked by hand of up to 20 MB (the pixel limit is the same 40 million). A picked cover between 15 and 20 MB would be stored but not shown here. The Windows app has no "pick a cover" button yet, so this doesn't happen today.
+- `PickedAsync`: an image file the person just picked as a cover in the book form, read and checked like a saved cover but not cached. Null means Bookshelf can't use it.
+- `Read`: runs off the UI thread. It refuses files that are empty or over 20 MB (`MaxBytes`, the same limit the core puts on a picked cover), and it reads the image header to refuse pictures over 40 million pixels (the core's limit too), because a small file can still decode to gigabytes. A missing, unreadable or non-picture file just means "no cover".
 
 ### `windows/Bookshelf/Services/DialogHost.cs`
 
-Shows WinUI `ContentDialog`s. WinUI allows only one dialog open at a time. So flows that need several (adding a book is: search, then "already logged?", then pick the shelf) show them one after another. While a dialog is open, keyboard shortcuts do nothing (see `Keys`).
+Shows WinUI `ContentDialog`s. WinUI allows only one dialog open at a time. So flows that need several (adding a book is: search, or the add-by-hand form, then "already logged?", then pick the shelf) show them one after another. While a dialog is open, keyboard shortcuts do nothing (see `Keys`).
 
 - `IsOpen`: whether a dialog is showing right now.
 - `ShowAsync`: shows a dialog over the main window. If another one is already open it does nothing and returns "None". It copies the window's light or dark theme onto the dialog, because dialogs open in a layer of their own outside the window's theme. It also gives the buttons the app's pill look: the default button in the accent colour, the others plain.
@@ -646,7 +719,7 @@ There are two kinds of shortcut:
 - `Attach`: hooks the window-wide shortcuts up to the window's root element.
 - `Modifiers`: which of Ctrl, Shift and Alt are held down right now.
 - `Is`: whether a key press is the shortcut with a given title. Pages that handle keys themselves (because of the RichEditBox) use it. Results are remembered per title.
-- `Combos`: turns a title into virtual keys and modifiers. Some keys imply Shift (typing "?" needs Shift), and that is added here. If the core's table has no Windows key for a title, it writes a note to the startup log. (An older note said the app could add keys of its own here; it can't. Any second key, like Ctrl+Shift+Enter for full screen, comes from the core's table.)
+- `Combos`: turns a title into virtual keys and modifiers. Some keys imply Shift (typing "?" needs Shift), and that is added here. If the core's table has no Windows key for a title, it writes a note to the startup log. The app can't add keys of its own here: any second key, like Ctrl+Shift+Enter for full screen, comes from the core's table.
 - `IsTyping`: whether a TextBox, RichEditBox or PasswordBox has the keyboard focus.
 - Every shortcut does nothing while a dialog is open (`DialogHost.IsOpen`).
 
@@ -721,7 +794,7 @@ RichEdit ignores a colour's alpha (transparency), so each colour is mixed with t
 - `For`: The colours for the editor as it is themed now (light, dark or High Contrast).
 - `Mix`: A share of the ink over the page colour, opaque.
 - `HighContrast`: Whether Windows is in High Contrast right now.
-- The ink and page colours it mixes with are WinUI's standard ones: near-black ink over light grey #F3F3F3, and white over dark grey #202020. Note that these no longer match the page the editor actually sits on. Since the redesign, the writing page sits on the journal's card colour (`JournalCardBrush`: white in light mode, #1C222C in dark mode), and there is no Mica backdrop. So the mixed shades are a little off from the real page; the difference is small.
+- `Page`: the page colour it mixes with. The writing page sits on the journal's card colour, so this is `JournalCardBrush`, read from `App.xaml`'s light or dark theme dictionary. If that can't be read, it falls back to the same values written in the code: white in light mode, #1C222C in dark mode. The ink is WinUI's near-black in light mode and white in dark mode.
 
 ## The UI-free layer: `windows/Bookshelf.Core/`
 
@@ -766,13 +839,13 @@ Small conveniences on the core's types.
 
 A made-up journal for screenshots, UI tests and trying things out (`Bookshelf.exe --demo-journal`). It has a few profiles, books on every shelf finished across two years, and Markdown summaries. It is entirely offline: each book is saved from a search result that already has its description and no cover link, so the core asks no book service for anything. That is why the demo books have no covers.
 
-- `SeedAsync`: fills an empty journal. A "today" date anchors every date, so "day 12" and "this year" always look the same in screenshots. Avery has a bit of everything in the default look. Sam has the dark theme, the teal accent, sans-serif headings, weeks starting on Monday and year-month-day dates. Jo has nothing yet, to show the empty shelves.
-- `SearchResults`: what Add a book finds in a demo journal, whatever was typed, so the search dialog can be shown with covers without going online. Saving one asks for nothing, because each has its description and no cover link. The last result has no cover, to show the stand-in.
+- `SeedAsync`: fills an empty journal. A "today" date anchors every date, so "day 12" and "this year" always look the same in screenshots. Avery has a bit of everything in the default look. Avery has also edited Piranesi's details (publisher and pages), so there is an edited book to see: "Edited by you" on Avery's shelf, "Edited by Avery" on Sam's. Middlemarch comes from Inventaire, so its description carries the Wikipedia credit. Sam has the dark theme, the teal accent, sans-serif headings, weeks starting on Monday and year-month-day dates. Jo has nothing yet, to show the empty shelves.
+- `SearchResults`: what Add a book finds in a demo journal, whatever was typed, so the search dialog can be shown with covers without going online. Two come from Open Library and two from Inventaire. Saving one asks for nothing, because each has its description and no cover link. The last result has no cover, to show the stand-in.
+- `Search`: a finished search of the given sources (the usual two if none), straight away and offline. It holds the demo results from those sources, and says "Found" or "Nothing found" for each source. Searching only the backups therefore finds nothing, which shows the nothing-found panel.
 - `SearchCover`: a made-up cover for a demo search result: a tiny plain PNG in one of three muted colours.
 - `MarkerFile` (`bookshelf-demo-journal.txt`): a file that marks a folder as holding a demo journal. It lets the app reopen one (`--demo-journal-in`) but never mistake a real journal for one.
 - `Check`: whether a folder can hold a demo journal. Empty or missing means make a new one; one with the marker means open it as it is; anything else (maybe a real journal) means leave it alone.
 - `Mark`: writes the marker file.
-- Note: the search result type in the core's bindings gained new fields for issue #43 (where it was found, a thumbnail link). The demo results here still build the old shape, so this file needs updating along with the rest of the Windows search code.
 
 ### `windows/Bookshelf.Core/JournalService.cs`
 
@@ -780,7 +853,8 @@ This is how every call into the Rust core is made off the UI thread. The core is
 
 The threading model:
 - Normal journal calls go through a queue. They run one at a time, in the order they were made, on a thread-pool thread. This keeps writes (like autosaves) in order. The queue is a one-slot semaphore, and the work runs inside `Task.Run`.
-- Calls that wait on the network or on a slow drive run beside that queue instead: searching for books, a search result's cover thumbnail, saving a search result, backups, and export. So a slow book service or an unplugged USB stick never holds up an autosave. The core's own lock keeps their database steps safe, and the core never holds that lock while waiting on the network.
+- Calls that wait on the network or on a slow drive run beside that queue instead: searching for books, a search result's cover thumbnail, saving a search result, adding or editing a book (a picked cover is read from a file), finding and applying a source's match, backups, and export. So a slow book service or an unplugged USB stick never holds up an autosave. The core's own lock keeps their database steps safe, and the core never holds that lock while waiting on the network.
+- A live search's updates are waited for one at a time on a thread of their own (`UpdatesAsync`; see below), because each wait can last as long as the slowest source.
 - The awaits use `ConfigureAwait(false)`, so the queue itself doesn't need the UI thread. When the UI awaits one of these methods, .NET brings the result back to the UI thread for it (the UI's synchronization context), so pages can update controls straight after.
 
 Methods, by group:
@@ -793,7 +867,15 @@ Methods, by group:
 - `SaveBodyAsync`: saves the writing page's text. Line ends are stored as `\n` (RichEditBox gives `\r`; the core converts).
 - `FailBodySavesForTesting`: for tests of the rescue path. From then on saving the text fails as a full or unplugged drive would, and nothing else changes. The app only does this to a demo journal, with `--demo-save-fails`.
 - `RescueBodyAsync`: when saving fails, writes the text to the recovery folder instead and returns the file, so the person can be told where it is.
-- Book search (beside the queue): `SearchBooksAsync`, `SearchCoverThumbnailAsync` (a small cover image for a result; the core keeps a few downloading at once and keeps them for the session), `SaveSearchResultAsync` (saves a picked result as a book, with its description and cover). Note: for issue #43 the core's search now covers several book sources, with a "search by" choice and a list of sources, and returns a richer result. These wrappers still call the old shape, so they need updating before the app builds against the current bindings.
+- Book search (beside the queue):
+  - `StartSearchAsync`: starts a live search of some sources, by anything, title, author or ISBN, and returns its `SearchHandle`. Too long a query is refused.
+  - `UpdatesAsync`: the handle's updates, one `BookSearch` each time a source answers, ending after the last. Each wait for the next update (`SearchHandle.NextUpdate`, which blocks) runs as a long-running task, so it gets a thread of its own and doesn't tie up the thread pool. A cancelled handle stops at once, and one that was let go simply ends.
+  - `SearchBooksAsync`: the same search in one go, returning only the final result. The app doesn't use it.
+  - `SearchThumbnailAsync`: a small cover image for a result, from its thumbnail link. The core only fetches links on a source's own cover host (anything else is refused), and keeps the images for the session. `SearchCoverThumbnailAsync` does the same by Open Library cover id; the app no longer uses it.
+  - `SaveSearchResultAsync`: saves a picked result as a book, with its description and cover.
+- Sources to search every time (on the queue): `SearchSourcesAsync` (the profile's choice, the usual two by default) and `SetSearchSourcesAsync` (an empty list is refused).
+- Books (beside the queue, except `BookAsync`): `BookAsync` reads a book. `AddBookAsync` makes one by hand. `EditBookAsync` changes its details; it takes the profile making the edit, because the core records who it was. `FindSourceMatchAsync` asks a source for the same book (null if it has none); `ComparisonAsync` compares that match with the book, off the UI thread; and `ApplySourceMatchAsync` takes the ticked details from it. A `SourceMatch` holds the core's copy of what was found, so the dialog disposes of it when done.
+- Edit words (no journal needed): `EditedPillAsync` ("Edited by you") and `EditedLineAsync` ("You changed: publisher, pages · Sep 20, 2026") for a book, as seen by a given profile; null for a book nobody edited. The line's date uses the local time zone at the time of the edit.
 - Backups and export (beside the queue): backup status, choose the backup folder (or the default), make today's backup if there isn't one yet, and export a profile's entries as Markdown into a "Bookshelf summaries" folder.
 - `Dispose`: lets go of the journal. Call `CloseAsync` first when quitting.
 
@@ -813,7 +895,11 @@ The words the Windows app shows, kept here (outside the UI) so they can be teste
 
 - `ShelfText`: the shelves in tab order (also Ctrl+1/2/3), each shelf's tab name, its heading ("Reading now", "Finished", "Someday"), what an empty shelf says, what a shelf says when nothing matches a search, and "3 matches".
 - `ReadingDates`: "Finished in 10 days"; the rules that a start can't be after the finish and a finish can't be before the start; a date in the profile's chosen format ("Sep 20, 2026", "09/20/2026", "20/09/2026" or "2026-09-20", with English month names like the rest of the app); and the same format as a WinUI date picker pattern.
-- `SearchText`: the lines under a search result ("Frank Herbert · 1965") and under a book's title ("Ace · 1965 · 412 pages"), leaving out whatever isn't known.
+- `SearchText`: the lines under a search result ("Frank Herbert · 1965 · ISBN 9780441013593") and under a book's title ("Ace · 1965 · 412 pages"), leaving out whatever isn't known.
+- `SourceText`: the book sources, read once from the core: all of them in the core's order, the usual two and the backups, a source's name, and a list of sources put back in that order. Also a source's search state as a pill says it ("Searching…", "Found 12", "Nothing found", the reason it was skipped, "Unavailable") and as Narrator hears it (with the reason a source was unavailable), "· 3 of 7 picked", lists joined with "or" and "and", "Nothing found in Open Library or Inventaire", what to say when some sources didn't answer, and "4 books found".
+- `BookText`: a book detail's short label ("Year", "About"), its label in the form (with "· edited" for a detail that was edited), its name in a sentence ("page count"), and a tick box's name in Update from a source ("Use Inventaire’s page count").
+- `UpdateText`: Update from a source's fixed words, which rows the table shows, and which ticked rows would replace an edit. The edit mark, the warning, its follow-up line and the main button come from the core, for whoever made the edit (`EditedBy`: you, a named profile, or someone whose profile is gone; no editor counts as someone).
+- `BookForm`: the book form's text boxes as plain strings. `From` fills it from a book; `Problem` says when pages isn't a whole number; `ToEdit` turns it into the core's `BookEdit`, with blank boxes as "not set" and the description's line ends as `\n`.
 - `WriterText`: the writing page's status line ("89 words · Saved", "Saving…" while typing is still to be saved, "Not saved: reason") and the focus mode button's tooltip.
 
 ## The editor's logic: `windows/Bookshelf.Core/Editing/`
@@ -914,8 +1000,8 @@ The test project for Bookshelf.Core, using xUnit v3. It tests the plain .NET log
 The Windows app's own logic that doesn't need a window.
 
 - App state: it saves and loads, leaves no temporary file behind, and treats damaged, "null" or oversized files as a fresh start.
-- The demo journal: it fills every shelf with the expected counts, groups finished books under this year and last year, has no covers (it's offline), and gives Sam a look of their own and Jo nothing. Demo search results have made-up PNG covers (except one) and save offline.
-- Wording: shelf words, date text and date rules in every format, and search result lines.
+- The demo journal: it fills every shelf with the expected counts, groups finished books under this year and last year, has no covers (it's offline), and gives Sam a look of their own and Jo nothing. Avery's Piranesi is edited (publisher and pages), and reads "Edited by you" and "You changed: …" for Avery but "Edited by Avery" and "Avery changed: …" for Sam; Middlemarch has the Wikipedia credit. Demo search results have made-up PNG covers (except one) and save offline, and the demo search finds them in the usual two and nothing in the backups.
+- Wording: shelf words, date text and date rules in every format, search result lines, the source words (usual and backup sources, search states, "Nothing found in …", sources that didn't answer), the book form's labels, Update from a source's words for your edit, Sam's and an unknown editor's, and the book form turned into an edit.
 - Shortcuts: every title the app uses is in the core's table, with the right labels and virtual keys (including "?" needing Shift and Ctrl+, using the comma key). Full screen also has Ctrl+Shift+Enter, which comes from the core's table, and no other shortcut uses it.
 - Channels: only a release build is called "Bookshelf". A preview must never share the real journal's folder, its single-window key or its installer mutex.
 
@@ -932,7 +1018,9 @@ The journal as the Windows app uses it, end to end, with no network. Books come 
 - Core messages go to the log file: a cover link that isn't https is refused before any request, and that is logged.
 - Dates and format edits, counting in UTF-16 like C# (an emoji is two units).
 - The reading page and help: Markdown blocks, the Windows manual (with Windows keys, never the Mac ⌘), the shortcuts table, accents, autosave delay, word count, prompts and display paths.
-- Note: these build search results in the old shape, so they need the same #43 update as the app.
+- Sources to search every time: the usual two by default, saved in the core's order, and an empty list is refused.
+- A live search: searching HathiTrust by title (it needs an ISBN, so nothing goes online) reports that source and ends, finished. A query that is too long is refused. A cancelled search reports nothing more.
+- Adding by hand and editing: a book added by hand says "Added by hand" and isn't edited; a blank title is refused. Saving a book unchanged doesn't mark it edited; changing the title does, records who made the edit, and gives "You changed: title · …" to that profile and "Edited by Avery" to Sam. A book added by hand can't be matched against "added by hand" as a source.
 
 ### `windows/Bookshelf.Core.Tests/WriterTests.cs`
 
@@ -1002,6 +1090,7 @@ The tour, in order:
 2. Avery's default look (`--demo-journal`):
    - The Reading shelf shows books as cards. Two books make a short row, centred in the column.
    - The shelves are a real tab list (Tab and TabItem in UI Automation). A real click on the Finished tab works, which proves the header buttons still take clicks even though the header is the title bar. Ctrl+1, Ctrl+2 and Ctrl+3 switch shelves.
+   - An edited book: Piranesi's card is named with "Edited by you", and its page says "You changed: publisher, pages …". Every control there has a name.
    - The card grid: with a search, the year headings go away and four books show in one grid. The tour checks three to a row, all the same width, the full row filling the column, the short last row centred, and the column at most about 688 px wide (the check allows 692, a few pixels' slack).
    - Narrow windows: at 620 px the grid is two to a row, at 420 px one to a row, and the shelf tabs become icons. The window size is always put back.
    - Going back from a book puts the keyboard focus on that book's card.
@@ -1010,7 +1099,7 @@ The tour, in order:
    - Settings (Ctrl+,), screenshots at the top, middle and end.
    - The manual (F1), including Windows' own "Full screen" section naming both keys.
    - The shortcuts list (Ctrl+?).
-   - Add a book (Ctrl+N): a demo journal finds made-up books with made-up covers, offline.
+   - Add a book (Ctrl+N): a demo journal finds made-up books with made-up covers, offline. The Advanced panel opens, with "Search these every time" in it, and every control has a name.
    - Delete a book, then Undo (Ctrl+Z) brings it back.
    - Type to search (Ctrl+F) on a shelf.
    - Back from a shelf shows the profiles (Avery, Jo, Sam), and a real click on a profile opens its shelves.
@@ -1034,8 +1123,7 @@ The tour, in order:
 8. High Contrast, best effort: it turns High Contrast on for the runner's session (with `SystemParametersInfo`, telling running apps), takes screenshots of the shelves, a book, settings, the writer, focus mode and the profiles in Windows' own colours, and always turns it off again. If the runner can't switch, these screenshots are skipped and nothing fails.
 
 Small gotchas:
-- The header comment's list of writer checks is a summary; the steps above are the full list.
-- `Wait-Cards 1` only checks there is one card. The comments beside it say "in the middle", but the centring is only checked by the screenshot.
+- `Wait-Cards 1` (the one-match search, and Sam's Reading shelf) only checks there is one card. That a lone card sits in the middle is only checked by the screenshot.
 
 ## The installer: `windows/installer/`
 

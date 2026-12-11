@@ -3,8 +3,7 @@
 This guide covers the tooling: the Cargo setup, the helper scripts, the
 GitHub Actions workflows, Dependabot, the Linux packaging (AppImage and
 local install), and how a release is made. It also explains how to run
-the two Linux tools that need a display: the screenshot tool and the
-writing page's GTK test.
+the Linux app's GTK tests and its screenshot tool.
 
 It is written for people new to the project.
 
@@ -51,7 +50,7 @@ Start with the root `Cargo.toml` and `rust-toolchain.toml`, then
     cargo test --workspace --all-features
 
 These are the same checks the "Linux app" CI job runs (it also runs the
-GTK test; see below).
+GTK tests; see below).
 
 ---
 
@@ -104,9 +103,11 @@ The core's dependencies. The less obvious ones:
 
 ### bookshelf-app/Cargo.toml
 
-The binary is called `bookshelf-gtk`. `pulldown-cmark` is only a
-dev-dependency: it powers the frozen copy of the old Markdown renderer
-that a test compares against. The app itself renders through the core.
+The binary is called `bookshelf-gtk`. `futures-channel` gives the
+one-shot channel that brings a worker thread's result back to the UI
+(`on_thread` in `main.rs`). `pulldown-cmark` is only a dev-dependency: it
+powers the frozen copy of the old Markdown renderer that a test compares
+against. The app itself renders through the core.
 
 ### bookshelf-cli/Cargo.toml
 
@@ -241,11 +242,13 @@ Jobs:
 - **core** (Ubuntu, macOS, Windows): clippy and tests for the crates that
   build everywhere: core, cli and ffi. The GTK app is Linux-only, so it
   is left out here.
-- **linux-app**: installs GTK 4 and libadwaita, plus Xvfb, xauth and a
-  font (an off-screen display for the writing page's GTK test). Then
-  clippy and tests for the whole workspace with all features. The tests
-  run under `xvfb-run` with `BOOKSHELF_GTK_TESTS=1`, the X11 backend and
-  the cairo renderer, which turns on the tests that open a window.
+- **linux-app**: installs GTK 4 and libadwaita, the WebP image loader
+  (`webp-pixbuf-loader`), plus Xvfb, xauth and a font (an off-screen
+  display for the writing page's GTK test). Then clippy and tests for the
+  whole workspace with all features. The tests run under `xvfb-run` with
+  `BOOKSHELF_GTK_TESTS=1`, the X11 backend and the cairo renderer. That
+  turns on the GTK tests: the one that opens a window, and the one that
+  decodes a WebP cover.
 - **dotnet-linux**: the Windows app's non-UI layer (`Bookshelf.Core`) is
   plain .NET, so its tests also run here, against the Linux build of the
   Rust core. That's quicker feedback than the Windows job, which runs
@@ -374,10 +377,11 @@ Jobs:
 - **windows** and **mac**: reuse `windows.yml` and `apple.yml` with
   channel "Stable". So a release gets the same tests and checks as every
   preview, plus an install and a launch.
-- **linux**: installs the build tools and builds the AppImage with
-  `packaging/build-appimage.sh`. Then checks it: it is a 64-bit x86
-  executable, and when unpacked it contains `bookshelf-gtk` and all eight
-  bundled font files.
+- **linux**: installs the build tools (the WebP image loader among
+  them) and builds the AppImage with `packaging/build-appimage.sh`, which
+  itself makes sure the WebP loader got bundled. Then checks it: it is a
+  64-bit x86 executable, and when unpacked it contains `bookshelf-gtk` and
+  all eight bundled font files.
 - **release**: the only job allowed to write (the release itself, and the
   attestations, which are signed with this run's identity). It downloads
   the three files and checks there are exactly these three, named for the
@@ -435,7 +439,10 @@ The steps:
 
 1. **Sanity checks.** It refuses to run inside a conda environment, which
    would leak its libraries into the AppImage. It checks the needed
-   commands and the GTK 4 / libadwaita development files are there.
+   commands and the GTK 4 / libadwaita development files are there, and
+   that gdk-pixbuf's WebP loader is installed (`webp-pixbuf-loader`).
+   Without it GTK can't show WebP images, and Inventaire's covers are
+   WebP, so the build stops.
 2. **Release build** of `bookshelf-app`. The version comes from
    `bookshelf-app/Cargo.toml`.
 3. **Build tools.** `linuxdeploy` and its GTK plugin are downloaded once
@@ -448,7 +455,11 @@ The steps:
    raster icon, so a 256-pixel PNG is made from the SVG when
    `rsvg-convert` is available.
 5. **Bundle** GTK 4 and libadwaita and make the AppImage. linuxdeploy runs
-   with `APPIMAGE_EXTRACT_AND_RUN=1`, so it works without FUSE.
+   with `APPIMAGE_EXTRACT_AND_RUN=1`, so it works without FUSE. Its GTK
+   plugin bundles the gdk-pixbuf image loaders, the WebP one included.
+6. **Check** that the WebP loader really is in the AppDir. If it isn't,
+   the build fails rather than make an AppImage that can't show
+   Inventaire's covers.
 
 ### packaging/apprun-hooks/bookshelf-fonts.sh
 
@@ -482,24 +493,37 @@ everything goes under `~/.local`.
   treated as a pattern.
 - It warns if a conda environment is active, since that can break the
   build.
+- It warns if the WebP image loader isn't installed, since covers from
+  Inventaire won't show without it (`sudo apt install
+  webp-pixbuf-loader`). Unlike the AppImage build, it carries on: the app
+  works, just without those covers.
 - Uninstalling never touches your journal in `~/.local/share/bookshelf`.
 - The AppImage and this local install use the same data folder, so both
   see the same books.
 
 ---
 
-## The Linux tools that need a display
+## The Linux app's GTK tests and screenshot tool
 
-### The writing page's GTK test
+### The GTK tests
 
-`bookshelf-app/src/writer.rs` has a test that opens the real writing page
-in a real window and checks the caret room and focus-mode scrolling (issue
-#44). It needs a display, so it only runs when `BOOKSHELF_GTK_TESTS=1` is
-set. Otherwise it prints "skipped" and passes, so a window never pops up
-on your desktop during a normal `cargo test`.
+Two tests only run when `BOOKSHELF_GTK_TESTS=1` is set. Otherwise they
+print "skipped" and pass.
 
-To run it locally on an off-screen X server (Xvfb is in the `xvfb`
-package):
+- `bookshelf-app/src/writer.rs` has a test that opens the real writing
+  page in a real window and checks the caret room and focus-mode
+  scrolling (issue #44). It needs a display; keeping it off by default
+  means a window never pops up on your desktop during a normal
+  `cargo test`.
+- `bookshelf-app/src/search.rs` has a test that decodes a tiny WebP
+  image, the format of Inventaire's covers. It opens no window, but it
+  fails unless the gdk-pixbuf WebP loader (`webp-pixbuf-loader`) is
+  installed. To run it:
+
+      BOOKSHELF_GTK_TESTS=1 cargo test -p bookshelf-app webp
+
+To run the writing page's test locally on an off-screen X server (Xvfb
+is in the `xvfb` package):
 
     BOOKSHELF_GTK_TESTS=1 GDK_BACKEND=x11 xvfb-run -a \
         cargo test -p bookshelf-app caret

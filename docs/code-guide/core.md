@@ -278,6 +278,16 @@ Opens the journal database and keeps its schema up to date.
   7. The sources a profile searches every time, by name, comma-separated
      (`open_library,crossref`; see `Provider::key`). Empty means the usual
      ones.
+  8. Which profile made a book's edits: `edited_by`, a profile id, or
+     empty when none is recorded (edits made before this step, or by a
+     profile since deleted). Book details are shared
+     by every profile, so the others are told whose edit it is. It is
+     plain text, not a foreign key, so `models::delete_user` clears it
+     itself.
+  9. Where a book's description came from: `description_from`, a
+     provider number (see `Provider::as_stored`), or empty when it came
+     from the book's own source. Only text from Wikipedia (through
+     Inventaire) carries a credit, so the credit needs to know.
 - `checkpoint`: folds the write-ahead log back into the main file and
   empties it. Call it when the app quits. A leftover log would otherwise
   be replayed onto whatever file sits at the same path next time, such as
@@ -318,8 +328,12 @@ match and taking the fields the user picks).
 
 The key idea: each field the user changes is remembered
 (`books.edited_fields`), with the time of the last change
-(`books.edited_at`). **Nothing fetched later replaces an edited field on
-its own.** Refreshes and cover downloads skip edited fields (see
+(`books.edited_at`) and the profile that made it (`books.edited_by`).
+Books are shared by every profile, so an edit shows for all of them, and
+the others are told whose it is. There is one editor per book, not per
+field: the last profile to edit any field is named for all of them.
+**Nothing fetched later replaces an edited field on its own.**
+Refreshes and cover downloads skip edited fields (see
 `models::update_book_details` and `models::set_cover_path`), and a
 comparison never ticks one. Only `apply_match`, with fields the user
 picked, replaces them, and a replaced field stops being an edit.
@@ -347,10 +361,14 @@ Hand edits:
 - `checked`: tidies an edit (blank means none, one-line fields are put
   on one line) and refuses what's too long, a page count that isn't one,
   and an ISBN without 10 or 13 digits.
-- `edit_book`: saves the user's own changes. Each field that differs is
-  marked as the user's, with the time. A new cover image is checked and
-  saved under a new name, so no app shows the old one from a cache.
-  Saving the form unchanged (or with only extra spacing) changes nothing.
+- `edit_book`: saves one profile's changes (`editor` is the profile's
+  id). Each field that differs is marked as an edit, with the time, and
+  the book's `edited_by` becomes this profile. A new cover image is
+  checked and saved under a new name, so no app shows the old one from a
+  cache. A changed description is marked as typed by hand
+  (`description_from`), so it never carries Wikipedia's credit. Saving
+  the form unchanged (or with only extra spacing) changes nothing, and
+  doesn't make this profile the editor.
   It is built from two steps, for callers that hold a database lock (the
   FFI):
   - `prepare_edit`: the file step. Checks the edit and stores a new
@@ -366,9 +384,10 @@ Hand edits:
   Again two steps: `prepare_new_book` (checks, picks the id, stores the
   cover) and `save_new_book` (if it fails, the cover file is deleted).
   Bad details are refused whole: no book, no file.
-- `write`: writes a book's details. A user edit stamps `edited_at` now.
-  Otherwise `edited_at` is kept while any field is still the user's, and
-  cleared when none is.
+- `write`: writes a book's details, and where the description came
+  from. A user edit stamps `edited_at` now and sets `edited_by` to the
+  editing profile. Otherwise (`apply_match`) both are kept while any
+  field is still an edit, and cleared when none is.
 
 Update from a source:
 
@@ -377,16 +396,22 @@ Update from a source:
   the source has (for the cover, the image's URL). `same` means both say
   the same (ignoring spacing, and an ISBN's form). `offered` means the
   source has a value and it differs. `edited` means the book's value is
-  the user's. `ticked` means the box starts ticked: offered, the book has
-  nothing there, and it isn't the user's edit. **An edit is never ticked
-  for the user.**
+  an edit (by any profile). `ticked` means the box starts ticked:
+  offered, the book has nothing there, and it isn't an edit. **An edit
+  is never ticked for the user.** Whose edit it is comes from
+  `models::book_editor`; `present.rs` words the warning and the button
+  with it.
 - `compare`: the book next to a source's match, field by field, in `ALL`
   order. Two covers are the same when they have the same URL, or neither
   side has one. A book's cover counts as empty without a file, even if it
-  has a URL. A book added by hand counts as all the user's own.
+  has a URL. A book added by hand counts as all the user's own, though
+  it names no editor (it has no `edited_fields`, so `book_editor` gives
+  none).
 - `apply_match`: takes exactly the fields the user picked, and only
   those the source has a value for. A field taken is no longer an edit
-  (and taking the last one clears `edited_at`). A picked cover must
+  (and taking the last one clears `edited_at` and `edited_by`). A
+  description taken keeps where it came from (the match's
+  `description_source`). A picked cover must
   already be downloaded to a file (the network step,
   `service::download_new_cover`); without that file the cover is left
   alone. The cover file it replaces is deleted.
@@ -402,7 +427,9 @@ ISBN helpers:
 
 Tests cover: stored field names, which changes count as edits, refused
 edits, cover replacement and removal, books added by hand, refreshes
-never replacing edits, comparisons (gaps ticked, edits never ticked), and
+never replacing edits, comparisons (gaps ticked, edits never ticked),
+the Wikipedia credit following the description (taken from Inventaire it
+has one; rewritten by hand or taken from a library it has none), and
 applying exactly the picked fields.
 
 ## bookshelf-core/src/error.rs
@@ -564,7 +591,8 @@ an entity can point to (like Wikimedia Commons).
 Settings at the top of the file:
 
 - `EXTRACT`: the opening paragraphs of a Wikipedia article, through
-  Inventaire. Used as a book's description.
+  Inventaire. Used as a book's description, shown with Wikipedia's
+  credit (`models::WIKIPEDIA_CREDIT`).
 - `ATTRIBUTES`: what an entity answer holds (`info` gives its type).
   Asking for only these keeps answers small.
 - `LANG`: names and Wikipedia text in English, the app's language.
@@ -914,7 +942,16 @@ Profiles (`users` table):
 - `validate_email`: blank means no email. Otherwise it must look like an
   address and use only characters that are safe inside an HTTP header.
 - `delete_user`: removes the profile, its settings and its summaries.
-  Books stay, as other profiles may use them.
+  Books stay, as other profiles may use them. Their edits stay too, but
+  the books it edited no longer name it (`edited_by` is cleared in the
+  same transaction), so they read "Edited" from then on.
+- `Editor`: who made a book's edits, as one profile sees it: `You`,
+  `Named` (another profile, by name) or `Someone` (nobody recorded, or a
+  profile since deleted). `pill` gives the book's pill: "Edited by you",
+  "Edited by Sam", "Edited". `present.rs` words the rest with it.
+- `book_editor`: a book's `Editor` for the profile looking at it
+  (`viewer_id`), or `None` when nothing is edited. An `edited_by` that
+  names no profile any more reads as `Someone`.
 
 App settings (`app_settings` table):
 
@@ -954,22 +991,39 @@ Books (`books` table):
     `open_library_ids` (the Open Library works and editions another
     source links this book to, so a search can list a book once when two
     sources found it).
+  - `description_from`: where the description came from, when it isn't
+    this source (a search fills it in when the description was taken
+    from another source's copy of the book). `description_source` gives
+    the answer either way.
   - `filled`: how many details it has, for keeping the fuller of two
     copies.
-- `Book`: a saved book. `edited_fields` and `edited_at` are the user's
-  hand edits (see `edits.rs`): nothing fetched later replaces them unless
-  the user picks it. `source` says where its details came from.
+- `WIKIPEDIA_CREDIT`: "Description from Wikipedia (CC BY-SA)".
+  Inventaire's descriptions are the opening of a Wikipedia article, and
+  Wikipedia's licence asks for the credit.
+- `Book`: a saved book. `edited_fields`, `edited_at` and `edited_by` are
+  the hand edits and the profile that made them (see `edits.rs`):
+  nothing fetched later replaces them unless the user picks it. `source`
+  says where its details came from.
+  - `description_source`: where the description came from: the stored
+    `description_from`, else the book's own source.
+  - `description_credit`: the credit to show under the description:
+    `WIKIPEDIA_CREDIT` when the description came from Inventaire, isn't
+    blank, and isn't a hand edit. Otherwise none, so a library's abstract
+    or the user's own words are never credited to Wikipedia.
 - `find_or_create_book`: returns the existing row for (provider,
   external_id), or inserts one. So saving the same result twice gives the
   same book, but the same id from another source is another book.
 - `insert_book`: adds a book with a given id, and its cover file if it
-  has one already (used by `edits::add_book`).
+  has one already (used by `edits::add_book`). `description_from` is
+  stored only when it differs from the book's source.
 - `BookUpdate`: fields from a refresh. `None` means "leave what we
   have", so a partial answer from a source never blanks out existing
   data. A cover URL only fills a missing one.
 - `update_book_details`: applies a refresh in one SQL statement, so an
   edit the user made while the refresh was out fetching is still seen.
-  Fields the user edited are always left as they are.
+  Fields the user edited are always left as they are. A new description
+  comes from the book's own source, so `description_from` is cleared with
+  it.
 - `unless_edited`: builds the SQL for "this new value, unless the user
   edited this field". The names it puts into SQL are this file's own
   constants, never input.
@@ -1196,9 +1250,27 @@ drawing them is left to each app.
   On Eventually: when it was added. "Added" is the local date the entry
   was made, as `tz` sees it, so a late-evening entry isn't dated
   tomorrow. The line follows the shelf it's shown on, not the dates.
-- `edited_line`: the book page's note on the user's own changes: "You
-  changed: title, cover · Dec 10, 2026", dated the local day of the last
-  change. Empty when there are none.
+- `edited_line`: the book page's note on a book's edits, naming whose
+  they are (a `models::Editor`): "You changed: title, cover · Dec 10,
+  2026", "Sam changed: …", or "Changed: …" when no profile is named.
+  Dated the local day of the last change. Empty when there are none.
+
+"Update from a source…" names whose edit a field is, with the same
+`Editor` (the profile that made it sees "your"; others see the name):
+
+- `edit_mark`: the mark on an edited field's row: "✎ Your edit", "✎
+  Sam’s edit", "✎ Edited".
+- `replace_warning`: the warning when ticked fields would replace edits,
+  given their names: "This replaces your edit: Cover.", "This replaces
+  2 of Sam’s edits: Cover, Title.", "This replaces 2 edits: …". `None`
+  when nothing would be replaced.
+- `replace_button`: the apply button for `ticked` fields of which
+  `replaced` are edits: "Nothing ticked", "Use 3 ticked", "Replace my
+  edit and use 2", "Replace Sam’s edits and use 3", "Replace the edits
+  and use 3".
+- `replace_tail`: the sentence after the warning: "What you wrote there
+  will be gone, though you can always edit it again." Others read "What
+  Sam wrote…" or "What was written…".
 - `excerpt`: a plain-text taste of the summary: Markdown marks removed
   (only bold, italic, strike, code and link marks; the rest stays as
   typed), whitespace flattened, cut at 160 characters (characters, not
@@ -1222,7 +1294,8 @@ drawing them is left to each app.
   order, even inside a longer word. Words, not phrases.
 
 Tests cover each of these, including days across a year end, a start
-date still to come, and an entry with no finished date.
+date still to come, an entry with no finished date, and the edit words
+for you, another profile and no one.
 
 ## bookshelf-core/src/render.rs
 
@@ -1532,7 +1605,9 @@ Searches in progress:
   ISBN-13), and the Open Library works and editions it is or links to.
 - `fill_gaps`: fills a result's empty details from another copy. The
   cover comes with its thumbnail (and Open Library cover id), so they
-  always match.
+  always match. A description taken from the other copy keeps where it
+  came from (`description_from`), so a library's abstract on an
+  Inventaire result is never credited to Wikipedia.
 - `fill_edition_gaps`: the details an ISBN lookup can fill in: page
   count, publisher and cover.
 
@@ -1544,8 +1619,9 @@ Library's results don't, but Inventaire links it to Open Library's work),
 the Halo search end to end (Inventaire's loose search finds only
 unrelated books, all dropped), per-source state, a query knowing its
 ISBN, thumbnails only from cover hosts (kept answers are given without a
-request, to every clone), a blank search asking nobody, and "by hand"
-being no source.
+request, to every clone), a blank search asking nobody, "by hand"
+being no source, and a description filled from another source keeping
+its origin.
 
 ## bookshelf-core/src/text/mod.rs
 
@@ -1833,14 +1909,16 @@ builds wrote, not values written by the code under test.
 
 - `FORMAT_1`: Bookshelf's first journal format (user_version 1), frozen.
 - `a_journal_in_the_first_format_is_migrated_and_reads_the_same`: a v1
-  journal is migrated: migrations 2 and 3 ran on the old settings row,
-  migration 6 makes an older book an Open Library book with nothing
-  edited, migration 7 makes the profile search the usual sources, entries
+  journal is migrated to the newest format (9): migrations 2 and 3 ran
+  on the old settings row, migration 6 makes an older book an Open
+  Library book with nothing edited, migration 7 makes the profile search
+  the usual sources, migration 8 leaves the book with no editor, entries
   are listed newest first by the stored text, and opening again changes
   nothing.
 - `a_migrated_journal_keeps_edits_and_sources`: a migrated journal's
-  books can be edited by hand, and an Inventaire book can be saved beside
-  an Open Library one with the same id; both last.
+  books can be edited by hand (the edit names the profile that made
+  it), and an Inventaire book can be saved beside an Open Library one
+  with the same id; both last.
 - `dates_and_times_are_written_as_before`: written through the models as
   the apps save them, times still read "YYYY-MM-DD HH:MM:SS[.fraction]
   +00:00".

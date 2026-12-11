@@ -19,11 +19,11 @@ writing page. There is also a Settings window and a Help window with the
 user manual.
 
 The app holds very little logic of its own. Everything shared with the
-Linux and Windows apps lives in the Rust core: the database, book search,
-covers, Markdown, the wording of shelf lines, keyboard shortcuts, accent
-colours and the writing page's text rules. The Mac app calls the core,
-shows what comes back, and handles the Mac-only parts: menus, windows, the
-sandbox, the text view and VoiceOver.
+Linux and Windows apps lives in the Rust core: the database, book search
+across several sources, covers, Markdown, the wording of shelf lines and
+of edits, keyboard shortcuts, accent colours and the writing page's text
+rules. The Mac app calls the core, shows what comes back, and handles the
+Mac-only parts: menus, windows, the sandbox, the text view and VoiceOver.
 
 ### The layers
 
@@ -87,10 +87,12 @@ database or the network worked. So:
   it and runs off the main thread. Calls that are actor-isolated run one
   at a time, so the journal's queue keeps autosaves and other writes in
   order.
-- **Slow calls run beside that queue.** Searching Open Library, fetching
-  search covers, saving a search result, backups and export are marked
-  `nonisolated`. They run on a plain background thread (a GCD global
-  queue, via `inBackground`). This matters: a slow Open Library or an
+- **Slow calls run beside that queue.** Starting a book search, fetching
+  search covers, saving a search result, finding and applying an update
+  from a source, backups and export are marked `nonisolated`. They run on
+  a plain background thread (a GCD global queue, via `inBackground`).
+  Waiting for a search's next answer (`nextUpdate`) is static and also
+  waits on a GCD thread. This matters: a slow book source or an
   unplugged USB stick must never hold up an autosave. The core has its own
   lock that keeps their database steps safe, and the core never holds that
   lock while it waits on the network or a slow drive.
@@ -170,6 +172,50 @@ scrolling are all written against it. Don't let it switch to TextKit 2.
   (at least 120 pt) below the last line, so you can write mid-page rather
   than at the bottom edge.
 
+### Book sources, and details every profile shares
+
+A book's details (title, author, cover and so on) come from one of
+several **sources**. The core knows them all and names them; the Mac app
+gets the names, pills and markers once at launch (`BookWords`, kept in
+`AppModel.words`). Open Library and Inventaire are "the usual two", and
+the rest are backups: slower, mostly without covers, but they know books
+the usual two don't. A book can also be **added by hand**.
+
+- **Searching.** Add a Book asks the profile's chosen sources at once.
+  `startSearch` returns a handle; the app then waits for update after
+  update (`nextUpdate`), each a whole `BookSearch`: the results so far
+  and where each source has got to. The last one is marked finished.
+  Cancelling the Swift task cancels the core's search too, so a newer
+  query stops the older one.
+- **Which sources.** Each profile keeps its own list in the core
+  (`searchSources`, `setSearchSources`; at least one). The usual two
+  until someone ticks "Search these every time". Searching the backups
+  from the "nothing found" panel is a one-off and isn't kept.
+- **Details are shared.** There is one record per book, used by every
+  profile on the Mac. Editing a book's details changes them for everyone
+  (the form says so). `editBook(_:_:for:)` passes the open profile, so
+  the core remembers which details were edited, when, and by whom.
+- **Saying who edited.** The core writes the words, for the profile
+  that's looking: "Edited by you", "Edited by Sam", or just "Edited" once
+  that profile is deleted. The shelf card's badge uses the row's
+  `editedWords`, already worked out by the core. The book page asks
+  `JournalWorker.editedWords` for its pill and its line ("You changed:
+  publisher · Dec 10, 2026") and keeps them in `AppModel.edited`.
+- **Updating from a source.** The core finds the book in one source and
+  compares it, detail by detail, with what's saved (`findSourceMatch`).
+  Only details the book doesn't have yet start ticked; edited ones are
+  never ticked for you. Ticking an edited one turns the button red (and
+  Return no longer presses it) and shows a warning. The mark (✎ Your
+  edit, ✎ Sam's edit), warning, button title and follow-up line all come
+  from the core, for the book's editor (`UpdateTicks`).
+  `applySourceMatch` saves the ticked details.
+- **A book added by hand.** Every detail filled in counts as edited when
+  compared with a source, but adding records no profile, so its marks
+  read "✎ Edited" rather than "✎ Your edit".
+- **The Wikipedia credit.** A description from Inventaire comes from
+  Wikipedia, so the book page shows the core's credit line
+  (`book.descriptionCredit`). It goes once someone edits the description.
+
 ### Build channels: Stable and Preview
 
 Every build is one of two channels:
@@ -218,7 +264,9 @@ How the UI tests stay repeatable and safe:
   `-BookshelfWindowSize WxH`, so screenshots look the same every run.
 - The demo journal never goes online. Its books are saved from search
   results that already have a description and no cover URL. Add a Book
-  shows made-up results and plain coloured covers.
+  shows made-up results and plain coloured covers, filtered by the
+  sources picked. Update from a Source compares with made-up details
+  instead of asking a source.
 - Debug builds understand three test switches: `-BookshelfFailSaves` and
   `-BookshelfFailRescue` force the rescue path, and
   `-BookshelfStyleProbe` adds invisible elements that report what the
@@ -296,9 +344,9 @@ There is also a manual testing checklist for people with a Mac:
 - **Toolbar buttons need their own items and names.** Buttons that shared
   one toolbar item all took the first one's accessibility name, so each
   header button is its own item with an explicit label.
-- **Book search, for now.** Add a Book searches Open Library only. The
-  core's search API has since changed for issue #43 (more book sources,
-  search by field); the Mac app is due to be updated to match.
+- **A page count that isn't a number becomes 0.** `BookForm` turns
+  "lots" into 0 rather than dropping it, so the core refuses the save
+  with its own message instead of quietly clearing the field.
 
 ## apple/.gitignore
 
@@ -356,7 +404,9 @@ off the main thread; the model awaits it and keeps what comes back.
   picked in Add a Book, saved and waiting for a shelf, with this
   profile's existing entry for it, if any.
 - State worth knowing: `keys` (the core's Mac shortcuts by title),
-  `shelf` (the selected tab), `isSearchOpen` and `searchFocusRequest` (a
+  `words` (the core's names for book sources and details), `edited` (who
+  edited the open book, as its pill and line say it), `shelf` (the
+  selected tab), `isSearchOpen` and `searchFocusRequest` (a
   counter bumped to ask the search field to take focus), `searchResults`
   (`nil` when not searching), `returningTo` (the book whose page was just
   left, so its card can take focus back), `writer` (the writing session
@@ -367,7 +417,8 @@ off the main thread; the model awaits it and keeps what comes back.
   shelves were laid out for).
 - `start`: called once as the main window appears. Starts core logging,
   opens the journal off the main thread (it may migrate the database),
-  reads the shortcut table and accent choices, seeds the demo journal if
+  reads the shortcut table, accent choices and book sources' words, seeds
+  the demo journal if
   asked, opens the last profile and starts daily backups.
 - `loadProfiles`: opens the preferred profile, else the last one used
   (kept in user defaults), else the first; with none, the welcome page.
@@ -384,7 +435,9 @@ off the main thread; the model awaits it and keeps what comes back.
   shades only when the accent changed, and the page layout.
 - `updateSettings`: changes a setting, applies it at once and saves it in
   order. If saving fails it shows the error and goes back to the old
-  settings. A date format change reloads the shelves.
+  settings. A date format change reloads the shelves and the open book
+  (its edited line has a date). `settingsWrites`, the queue these writes
+  go through, is shared with the sources to search (`AppModel+Books`).
 - `rename`, `setEmail`, `deleteProfile`: profile edits.
 - `reloadShelves`: reads all three shelves, splits them into sections,
   records the change token and the day, and reruns the search. It drops
@@ -398,7 +451,8 @@ off the main thread; the model awaits it and keeps what comes back.
   `closeSearch`: the shelf search. A newer search makes an older one's
   results go away unseen. While searching, the year headings are
   dropped, as on Linux.
-- `openBook`, `loadEntry`, `selectedEntry`: the book page. If the entry
+- `openBook`, `loadEntry`, `selectedEntry`: the book page. `loadEntry`
+  also lays out the summary and asks who edited the book. If the entry
   can't be read, the app goes back to the shelf rather than showing an
   empty page.
 - `setDates`: saves reading dates in order. The book may move shelf; the
@@ -409,12 +463,10 @@ off the main thread; the model awaits it and keeps what comes back.
   note's Undo button. `dismissRemoval` hides the note; Edit › Undo still
   works.
 - `announce`: a VoiceOver announcement.
-- `searchOpenLibrary`, `searchCover`: Add a Book's search. Nothing is
-  saved. A demo journal never goes online and gets made-up results and
-  covers. Cover trouble returns nil: covers are decoration.
 - `pick`: saves a picked result as a book and says whether it's already
-  on a shelf. `add`: puts it on a shelf and opens its page. `openEntry`:
-  "Open My Entry" from Add a Book.
+  on a shelf. (Searching and editing are in `AppModel+Books.swift`.)
+  `add`: puts it on a shelf and opens its page. `openEntry`: "Open My
+  Entry" from Add a Book.
 - `canOpenPages`: whether the Book menu's page items apply.
 - `openReader`, `openWriter`: open the reader or the writer. The writer
   starts in focus mode if the profile likes it.
@@ -432,6 +484,29 @@ off the main thread; the model awaits it and keeps what comes back.
 - `backUpNow`, `closeJournal`: a backup, and the checkpoint on quit.
 - `SerialTasks`: runs async work one piece at a time, in the order it was
   added, so writes land in order.
+
+## apple/Bookshelf/App/AppModel+Books.swift
+
+Finding books and changing their details (see "Book sources, and details
+every profile shares"). A demo journal never goes online: it gets
+made-up results, covers and comparisons from `DemoJournal`.
+
+- `searchSources`, `setSearchSources`: the sources this profile searches
+  every time. Reading falls back to the usual two. Saving goes through
+  the settings queue, ignores an empty list, and shows an error if it
+  fails.
+- `searchBooks`: runs a search and hands each update to `onUpdate` until
+  the core says it's finished. A demo journal answers once.
+- `searchThumbnail`: a search result's cover, by URL. Trouble returns
+  nil: covers are decoration.
+- `addByHand`: saves a book typed in by hand. It isn't on any shelf yet,
+  so it comes back as a `PickedBook` for the shelf question.
+- `saveDetails`: Edit Details' Save, as this profile.
+- `findUpdate`, `applyUpdate`: Update from a Source. `nil` from
+  `findUpdate` means the source has no match. In a demo journal the
+  ticked details are saved as an ordinary edit.
+- `bookChanged` (private): after a change, reloads the open book and the
+  shelves and tells VoiceOver what happened.
 
 ## apple/Bookshelf/App/AppModel+Data.swift
 
@@ -583,9 +658,10 @@ Book covers.
   image first. Search-result covers (raw bytes) are decoded but not kept,
   because the core keeps those bytes.
 - `CoverView`: a book's cover, or a made-up one when there's no image.
-- `SearchCoverView`: a search result's cover, fetched through the core as
-  the row appears. Until then, and for good when there is no cover, it
-  shows the made-up cover.
+- `SearchCoverView`: a search result's cover, fetched by its thumbnail
+  URL through the core as the row appears. Until then, and for good when
+  there is no cover, it shows the made-up cover. Update from a Source
+  uses it for the source's cover too.
 - `SearchCoverLoads`: an actor that lets only three search covers load at
   a time. When a load finishes and others are waiting, its slot is handed
   straight to the next one in line. A row that's gone by its turn (a newer
@@ -612,13 +688,16 @@ palette's and the profile's accent, mixed the same way as in `style.css`.
   everything), `card` (cards, panels, tabs and buttons), `ink` (text),
   `rule` (lines between rows), `edge` (light ink for edges), `field`
   (medium ink for fields and an off switch), hover and pressed shades,
-  and the destructive reds.
+  the destructive reds, the blue of Inventaire's square marker
+  (`markerBlue`), a picked source card (`selectedCard`), and the warning
+  box's fill, edge and text.
 - `JournalAccent`: the accent as controls use it. A filled button or an
   on switch uses the accent a shade deeper, so the words on it keep 4.5:1
   contrast with every accent. `standard` is the default blue until a
   profile's accent is known. It's passed down as an environment value.
 - `PillButtonStyle`: a calm pill led by its words: plain (card with an
-  edge), primary (accent) or destructive (red).
+  edge), primary (accent), destructive (red) or selected (ink, for the
+  chosen one of a set, such as Search by or the source to compare with).
 - `IconThenTitle`: a label's icon then its title, a little apart.
 - `CircleButtonStyle`: the header's round icon buttons; `isOn` (the open
   search) fills them with ink. `CircleChrome` draws the same circle around
@@ -691,17 +770,70 @@ choices as pills, and a switch.
 
 ## apple/Bookshelf/Views/AddBookSheet.swift
 
-Add a Book (⌘N): search Open Library as you type, pick a result, then pick
-its shelf. For a book already logged, it offers to open the entry or read
-it again.
+Add a Book (⌘N): search the profile's book sources as you type, pick a
+result, then pick its shelf. For a book already logged, it offers to open
+the entry or read it again. If nothing is found, it offers the backup
+sources, then adding the book by hand.
 
-- `AddBookSheet`: the search field, the results and the footer. Typing
-  restarts the search task: it waits 400 ms, and a newer search drops an
-  older one's results. Picking a result saves the book, then asks which
-  shelf (or, if it's logged already, "Open My Entry" or "Read It
-  Again").
-- `ResultRow`: a result's cover, title, subtitle, author and year. The
-  cover is hidden from VoiceOver, since the row names the book.
+- `AddBookSheet`: two pages in one sheet, the search and the by-hand
+  form.
+  - **The search.** The query, what to search by, and the sources make up
+    the search's key. When any of them changes, the search task restarts:
+    it waits 400 ms, then shows each update as it comes, and a newer
+    search cancels the older one. While anything is still searching, the
+    field shows a spinner.
+  - **Advanced** opens a panel: Search by (Anything, Title, Author,
+    ISBN, which also changes the field's prompt), and a card per source
+    with a checkbox. "Use the usual two" resets the picks. "Search these
+    every time" saves the picks as the profile's sources, and keeps
+    saving them while it's ticked; unticking it goes back to the usual
+    two. It starts ticked when the saved sources aren't the usual two.
+  - **One-off searches.** The backups' buttons, and "Search the backups
+    too", search other sources just this once (`oneOff`). Typing a new
+    query or changing the picks drops back to the picked sources.
+  - **What it shows**, in order: a failed search (it needs the
+    internet), "Find a Book" before anything is typed, "Pick a Source"
+    with none picked, then the results. If a source didn't answer, a note
+    above the results says so. When everything has finished with
+    nothing, `BackupsPanel` takes their place.
+  - **Picking** a result saves the book, then asks which shelf (or, if
+    it's logged already, "Open My Entry" or "Read It Again"). The row
+    being saved is known by source and id together, since two sources
+    can use the same id.
+  - **By hand.** Add by Hand… (or the link under the backups) opens the
+    form, filled in from the query: the title, the author or the ISBN,
+    depending on Search by. Save needs a title, then asks which shelf.
+    Back (or Esc) returns to the search.
+- `SheetMessage`: an icon, a heading and a line, for the empty states.
+- `SourceCard`: a source in the Advanced panel: its name, marker,
+  "· usual" for the usual two, and a note on what it's good for.
+- `SearchNote`: which sources didn't answer, with "Search the backups
+  too" when backups are left to ask.
+- `BackupsPanel`: "Nothing found in Open Library or Inventaire", then
+  Search All Backups and one button per backup not yet asked (its
+  tooltip is the source's note), and "Add the book by hand".
+- `ResultRow`: a result's cover, title, subtitle, author and year, and a
+  pill naming its source. The cover is hidden from VoiceOver, since the
+  row names the book.
+
+## apple/Bookshelf/Views/BookFormView.swift
+
+A book's details as a form, for adding by hand and for Edit Details.
+
+- `BookFormFields`: the cover on the left, with Choose Image… (JPEG, PNG,
+  GIF or WebP) and No Cover, and the details beside it. Labels come
+  from the core's field names; a detail someone edited reads "Title ·
+  edited". The cover shows the choice so far: the picked file, or the
+  plain cover after No Cover.
+- `FormField`, `AboutField`: a labelled text field, and the taller box
+  for "About this book".
+- `FormButtons`: a problem line (read out by VoiceOver), a spinner while
+  saving, Cancel (Esc) and Save (Return, off until there's a title).
+- `EditDetailsSheet`: Book page › ⋯ › Edit Details…. The form, filled in
+  from the book, with a note that the change is for everyone on this
+  computer. Save goes through `saveDetails` as the open profile; a
+  refusal from the core (a page count that isn't a number, say) shows on
+  the problem line and the sheet stays open.
 
 ## apple/Bookshelf/Views/BookPageView.swift
 
@@ -710,9 +842,14 @@ A book's page.
 - `BookScreen`: the book page, or a moment's wait while the entry loads.
 - `BookBackButton`: back to the shelf (Esc).
 - `BookPageView`: as on Linux: the book, what it's about, when it was
-  read, and the summary, in one readable column. The header has back,
-  the book's title, and a ⋯ menu (Read It Again, Remove). Clicking the
-  summary opens the writing page.
+  read, and the summary, in one readable column. Under the book's facts
+  are a pill naming where its details came from ("From Open Library",
+  "Added by hand") and, if someone edited them, a pill and a line saying
+  who and when. "About this book" ends with the Wikipedia credit when
+  the core gives one. The header has back, the book's title, and a ⋯
+  menu (Edit Details…, Update from a Source…, Read It Again, Remove).
+  The two details sheets hang off this page. Clicking the summary opens
+  the writing page.
 - `ReadingDatesView`: started and finished dates, each with a calendar,
   Today and Clear, and "Finished in 10 days" once both are set. Days that
   would contradict the other date can't be picked.
@@ -779,8 +916,8 @@ the search field when it's open.
 - `ShelfGrid`: the shelf's heading, then its books as cards, a year at a
   time on Finished. Up to three cards a row, every row centred, every
   card as tall as the tallest. When anything the card heights depend on
-  changes (profile, shelf, search, font, card text, column count), the
-  grid is rebuilt so it measures afresh.
+  changes (profile, shelf, search, font, card text, cover, edited badge,
+  column count), the grid is rebuilt so it measures afresh.
 - `ShelfColumn`: the grid at one width. Cards share the tallest height
   measured so far; it only grows, since cards are measured as they scroll
   into view. Back from a book page, it scrolls that book's card into view.
@@ -788,12 +925,60 @@ the search field when it's open.
 - `EmptyShelf`: what an empty shelf, or a search with no matches here,
   says.
 - `EntryCard`: one book: cover, title, author, date line and a taste of
-  the summary. It is one button to VoiceOver; click, Space or Return
+  the summary. A book whose details were edited has a small pencil badge
+  in its top corner; its tooltip, and the card's VoiceOver label, say who
+  ("Edited by Sam"). It is one button to VoiceOver; click, Space or Return
   opens it. The date line may shrink a touch to fit, because the Mac's
   bold is a little wider than Linux's. Back from its page, it takes the
   keyboard and VoiceOver focus again.
 - `RemovedNote`: "Removed “Dune”" with Undo, at the bottom of the shelf
   until another book is opened.
+
+## apple/Bookshelf/Views/SourceViews.swift
+
+The small pieces that name a book's source or its editor, shared by Add a
+Book, the book page, the shelf and Update from a Source.
+
+- `SourceMarkerView`: a source's marker, as the core picks it: a dot
+  (Open Library), a blue square (Inventaire), an outline (the backups),
+  or nothing (added by hand). `onInk` draws it on a selected pill.
+  Markers are hidden from VoiceOver; the name beside them is read.
+- `SourcePill`: a marker and a name in a pill ("From Inventaire").
+- `EditedPill`: a pencil and "Edited by you" in an ink pill.
+- `EditedBadge`: the shelf card's round pencil badge, with the words as
+  its tooltip and VoiceOver label.
+- `SourceStatusPill`, `SourceStatusRow`: one pill per source asked, above
+  the results: a spinner while it searches, then "2 found", "nothing
+  found", why it was skipped ("needs an ISBN") or "didn't answer". The
+  tooltip and VoiceOver give the source's own message when it didn't
+  answer.
+- `WrapLayout`: lays its views out in rows, starting a new row when the
+  next one won't fit.
+
+## apple/Bookshelf/Views/UpdateFromSourceSheet.swift
+
+Book page › ⋯ › Update from a Source…: compare the book with one source
+and take the details you tick (see "Book sources, and details every
+profile shares").
+
+- `UpdateFromSourceSheet`: "Compare with" the usual two as pills, plus
+  the book's own source if it's a backup, and More Sources for the rest.
+  It starts on the book's source (Open Library for a book added by hand).
+  Picking another source looks again; an answer that comes after the
+  switch is dropped. It shows "Looking in …", "… has no match", the
+  error, "Already up to date", or the table. Under the table, the
+  warning box shows once an edited detail is ticked. The button's title
+  comes from the ticks ("Use 2 ticked", "Replace my edit and use 2"); it
+  is red, and not the default button, when it would replace an edit.
+  Warnings and problems are read out by VoiceOver.
+- `CompareTable`: Use, Detail, Yours now and From the source. A detail
+  is a row if the source offers something different, or if the book
+  already has it and the source agrees. Only offered details get a
+  checkbox; the rest say "Same". An edited detail carries the editor's
+  mark (✎ Your edit). The cover row shows both covers.
+- `WarningBox`: the warning in bold, then the core's follow-up line
+  ("What you wrote there will be gone, though you can always edit it
+  again.").
 
 ## apple/Bookshelf/Writer/FullScreenToolbar.swift
 
@@ -845,8 +1030,8 @@ line with the word count and whether it's saved.
 - `Color.quietText`, `Color.errorText`: the app's accessible grey and red
   (see Gotchas).
 
-Note: the Done button's tooltip says "Save and go back to your shelf",
-but it actually goes back to the book's page.
+Done's tooltip is "Save and go back to the book": it returns to the
+book's page, not the shelf.
 
 ## apple/Bookshelf/Writer/WritingEditor.swift
 
@@ -979,10 +1164,25 @@ Markdown. It never goes online.
 - `seed`: fills an empty journal and returns Avery's profile. The
   chosen theme is set on every profile, so screenshots can be light or
   dark. Dates count back from "today", with two books finished last year.
-- `searchResults`: what Add a Book finds in a demo journal, whatever was
-  typed. The last result has no cover, to show the stand-in.
+  Avery has edited Piranesi's publisher (`editedPublisher`), so an edited
+  book shows; Moby-Dick comes from Inventaire, so its description has
+  the Wikipedia credit.
+- `searchResults`: Ursula K. Le Guin's books, from Open Library,
+  Inventaire and the Library of Congress. Two have no cover, to show the
+  stand-in.
+- `search`: what Add a Book finds in a demo journal. It matches the
+  query the way the core does, keeps only the sources asked (never "by
+  hand"), and gives each a status: HathiTrust skips anything but an ISBN
+  search, the Library of Congress skips ISBNs. It answers once, finished.
 - `searchCover`: a plain PNG in one of three muted colours, the size of an
-  Open Library thumbnail.
+  Open Library thumbnail, for a made-up `demo-cover:` URL. Any other URL
+  gets nothing.
+- `comparison`: Update from a Source without a source. The source
+  "offers" the publisher the book was seeded with, 300 pages and a
+  made-up ISBN where the book has none, and a made-up description. The
+  cover is never offered. The editor is worked out for the
+  viewer (`editor(of:viewer:)`), as the core would. `applying` turns the
+  ticked details into an ordinary edit.
 - `averysBooks`, `samsBooks`: the books. Sam has Dune too: the same book,
   a separate entry.
 
@@ -1009,12 +1209,25 @@ imports `BookshelfKit`.
   line ends as `\n`. `rescueBody` writes to the recovery folder and
   returns the file. `remove` returns a `Removal`; `restoreEntry` puts it
   back exactly as it was.
-- Beside the queue: `searchBooks`, `searchCoverThumbnail` (the core keeps
-  a few downloading at once, and keeps them for the session),
-  `saveSearchResult` (with description and cover), `backupStatus`,
+- Books and their details, on the queue: `book`, `addBook` (by hand; no
+  profile, no shelf yet), `editBook(_:_:for:)` (as a profile, so the
+  core can say who edited), and `searchSources`, `setSearchSources` (the
+  profile's sources to search every time).
+- Beside the queue: `startSearch` (returns a handle), `searchThumbnail`
+  (a result's cover by URL; the core refuses hosts that aren't a
+  source's, keeps a few downloading at once, and keeps them for the
+  session), `saveSearchResult` (with description and cover),
+  `findSourceMatch` (`nil` when the source has no match),
+  `applySourceMatch` (saves the ticked fields), `backupStatus`,
   `setBackupFolder`, `backUpNow` (once a day; returns the new file),
   `exportMarkdown`.
+- `nextUpdate(of:)`: waits for a search's next update on a GCD thread;
+  `nil` once the search is over. Cancelling the waiting task cancels the
+  search.
 - `inBackground`: runs blocking work on a GCD thread.
+- `SourceUpdate`: a source's comparison, and the match that
+  `applySourceMatch` needs (none in a demo journal, which can't apply
+  one).
 - `Removal`: what Undo and the announcement need: the handle, the id and
   the title.
 
@@ -1026,6 +1239,12 @@ shortcuts, accents and their light and dark shades, the page layout,
 writing prompts, the autosave delay, word count, email checking (blank is
 `nil`), the shelf search (`nil` with no query) and paths with `~`.
 
+- `bookWords`: the core's names for book sources and details, as
+  `BookWords`.
+- `editedWords`: who edited a book, for the profile looking at it:
+  `EditedWords`, a pill ("Edited by Sam") and a line ("Sam changed:
+  publisher · Dec 10, 2026"), or `.unedited`. The date is the local day
+  of the edit.
 - `AccentPalettes`: one accent's shades for light and dark windows.
 
 ## apple/BookshelfKit/Sources/BookshelfKit/Presentation.swift
@@ -1051,6 +1270,31 @@ can be tested. The core lays out the shelves; this is what's left.
 - `Wording`: the app's sentences: "Finished in 10 days", word and summary
   counts, a search result's byline, a book's facts, the backup line, and
   why a profile can have an email (it is sent only to Open Library).
+  For Add a Book: what to search by and the field's prompt, a source's
+  status ("2 found", "didn't answer"), "Nothing found in Open Library or
+  Inventaire", "Inventaire didn't answer, so these are from Open Library
+  only." and "· 3 of 7 picked". For the details sheets: the edit note,
+  the update sheet's intro and its "Looking in …", "no match" and "up to
+  date" lines. `joined` lists names as people write them ("A, B or C").
+- `BookWords`: the core's names for each source (name, pill, marker),
+  its list of sources with notes, and each detail's label. `usual` and
+  `backups` split the sources; `inOrder` puts picks in the core's order.
+  `fieldName` and `formLabel` are a detail's name in the update table and
+  on the form ("About", "About this book", "Title · edited").
+- `SearchPicture`: reads a search update: which sources failed, found
+  nothing or answered, whether nothing was found once it finished, which
+  backups are left to ask, the headline and the note about sources that
+  didn't answer.
+- `BookForm`: the form's text fields. It fills from a book, or from a
+  query (into the title, author or ISBN, by what was searched). `edit`
+  makes the core's `BookEdit`: blank fields become `nil`, and a page
+  count that isn't a number becomes 0 so the core refuses it (see
+  Gotchas). `hasTitle` decides whether Save is on.
+- `UpdateTicks`: the update table's rows and what's ticked. It starts
+  with the core's ticks. Only offered details can be ticked.
+  `replacedEdits` are ticked details that were edited. `warning`,
+  `buttonTitle`, `mark` and `tail` are the core's words for the book's
+  editor (`editor`; "someone" when the core names nobody).
 - `RGB`: an sRGB colour as `#rrggbb`, as the core stores accents.
 - `MenuShortcuts`: the titles the Mac app looks up in the core's shortcut
   table, and `table` to build the lookup.
@@ -1160,9 +1404,13 @@ Info.plist, so it is a preview too.
 
 The demo journal fills every shelf offline (two on Reading, five on
 Finished across two years, two on Eventually), with no covers downloaded,
-Markdown summaries, and one book with nothing written. Removing and
-restoring round-trips. Its search results have made-up PNG covers (one
-without) and save offline.
+Markdown summaries, and one book with nothing written. Only Piranesi is
+edited ("Edited by you", its publisher), and Moby-Dick, from Inventaire,
+has the Wikipedia credit. Removing and restoring round-trips. Its search
+results have made-up PNG covers (two without) and save offline, keeping
+their source. Its comparison ticks only the gaps, and applying it saves.
+Its search keeps to the sources asked, in the core's order, and skips
+HathiTrust without an ISBN.
 
 ## apple/BookshelfKit/Tests/BookshelfKitTests/JournalWorkerTests.swift
 
@@ -1172,14 +1420,27 @@ making a profile, adding a book, writing (CRLF becomes LF), the shelf
 line and excerpt (a heading line is skipped), dates and the refusal to
 finish before starting, remove and restore, read again, backups (one a
 day), export, settings, profile edits, date parsing, UTF-16 offsets and
-the core's pure helpers.
+the core's pure helpers. Also: editing a book records only the details
+that changed, and who did it, as each profile sees it ("Edited by you"
+for Avery, "Edited by Avery" for Sam); a page count that isn't a number
+is refused; a book added by hand isn't counted as edited, and needs a
+title. The sources to search start as the usual two, are kept in the
+core's order and can't be empty, and a cover from a host that isn't a
+source's is refused. A search streams to a finished update (offline:
+HathiTrust skips a title search), and cancelling the waiting task stops
+it.
 
 ## apple/BookshelfKit/Tests/BookshelfKitTests/PresentationTests.swift
 
 The Mac app's words, groupings and lookups, without any UI: sections,
 the grid's columns and card widths, search across shelves, date formats,
 wording, colours, that every menu title is in the core's shortcut table,
-and the worker's static helpers.
+and the worker's static helpers. Also: the sources' names, pills and
+markers from the core (seven, the usual two first), Add a Book's wording
+and `SearchPicture` (nothing found, a source that didn't answer, backups
+left), the edited words for you, another profile and a deleted one, the
+form becoming an edit, and the update ticks (gaps ticked, edits never;
+the warning and button for your edit or Sam's).
 
 ## apple/BookshelfKit/Tests/BookshelfKitTests/WritingSessionTests.swift
 
@@ -1223,6 +1484,14 @@ books need no network, and Add a Book shows made-up results.
   test; the whole screen is kept, so the Dock's icon shows too). Edit › Undo is found by its
   action, `undo:`, because AppKit retitles it as the menu opens and the
   accessibility tree keeps the plain title.
+- `sourcesAndEdits` (light and dark): Add a Book's Advanced panel with
+  the Library of Congress ticked, so a backup's result shows; "Use the
+  usual two"; a search that finds nothing and offers the backups; the
+  by-hand form (Esc goes back to the search, Esc again closes the sheet).
+  Then Piranesi: the card's label says "Edited by you", the book page
+  shows the edited pill, and the ⋯ menu's Edit Details and Update from a
+  Source sheets. Ticking the edited publisher must show the warning and
+  turn the button into "Replace my edit…".
 - `checkGrid`, `narrowWindow`: in a wide window, three cards fill a row
   and a short row is centred; in a narrow one (588 pt for the grid), two
   to a row with the last centred. Same widths, 16 pt gaps.

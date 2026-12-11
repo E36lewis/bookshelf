@@ -27,6 +27,10 @@ back. The usual path is:
 From the home page you can also open **Add a book** (`search.rs`),
 **Settings** (`settings.rs`) and the **User Manual** (`help.rs`).
 
+Two dialogs open over the book page, from its "⋯" menu: **Edit details**
+(`book_form.rs`, which also adds a book by hand from the search page) and
+**Update from a source** (`update.rs`).
+
 ### Shared state
 
 `Ctx` in `main.rs` is the state every page shares. It holds the database
@@ -39,24 +43,41 @@ the home page. Pages get an `Rc<Ctx>`.
 - Pages read straight from the database with the functions in
   `bookshelf_core::models` (for example `get_summary`, `list_summaries`).
 - Changes are written straight back the same way. There is no separate
-  "save" step, except for the writing page, which autosaves.
+  "save" step, except for the writing page, which autosaves, and the two
+  book dialogs (Edit details, Update from a source), which save when you
+  press their button.
 - The home page asks the core (`present::shelf_view`) how to lay out each
   shelf: the cards, the year headings, the dated lines and the counts. The
   app only turns that into widgets.
 - Shared behaviour lives in the core, so all three apps match: the
   keyboard shortcut table, Markdown parsing, list keys, highlighting,
-  accent shades and the writing page's layout. The GTK code is glue.
+  accent shades, the writing page's layout, and the words for edits and
+  updates. The GTK code is glue.
+- A book's details (title, author, cover and so on) belong to the book,
+  not to a profile, so every profile on the computer sees the same
+  details. When someone edits them, the book remembers which profile did
+  it. The book page and the shelf name them: "Edited by you", "Edited by
+  Sam", or just "Edited" once that profile has been deleted. The core
+  works out who (`models::book_editor`) and the words (`Editor::pill`,
+  `present.rs`).
 
 ### Threads
 
 The UI thread owns the one main database connection. Slow work never runs
 on it:
 
-- Network work (searching, downloading covers, saving a picked book) and
-  image decoding run on worker threads.
-- The usual pattern is `glib::spawn_future_local` with
-  `gio::spawn_blocking` inside it. The blocking part runs on a worker
-  thread; the result comes back to the UI thread.
+- Network work and saving books (searching, looking a book up for an
+  update, saving a picked book, saving an edit or an update) run through
+  `on_thread` in `main.rs`. It starts a new thread for each job, inside
+  `glib::spawn_future_local`, and the result comes back to the UI thread.
+  The search asks up to seven sources at once and some are slow (the
+  Library of Congress can take half a minute). With a thread each, a slow
+  source never takes a place in GLib's shared worker pool, which the
+  covers below use.
+- Image decoding (covers, and the search results' thumbnails, which are
+  fetched and decoded in one go) uses `glib::spawn_future_local` with
+  `gio::spawn_blocking` inside it. The blocking part runs on GLib's
+  worker pool; the result comes back to the UI thread.
 - A worker that needs the database opens **its own** connection. SQLite
   connections are not shared across threads.
 - Daily backups run on a plain `std::thread`.
@@ -137,6 +158,13 @@ Shared helpers:
 - `plain_toast`: a toast that shows its text as plain text, not markup.
 - `friendly`: an error as a sentence for people ("That name is already
   taken.").
+- `on_thread`: runs one job on a new thread (named `bookshelf-network`)
+  and hands its result back through a one-shot channel
+  (`futures-channel`). It returns `None` if the thread couldn't start or
+  the job panicked; callers treat that as a failure.
+- `sources_for`: the book sources for one profile. It reads the
+  profile's email fresh each time (it may have changed in Settings) and
+  gives it to Open Library only, as contact information.
 - `display_path`: a path with the home folder shown as `~`.
 - `PageKeys`: keyboard shortcuts that belong to one page. They act only
   while that page is the one showing. They are handled before anything
@@ -145,14 +173,19 @@ Shared helpers:
 - `email_row`: the optional email field, used when creating and editing a
   profile. A visible information icon and tooltip explain that the email
   goes only to Open Library, with searches and cover downloads, so they
-  can get in touch if there is a problem.
+  can get in touch if there is a problem. No other source gets it.
 - `cover_picture`: a book's cover, or an empty tinted box when there is
   none. The image is decoded on a worker thread and fills in when ready.
   It is decoded at twice the size on screen, so it stays sharp on
   high-density displays. Covers at the shelf size (`LIST_COVER`, 104×156)
-  are kept decoded in memory; covers never change once saved.
+  are kept decoded in memory, keyed by file name. That is safe because a
+  cover file never changes: a new cover (from an edit or an update) is
+  saved under a new name.
+- `cover_file_picture`: the same, for a cover file name rather than a
+  book. The update dialog uses it to show the cover you have now.
 - `load_cover`: decodes a cover file, scaled. It refuses images over 40
-  million pixels: a small file can still decode to gigabytes.
+  million pixels: a small file can still decode to gigabytes. The edit
+  form uses it too, to preview an image you pick.
 
 The profiles page:
 
@@ -209,9 +242,12 @@ The home page (the shelves):
   books) and a toast explains.
 - `year_heading`: "2026 · 12 books" above that year's finished books.
 - `book_card`: one entry as a card: cover, title, author, a dated line and
-  a taste of what you wrote. To screen readers it is a single button named
-  by all of that in one sentence; the parts inside are hidden (the cover
-  is decoration).
+  a taste of what you wrote. If the book's details were edited, a round
+  pencil badge sits on the cover's top right corner (`pills::edited_badge`),
+  with "Edited by you", "Edited by Sam" or "Edited" as its tooltip. To
+  screen readers the card is a single button named by all of that in one
+  sentence, the editor's words included; the parts inside are hidden
+  (the cover is decoration).
 - `card_label`: a centred card line, cut short after a number of lines.
 
 ## bookshelf-app/src/editor.rs
@@ -222,8 +258,18 @@ as a finished page. Writing itself happens on the writing page.
 - `summary_page`: builds the page.
   - At the top: the cover, then title, subtitle, author and a line with
     publisher, date and page count. The text is selectable.
+  - Under those, pills: where the book came from ("From Open Library",
+    "From Inventaire", "Added by hand"), and, if its details were edited,
+    a filled pill naming who ("Edited by you", "Edited by Sam",
+    "Edited"). Then a line saying what changed and when, from the core
+    (`present::edited_line`): "You changed: publisher, ISBN · " and the
+    day, in the profile's date format.
   - "About this book": the description, in an expander, when there is
-    one.
+    one. Under it, "Description from Wikipedia (CC BY-SA)" when the core
+    says the text is Inventaire's own (`Book::description_credit`):
+    Inventaire's descriptions come from Wikipedia. The credit is not shown
+    for a description that came from another source, or that someone
+    edited.
   - "Reading dates": two date pickers. A date is saved the moment you pick
     it. You can't start after you finished, or finish before you started:
     those days are greyed out. The group's description says how many days
@@ -231,8 +277,12 @@ as a finished page. Writing itself happens on the writing page.
   - "My summary": the summary rendered from Markdown on a card. Clicking
     the card opens the writer. The Read button only shows when there is
     something to read. The Write button says "Edit" once there is text.
-  - The "⋯" menu has **Read it again** (a new entry for the same book,
-    started today) and **Remove from my shelf**.
+  - The "⋯" menu has **Edit details…** (`book_form.rs`), **Update from a
+    source…** (`update.rs`), then **Read it again** (a new entry for the
+    same book, started today) and **Remove from my shelf**.
+  - After an edit or an update, the top of the page and "About this book"
+    are redrawn from the saved book (`show_book`), and the page title
+    follows. A toast says "Details saved" or "Updated from Inventaire".
   - Remove happens at once, with a way back. The whole entry is kept in
     memory first, so the Undo button on the toast (10 seconds) can put it
     back exactly as it was.
@@ -242,6 +292,8 @@ as a finished page. Writing itself happens on the writing page.
   - When the page opens, the focus goes to the page itself, not the
     selectable title (which would show a text cursor). Arrow keys then
     scroll right away.
+- `show_book`: fills the top of the page and "About this book" for a
+  book, as seen by one profile (the viewer decides "you" or a name).
 - `refresh_preview`: redraws the summary card and the Write/Read buttons.
 - `days_text`: "Finished in 3 days", "Finished the same day".
 - `error_page`: a page saying a book couldn't be opened. The writer and
@@ -456,36 +508,92 @@ every bit of chrome disappears.
 
 ## bookshelf-app/src/search.rs
 
-The "Add a book" page: search, pick a result, choose a shelf.
+The "Add a book" page: search, pick a result, choose a shelf. When
+nothing fits, it offers the backup sources, or adding the book by hand.
 
-In the Linux app the search goes to Open Library only. (The core can ask
-other sources too; the command-line tool does.)
+The sources. The core knows seven sources to search (`Provider::ALL`).
+Open Library and Inventaire are "the usual two"; the others are backups:
+the Library of Congress, the German and French national libraries,
+Crossref and HathiTrust. A profile searches the usual two unless it has
+saved other choices (`search_sources` in the core).
 
-- `Source`: where results and their covers come from. Normally Open
-  Library; the screenshot tool swaps in made-up results. Both functions
-  run on worker threads. A cover that can't be had is simply left out:
-  it is decoration.
-- `search_page`: the page. It reads the profile's email fresh, because it
-  may have changed in Settings since the profile was loaded. The email is
-  sent only to Open Library, as contact information.
-- `search_page_from`: builds the page for a given source. Details:
-  - The search waits 400 ms after you stop typing.
-  - The network work runs on a worker thread.
-  - A counter (`generation`) makes sure only the newest search's results
-    are shown. An older search that finishes late is ignored.
-  - When the page goes, the result list is cleared. The rows' handlers
-    hold on to the list, so clearing lets everything be freed.
-- `result_row`: one result: title (with subtitle), author and year, and a
-  small cover. Screen readers skip the cover; the row says which book it
-  is.
+- `search_page`: the page for a profile, with that profile's sources
+  (`sources_for`, so the email goes to Open Library only).
+- `search_page_from`: builds the page for given sources. It returns
+  `Built` (the page, the search field and the Advanced toggle) so the
+  screenshot tool can drive it.
+- `Source`: the two functions the page calls on worker threads: `ask`
+  (one source, one query) and `thumbnail` (a result's cover). Normally
+  they go to the core's `Sources`; the screenshot tool swaps in made-up
+  ones. A cover that can't be had is simply left out: it is decoration.
+- The search waits 400 ms after you stop typing. When the field is empty,
+  or no source is picked, the page says which sources it will search
+  ("Searches Open Library and Inventaire.") or asks you to pick one.
+- The spinner in the header turns while a picked book is being saved.
+  While searching, each source shows its own progress instead.
+
+Advanced search (`advanced_panel`, `connect_advanced`):
+
+- "Search by": Anything, Title, Author or ISBN, one at a time.
+- "Sources": a card per source with a tick box and a short note from the
+  core ("US library catalogue · slow, up to 30 s · no covers"). A count
+  says how many are picked; "Use the usual two" resets the ticks. While it
+  does, `syncing` stops each tick from starting a search of its own.
+- "Search these every time": while it is ticked, the picks are saved for
+  the profile on every change (`set_search_sources`). Unticking it saves
+  the usual two. It starts ticked when the profile's saved sources aren't
+  the usual two.
+- The Advanced choices apply only while the panel is open. With it
+  closed, a search is by "Anything" over the profile's saved sources
+  (`chosen`). Opening or closing the panel searches again.
+
+Running a search (`run`, `start`, `redraw`):
+
+- Each source is asked in its own job (`on_thread`). The answers come
+  back one at a time and are recorded in the core's `Search`, which
+  merges the sources' lists. The page is redrawn after each answer.
+- A counter (`generation`) makes sure only the newest search's answers
+  count. An older search that finishes late is ignored. Leaving the page
+  bumps the counter too.
+- `redraw` rebuilds everything from the `Search` each time:
+  - a status pill per source (`pills::status_pill`): "Searching…",
+    "Found 6", "Nothing found", why it was skipped ("Needs an ISBN"), or
+    "Unavailable", with the reason as its tooltip;
+  - the results;
+  - under them, "Not the one?" with "Search the backups" and "Add the
+    book by hand";
+  - when nothing was found: "Nothing found in Open Library or
+    Inventaire", a "Search all backups" button and one button per backup,
+    then "Still nothing? Add the book by hand". If every source failed,
+    it says "Couldn't search for books" and why;
+  - when some sources failed and others answered, a note: "Inventaire
+    didn't answer, so these are from Open Library only.", with "Search
+    the backups too" (`didnt_answer`).
+- `backups_to_offer`: the backups not asked yet that can take this query.
+  HathiTrust only searches by ISBN, and the Library of Congress is left
+  out of ISBN searches (`can_try`).
+- `search_backups`: asks the backups (all of those on offer, or one) the
+  same query. It is a new search, so its answers replace the results
+  shown.
+
+Results:
+
+- `result_row`: one result: title (with subtitle), then author, year and
+  ISBN, and a small cover. A pill on the right names the source, with its
+  marker. Screen readers skip the cover; the row's description says
+  "From Open Library".
 - `load_thumbnail`, `Thumbnails`: covers are queued and at most three load
   at once (`THUMBNAIL_LOADS`), on worker threads, so the list is never
   held up. Covers for results that are gone by their turn are skipped.
-  The core also limits how many it fetches at once and keeps what it
-  fetched for the session.
+  The list is rebuilt after every answer, so covers already decoded are
+  kept until the page goes. The core also limits how many it fetches at
+  once and keeps what it fetched for the session.
 - `decode_thumbnail`: decodes a cover at twice its on-screen size, for
   high-density displays. The core has already checked that it is an image
-  of a sensible size.
+  of a sensible size. Inventaire's covers are WebP, which GTK can only
+  decode when the gdk-pixbuf WebP loader is installed (see
+  `build-and-release.md`). The test `inventaire_covers_decode_from_webp`
+  decodes a tiny WebP image; it runs only with `BOOKSHELF_GTK_TESTS=1`.
 - `pick`: you picked a result. It is saved on a worker thread with its own
   database connection (`service::save_book_from_search` also fetches the
   description and the cover). Then:
@@ -494,7 +602,91 @@ other sources too; the command-line tool does.)
   - Otherwise `ask_shelf` asks which shelf: Someday, Reading now (started
     today) or Finished (finished today). Escape adds nothing. Dates can be
     changed afterwards on the book page.
+- `add_by_hand`: opens the empty book form (`book_form.rs`). Once the book
+  is saved, `ask_shelf` asks which shelf.
 - `open_entry`: goes back to the shelves and opens the book page.
+
+## bookshelf-app/src/book_form.rs
+
+A book's details as a form, in a dialog. It has two uses:
+
+- **Edit details…** on the book page: the form is filled in from the
+  book.
+- **Add the book by hand** on the search page: the form starts empty.
+  Only the title is needed.
+
+Pieces:
+
+- `open`: builds and shows the dialog. `editor` is the profile making the
+  change; `on_saved` gets the saved book.
+  - Fields: title, subtitle, author, publisher, year, pages, ISBN, and
+    "About this book" (several lines). A detail that was edited before
+    says so in its title ("Publisher · edited").
+  - Cover: the current cover, "Choose image…" (JPEG, PNG, GIF or WebP)
+    and "No cover". A picked image is previewed first, decoded on a worker
+    thread with `load_cover`. One it can't open is refused with a
+    sentence.
+  - When editing, the line above the form says the change is for
+    everyone who uses Bookshelf on this computer: book details are shared
+    by every profile. The note below says that saving marks the book
+    "Edited by you" and each changed detail "✎ Your edit", and that
+    "Update from a source…" never ticks those for you and warns before
+    replacing one.
+  - Save (Add, for a new book): the only check made here is that pages is
+    a whole number (`pages_from`). Everything else is checked by the core.
+    Its message shows under the form, and the dialog stays open.
+- `save_book`: runs on its own thread (`on_thread`). It reads the picked
+  image file (`covers::read_image_file`), opens its own database
+  connection, and calls `edits::edit_book` (with the editor) or
+  `edits::add_book`. The core works out which details changed and marks
+  them. A book added by hand is not marked as edited; its source is
+  "Added by hand".
+- `Cover`: keep the cover, remove it, or use an image file.
+
+## bookshelf-app/src/update.rs
+
+The "Update details from a source" dialog. It looks the book up in one
+source, shows that source's details next to yours, and lets you tick the
+ones to take.
+
+- `open`: the dialog for a book. The lookup (`service::find_update`) runs
+  on its own thread with its own database connection.
+- `open_with`: the same, with any lookup function (`Finder`). The
+  screenshot tool passes a made-up one.
+- "Compare with": a chip per source. The usual two show; the backups are
+  behind "More sources". It starts on the book's own source, or Open
+  Library for a book added by hand. Picking a chip looks the book up
+  there.
+- `look_up`: shows "Looking in Inventaire…" (for the Library of Congress,
+  "It can take half a minute." is added). A counter (`generation`) drops
+  answers for an earlier chip, or that arrive after the dialog closed.
+  The answer is: no match, "Couldn't look it up", "Already up to date"
+  (nothing to offer), or the comparison.
+- `show_comparison`: a table with the columns Use, Detail, Yours now and
+  From <source>. The cover comes first (`table_order`). A row shows when
+  the source offers something different, or has the same value as yours
+  ("Same", with no tick box). The core (`edits::compare`) decides each
+  row: what is offered, what is the same, which of yours were edited, and
+  which start ticked. Only details you don't have yet start ticked;
+  edited details are never ticked for you.
+- `current_cell`: your value, or "Not set". An edited detail carries a
+  mark saying whose edit it is: "✎ Your edit", "✎ Sam's edit", or
+  "✎ Edited" once that profile is gone (`present::edit_mark`). Who edited
+  the book is worked out once, when the dialog opens.
+- `incoming_cell`: the source's value. Their cover is fetched on its own
+  thread and shown as a thumbnail.
+- `refresh_button`: runs on every tick. The button's words come from the
+  core (`present::replace_button`): "Use 3 ticked", or, when a ticked
+  detail was edited, "Replace my edit and use 3" ("Sam's edit", "the
+  edit"). The button then turns the warning colour (`warn-action`)
+  instead of the accent, and a warning shows above it
+  (`present::replace_warning` and `replace_tail`): "This replaces your
+  edit: publisher. What you wrote there will be gone, though you can
+  always edit it again."
+- `apply`: saves the ticked details on its own thread
+  (`service::apply_update`), closes the dialog and hands the saved book
+  to the book page. On failure the error shows in the dialog.
+- `detail_name`: a detail's name with a capital letter ("Year", "ISBN").
 
 ## bookshelf-app/src/settings.rs
 
@@ -574,6 +766,38 @@ Pieces:
   twice the size on screen (decoded that way to stay sharp). It still
   measures the child before placing it, because GTK expects every child
   to be measured before it is given a size.
+
+## bookshelf-app/src/pills.rs
+
+Small rounded labels for sources and edits, shared by the search page,
+the book page, the update dialog and the shelf.
+
+- `marker`: a source's small shape, from the core (`Provider::marker`): a
+  dot for Open Library, a square for Inventaire, a ring for the backups,
+  and none for a book added by hand. Screen readers skip it.
+- `source_pill`: a marker and some words ("From Open Library").
+- `edited_pill`: a filled pill with a pencil ("Edited by you").
+- `edited_badge`: the round pencil badge on a shelf card's cover. The
+  editor's words are its tooltip and its name for screen readers.
+- `status_pill`, `state_words`: one source's progress on the search page:
+  a spinner while searching, then "Found 6", "Nothing found", "Needs an
+  ISBN" or "Unavailable". An unavailable source's reason is the tooltip
+  and the description for screen readers.
+
+## bookshelf-app/src/wrap.rs
+
+A box whose children run left to right and wrap onto a new line when the
+next one would not fit, like words in a paragraph. The search page uses it
+for the source status pills and the backup buttons; the update dialog for
+the backup chips.
+
+- `wrap_box`: a box with this layout. `clear` empties it.
+- `GAP`: 8 px between children, across and down.
+- `lines`: which children go on which line. A child wider than the box
+  gets a line of its own.
+- `WrapLayout`: the GTK layout manager. It asks for height-for-width. Its
+  narrowest width is its widest child. Each child keeps its natural
+  width, cut down to the box's width if needed.
 
 ## bookshelf-app/src/date_picker.rs
 
@@ -660,9 +884,10 @@ release builds. How to run it is in `build-and-release.md`.
   Broadway display reports none, which shrinks libadwaita's clamps to
   nothing.)
 - `STEPS`: the pages shown, in order: profiles, shelf, tabs, search,
-  book, settings, dialog, add, results, writer, reader. Each is taken in
-  light and then dark, as `linux-<step>-<theme>.png`. Long pages get
-  several shots (`-1`, `-2`, …):
+  book, settings, dialog, add, results, writer, reader, advanced,
+  backups, edited, badge, edit, update. Each is taken in light and then
+  dark, as `linux-<step>-<theme>.png`. Long pages get several shots
+  (`-1`, `-2`, …):
   - **settings**: a screenful at a time, up to six.
   - **add**: empty, then with stand-in result rows.
   - **tabs**: the keyboard focus on the shelf tabs, first as pills, then
@@ -673,13 +898,27 @@ release builds. How to run it is in `build-and-release.md`.
   - **search**: the shelf's own search, which needs no network.
   - **dialog**: the "Delete this profile" dialog, to show a dialog's
     buttons.
-  - **results**: the Add a book page with made-up results and covers.
+  - **results**: the Add a book page with made-up results and covers,
+    from Open Library and Inventaire.
+  - **advanced**: Advanced search open, with three backups ticked too,
+    searching "piranesi".
+  - **backups**: a search the usual two can't help with (Inventaire
+    "fails"), so the backups are offered.
+  - **edited**: the book page after the demo book (Piranesi) has been
+    edited by Avery (`edit_piranesi`, a real edit on the demo journal),
+    so it says "Edited by you" and what changed.
+  - **badge**: the shelf again, now with the pencil badge on that book.
+  - **edit** and **update**: the Edit details form, and the Update from a
+    source dialog with every box ticked, so the warning about replacing
+    an edit shows. The update uses a made-up lookup (`demo_finder`).
 - `seed`: the demo journal. Profiles "Avery" and "Sam", and Avery's nine
   books from the Mac app's demo journal
   (`apple/BookshelfKit/Sources/BookshelfKit/DemoJournal.swift`), each with
   a plain-coloured cover, as a download would leave it.
-- `demo_search`: made-up search results with plain-coloured covers,
-  except the last, which shows the empty cover box.
+- `demo_search`, `demo_answer`: made-up answers per source, with
+  plain-coloured covers (a few results have none, to show the empty cover
+  box). HathiTrust always says it needs an ISBN.
+- `demo_page`: the Add a book page on those made-up answers.
 - `stand_in_results`: rows that stand in for real results on the "add"
   shot.
 - `snap`: the window as a PNG, cropped to its content (no shadow).
@@ -722,6 +961,14 @@ Sections, top to bottom:
 - **Switches**, the **writing page** (iA Writer fonts, accent caret, soft
   selection), the **settings** swatches, the **calendar** popover and the
   **reading view**.
+- **Sources and edits**: the source pills and their markers, the shelf's
+  edited badge, the "edited" and Wikipedia lines on the book page, the
+  search page's panels, chips and source cards, link-style buttons
+  (`text-link`), the book form, and the update dialog's table and
+  warning. `warn-action` is the warning-coloured button the update dialog
+  uses when it would replace an edit. Note that `.panel-heading` ("Nothing
+  found in …") names the serif itself, so it does not follow the heading
+  font setting.
 
 ## bookshelf-app/src/palette-light.css and palette-dark.css
 
@@ -760,9 +1007,11 @@ It is not part of the app people install.
   - `fetch-covers`: downloads any missing covers;
   - `import <dir>`: imports the old Rails app's CSV export. Only in a
     build with `--features rails-import`; meant for an empty data folder.
-- `search`: unlike the Linux app, this asks all the "usual" sources
-  together (`Provider::usual`). A source that fails is named on stderr;
-  the others' results still print.
+- `search`: asks the usual two sources (`Provider::usual`), by
+  "Anything", and waits for both (`Sources::search`). Unlike the Linux
+  app, it ignores a profile's saved sources and never asks the backups.
+  A source that fails is named on stderr; the others' results still
+  print. If every source fails, the command fails.
 - When adding a book, the user's email (if any) is sent to Open Library
   only, as contact information.
 - `find_user`: users are found by name, ignoring case.
