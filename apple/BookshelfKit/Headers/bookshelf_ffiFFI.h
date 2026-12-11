@@ -331,7 +331,7 @@ uint64_t uniffi_bookshelf_ffi_fn_constructor_journal_open_default(RustBuffer cha
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_ADD_BOOK
 #define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_ADD_BOOK
-RustBuffer uniffi_bookshelf_ffi_fn_method_journal_add_book(uint64_t ptr, RustBuffer edit, RustCallStatus *_Nonnull out_status
+RustBuffer uniffi_bookshelf_ffi_fn_method_journal_add_book(uint64_t ptr, RustBuffer user_id, RustBuffer edit, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_ADD_TO_SHELF
@@ -357,6 +357,11 @@ RustBuffer uniffi_bookshelf_ffi_fn_method_journal_backup_status(uint64_t ptr, Ru
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_BOOK
 #define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_BOOK
 RustBuffer uniffi_bookshelf_ffi_fn_method_journal_book(uint64_t ptr, RustBuffer book_id, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_BOOK_HISTORY
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_BOOK_HISTORY
+RustBuffer uniffi_bookshelf_ffi_fn_method_journal_book_history(uint64_t ptr, RustBuffer user_id, RustBuffer book_id, RustBuffer date_format, int32_t utc_offset_minutes, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_METHOD_JOURNAL_CHANGE_TOKEN
@@ -603,7 +608,7 @@ RustBuffer uniffi_bookshelf_ffi_fn_func_edited_pill(RustBuffer book, RustBuffer 
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_REPLACE_BUTTON
 #define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_REPLACE_BUTTON
-RustBuffer uniffi_bookshelf_ffi_fn_func_replace_button(RustBuffer who, uint32_t ticked, uint32_t replaced, RustCallStatus *_Nonnull out_status
+RustBuffer uniffi_bookshelf_ffi_fn_func_replace_button(RustBuffer who, uint32_t ticked, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_REPLACE_TAIL
@@ -613,7 +618,7 @@ RustBuffer uniffi_bookshelf_ffi_fn_func_replace_tail(RustBuffer who, RustCallSta
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_REPLACE_WARNING
 #define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_REPLACE_WARNING
-RustBuffer uniffi_bookshelf_ffi_fn_func_replace_warning(RustBuffer who, RustBuffer names, RustCallStatus *_Nonnull out_status
+RustBuffer uniffi_bookshelf_ffi_fn_func_replace_warning(RustBuffer edits, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_FN_FUNC_MANUAL
@@ -1209,6 +1214,12 @@ uint16_t uniffi_bookshelf_ffi_checksum_method_journal_backup_status(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_JOURNAL_BOOK
 #define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_JOURNAL_BOOK
 uint16_t uniffi_bookshelf_ffi_checksum_method_journal_book(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_JOURNAL_BOOK_HISTORY
+#define UNIFFI_FFIDEF_UNIFFI_BOOKSHELF_FFI_CHECKSUM_METHOD_JOURNAL_BOOK_HISTORY
+uint16_t uniffi_bookshelf_ffi_checksum_method_journal_book_history(void
     
 );
 #endif

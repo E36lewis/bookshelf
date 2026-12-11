@@ -1148,12 +1148,14 @@ fn a_source_match_ticks_gaps_and_applies_only_what_was_picked() {
         ..Default::default()
     };
     let stored = bookshelf_core::models::get_book(&f.journal.conn(), &book.id).unwrap();
-    let fields = bookshelf_core::edits::compare(&stored, &candidate);
+    let sam = f.journal.create_profile("Sam".into(), None).unwrap();
+    let fields =
+        bookshelf_core::edits::compare_for(&f.journal.conn(), &stored, &candidate, &sam.id)
+            .unwrap();
     let matched = Arc::new(SourceMatch::new(
         book.id.clone(),
         candidate,
         fields,
-        Some(bookshelf_core::models::Editor::Named("Sam".into())),
         &f.journal.paths,
     ));
 
@@ -1167,9 +1169,12 @@ fn a_source_match_ticks_gaps_and_applies_only_what_was_picked() {
     let year = row(BookField::PublishedDate);
     assert!(year.offered && year.edited && !year.ticked);
     assert_eq!(
-        shown.editor,
-        Some(crate::books::EditedBy::Named { name: "Sam".into() })
+        year.editor,
+        Some(crate::books::EditedBy::Named {
+            name: f.user.name.clone()
+        })
     );
+    assert_eq!(row(BookField::Subtitle).editor, None);
     assert!(row(BookField::PageCount).offered && !row(BookField::PageCount).ticked);
 
     let picked = vec![BookField::Subtitle, BookField::PublishedDate];
@@ -1364,7 +1369,7 @@ fn a_book_added_by_hand() {
             bytes: png(180, 270),
         },
     };
-    let book = f.journal.add_book(edit.clone()).unwrap();
+    let book = f.journal.add_book(user.clone(), edit.clone()).unwrap();
     assert_eq!(book.source, BookSource::AddedByHand);
     assert!(!book.is_edited && book.edited_fields.is_empty());
     assert!(book.cover_path.is_some());
@@ -1378,7 +1383,15 @@ fn a_book_added_by_hand() {
         title: " ".into(),
         ..edit.clone()
     };
-    assert!(is_invalid(&f.journal.add_book(blank).unwrap_err()));
+    assert!(is_invalid(
+        &f.journal.add_book(user.clone(), blank).unwrap_err()
+    ));
+    let history = f
+        .journal
+        .book_history(user.clone(), book.id.clone(), DateFormat::Long, 0)
+        .unwrap();
+    assert_eq!(history.len(), 1);
+    assert_eq!(history[0].text, "You added this book by hand");
     let fake = SearchResult {
         source: BookSource::AddedByHand,
         ..offline_book("x", "X")
@@ -1408,7 +1421,13 @@ fn another_profiles_edit_names_them_until_they_are_gone() {
         .journal
         .edit_book(sam.id.clone(), book.id.clone(), edit)
         .unwrap();
-    assert_eq!(edited.edited_by.as_deref(), Some(sam.id.as_str()));
+    assert_eq!(
+        edited.editors,
+        [BookEditor {
+            user_id: Some(sam.id.clone()),
+            name: Some("Sam".into())
+        }]
+    );
 
     let seen = f.journal.entry(summary.clone()).unwrap().book;
     let me = f.user.id.clone();
@@ -1432,7 +1451,13 @@ fn another_profiles_edit_names_them_until_they_are_gone() {
     let card = entries(&f.shelf(Shelf::Reading))[0].clone();
     assert_eq!(card.edited_words.as_deref(), Some("Edited"));
     let orphan = f.journal.entry(summary).unwrap().book;
-    assert_eq!(orphan.edited_by, None);
+    assert_eq!(
+        orphan.editors,
+        [BookEditor {
+            user_id: None,
+            name: None
+        }]
+    );
     assert_eq!(
         edited_pill(orphan.clone(), me.clone()).as_deref(),
         Some("Edited")
@@ -1441,4 +1466,71 @@ fn another_profiles_edit_names_them_until_they_are_gone() {
         .unwrap()
         .unwrap();
     assert!(line.starts_with("Changed: publisher · "), "{line}");
+}
+
+#[test]
+fn two_editors_make_multiple_editors_and_a_history() {
+    let f = fixture();
+    let summary = f.add("/works/OL1W", "Dune", Shelf::Reading);
+    let book = f.journal.entry(summary.clone()).unwrap().book;
+    let me = f.user.id.clone();
+    let sam = f.journal.create_profile("Sam".into(), None).unwrap();
+
+    let mut edit = form(&book);
+    edit.title = "Dune (1965)".into();
+    let book = f
+        .journal
+        .edit_book(me.clone(), book.id.clone(), edit)
+        .unwrap();
+    let mut edit = form(&book);
+    edit.publisher = Some("Ace".into());
+    let book = f
+        .journal
+        .edit_book(sam.id.clone(), book.id.clone(), edit)
+        .unwrap();
+
+    assert_eq!(book.editors.len(), 2);
+    assert_eq!(
+        edited_pill(book.clone(), me.clone()).as_deref(),
+        Some("Multiple editors")
+    );
+    let line = edited_line(book.clone(), me.clone(), DateFormat::Long, 0)
+        .unwrap()
+        .unwrap();
+    assert!(
+        line.starts_with("Sam and you changed: title, publisher · "),
+        "{line}"
+    );
+    let card = entries(&f.shelf(Shelf::Reading))[0].clone();
+    assert_eq!(card.edited_words.as_deref(), Some("Multiple editors"));
+
+    let history = f
+        .journal
+        .book_history(me.clone(), book.id.clone(), DateFormat::Long, 0)
+        .unwrap();
+    let texts: Vec<&str> = history.iter().map(|h| h.text.as_str()).collect();
+    assert_eq!(texts, ["Sam changed publisher", "You changed title"]);
+    assert!(history[0].at_ms >= history[1].at_ms);
+
+    assert_eq!(
+        replace_warning(vec![
+            ReplacedEdit {
+                name: "Title".into(),
+                who: EditedBy::You
+            },
+            ReplacedEdit {
+                name: "Publisher".into(),
+                who: EditedBy::Named { name: "Sam".into() }
+            },
+        ])
+        .as_deref(),
+        Some("This replaces 2 edits by you and Sam: Title, Publisher.")
+    );
+    assert_eq!(
+        replace_button(
+            vec![EditedBy::You, EditedBy::Named { name: "Sam".into() }],
+            3
+        ),
+        "Replace 2 edits and use 3"
+    );
 }

@@ -986,10 +986,11 @@ fn book_card(
     let picture = cover_picture(ctx, &item.book, width, height);
     picture.set_halign(gtk::Align::Fill);
     picture.set_valign(gtk::Align::Fill);
-    let edited = bookshelf_core::models::book_editor(&ctx.conn, &item.book, &item.summary.user_id)
-        .ok()
-        .flatten()
-        .map(|who| who.pill());
+    let edited =
+        bookshelf_core::history::book_editors(&ctx.conn, &item.book, &item.summary.user_id)
+            .ok()
+            .flatten()
+            .map(|who| who.pill());
     let framed = gtk::Overlay::builder().child(&picture).build();
     if let Some(words) = &edited {
         framed.add_overlay(&pills::edited_badge(words));

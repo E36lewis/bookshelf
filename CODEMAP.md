@@ -85,8 +85,8 @@ Rules that cut across files:
 | File | What it does |
 |---|---|
 | `lib.rs` | module list; re-exports `rusqlite`, `Error`, `Result` |
-| `db.rs` | open DB, `MIGRATIONS` (users, user_settings, books, summaries, app_settings; #6 `books.edited_fields`/`edited_at`; #7 `user_settings.search_sources`; #8 `books.edited_by` (profile id); #9 `books.description_from` (provider the description came from, NULL = the book's own), WAL checkpoint on quit |
-| `models.rs` | `Provider` (books.provider: 0 Open Library, 1 Inventaire, 2 Added by hand, 3 LoC, 4 DNB, 5 BnF, 6 Crossref, 7 HathiTrust; unknown reads as 0; pill/note/marker/usual), search sources setting, `User`, `UserSettings`, `NewBook` (search hit), `Book` (`edited_by`, `description_from`, `description_credit` = Wikipedia credit only for Inventaire text not edited), `BookUpdate`, `Summary`, `Milestone`; `Editor` (You/Named/Someone, `pill`) + `book_editor`; `delete_user` clears `edited_by`; all CRUD queries; email validation |
+| `db.rs` | open DB, `MIGRATIONS` (users, user_settings, books, summaries, app_settings; #6 `books.edited_fields`/`edited_at`; #7 `user_settings.search_sources`; #8 `books.edited_by` (dropped by #10); #9 `books.description_from` (provider the description came from, NULL = the book's own); #10 `book_changes` (edit history: book, profile, kind, source, fields, time; seeded from old edits), WAL checkpoint on quit |
+| `models.rs` | `Provider` (books.provider: 0 Open Library, 1 Inventaire, 2 Added by hand, 3 LoC, 4 DNB, 5 BnF, 6 Crossref, 7 HathiTrust; unknown reads as 0; pill/note/marker/usual), search sources setting, `User`, `UserSettings`, `NewBook` (search hit), `Book` (`description_from`, `description_credit` = Wikipedia credit only for Inventaire text not edited), `BookUpdate`, `Summary`, `Milestone`; `Editor` (You/Named/Someone) and `Editors` (One/Many; `pill`: "Edited by …" or "Multiple editors"); `delete_user` blanks the profile in `book_changes`; all CRUD queries; email validation |
 | `error.rs` | `Error`; `user_message()` sentences; network errors that name the service without leaking the URL |
 | `paths.rs` | `AppPaths`, per-OS data dir (Linux `~/.local/share/bookshelf`), `BOOKSHELF_DIR` override, preview channel, dir made 0700 |
 | `openlibrary.rs` | Open Library client: search (`SEARCH_FIELDS` with editions), work/edition details, covers, `with_contact` (email in UA, OL hosts only) |
@@ -102,8 +102,9 @@ Rules that cut across files:
 | `thumbnails.rs` | search-list cover thumbnails cached in memory by URL, few downloads at a time |
 | `covers.rs` | cover files: download, replace, user-picked (≤20 MB, ≤40 MP), header-sniffed type, atomic `.part` write |
 | `service.rs` | the "jobs": fetch details, save a book from search, cover download/backfill, find/apply update. Network steps never touch the DB |
-| `edits.rs` | #43 hand edits: `BookField`, edited-field set, `edit_book`/`save_edit` (take the editing profile id), `add_book` (by hand), `compare` with a source match, `apply_match` with picked fields, ISBN helpers |
-| `present.rs` | home shelves: dated lines, excerpts, year headings, counts, shelf search; `edited_line` ("You/Sam changed: … · day"); update-sheet words `edit_mark`/`replace_warning`/`replace_button`/`replace_tail` (whose edit: you, Sam, or unknown) |
+| `edits.rs` | #43 hand edits: `BookField`, edited-field set, `edit_book`/`save_edit`/`add_book`/`apply_match` (all take the profile id and write a `book_changes` row), `compare`/`compare_for` with a source match (each row names its own editor), ISBN helpers |
+| `history.rs` | book edit history (`book_changes`): `record`, `changes` (newest first), `latest_for` a field, `Names` (profile id → You/Sam/Someone for a viewer), `current_editor_ids`, `book_editors` (One/Many for the pill), `book_history` |
+| `present.rs` | home shelves: dated lines, excerpts, year headings, counts, shelf search; `edited_line` ("You/Sam/Sam and you changed: … · day"); history lines `change_line`/`change_day`; update-sheet words `edit_mark`/`replace_warning`/`replace_button`/`replace_tail` (per ticked edit: you, Sam, someone, or several people) |
 | `render.rs` | Markdown → neutral block model (all apps); never interprets HTML |
 | `text/edit.rs` | formatting-bar edits (bold, heading, …) as one replacement |
 | `text/lists.rs` | list keys: Enter continues, Tab/Shift+Tab nest |

@@ -606,7 +606,7 @@ fileprivate struct FfiConverterData: FfiConverterRustBuffer {
 
 public protocol JournalProtocol: AnyObject, Sendable {
     
-    func addBook(edit: BookEdit) throws  -> BookInfo
+    func addBook(userId: String, edit: BookEdit) throws  -> BookInfo
     
     func addToShelf(userId: String, bookId: String, shelf: Shelf) throws  -> String
     
@@ -617,6 +617,8 @@ public protocol JournalProtocol: AnyObject, Sendable {
     func backupStatus() throws  -> BackupStatus
     
     func book(bookId: String) throws  -> BookInfo
+    
+    func bookHistory(userId: String, bookId: String, dateFormat: DateFormat, utcOffsetMinutes: Int32) throws  -> [HistoryLine]
     
     func changeToken() throws  -> UInt64
     
@@ -748,10 +750,11 @@ public static func openDefault(channel: Channel)throws  -> Journal  {
     
 
     
-open func addBook(edit: BookEdit)throws  -> BookInfo  {
+open func addBook(userId: String, edit: BookEdit)throws  -> BookInfo  {
     return try  FfiConverterTypeBookInfo_lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
     uniffi_bookshelf_ffi_fn_method_journal_add_book(
             self.uniffiCloneHandle(),
+        FfiConverterString.lower(userId),
         FfiConverterTypeBookEdit_lower(edit),$0
     )
 })
@@ -800,6 +803,18 @@ open func book(bookId: String)throws  -> BookInfo  {
     uniffi_bookshelf_ffi_fn_method_journal_book(
             self.uniffiCloneHandle(),
         FfiConverterString.lower(bookId),$0
+    )
+})
+}
+    
+open func bookHistory(userId: String, bookId: String, dateFormat: DateFormat, utcOffsetMinutes: Int32)throws  -> [HistoryLine]  {
+    return try  FfiConverterSequenceTypeHistoryLine.lift(try rustCallWithError(FfiConverterTypeCoreError_lift) {
+    uniffi_bookshelf_ffi_fn_method_journal_book_history(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(userId),
+        FfiConverterString.lower(bookId),
+        FfiConverterTypeDateFormat_lower(dateFormat),
+        FfiConverterInt32.lower(utcOffsetMinutes),$0
     )
 })
 }
@@ -1745,18 +1760,16 @@ public struct BookComparison: Equatable, Hashable {
     public var fields: [FieldComparison]
     public var hasChanges: Bool
     public var incomingCoverThumbnailUrl: String?
-    public var editor: EditedBy?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(bookId: String, source: BookSource, foundTitle: String, fields: [FieldComparison], hasChanges: Bool, incomingCoverThumbnailUrl: String?, editor: EditedBy? = nil) {
+    public init(bookId: String, source: BookSource, foundTitle: String, fields: [FieldComparison], hasChanges: Bool, incomingCoverThumbnailUrl: String?) {
         self.bookId = bookId
         self.source = source
         self.foundTitle = foundTitle
         self.fields = fields
         self.hasChanges = hasChanges
         self.incomingCoverThumbnailUrl = incomingCoverThumbnailUrl
-        self.editor = editor
     }
 
     
@@ -1780,8 +1793,7 @@ public struct FfiConverterTypeBookComparison: FfiConverterRustBuffer {
                 foundTitle: FfiConverterString.read(from: &buf), 
                 fields: FfiConverterSequenceTypeFieldComparison.read(from: &buf), 
                 hasChanges: FfiConverterBool.read(from: &buf), 
-                incomingCoverThumbnailUrl: FfiConverterOptionString.read(from: &buf), 
-                editor: FfiConverterOptionTypeEditedBy.read(from: &buf)
+                incomingCoverThumbnailUrl: FfiConverterOptionString.read(from: &buf)
         )
     }
 
@@ -1792,7 +1804,6 @@ public struct FfiConverterTypeBookComparison: FfiConverterRustBuffer {
         FfiConverterSequenceTypeFieldComparison.write(value.fields, into: &buf)
         FfiConverterBool.write(value.hasChanges, into: &buf)
         FfiConverterOptionString.write(value.incomingCoverThumbnailUrl, into: &buf)
-        FfiConverterOptionTypeEditedBy.write(value.editor, into: &buf)
     }
 }
 
@@ -1894,6 +1905,60 @@ public func FfiConverterTypeBookEdit_lower(_ value: BookEdit) -> RustBuffer {
 }
 
 
+public struct BookEditor: Equatable, Hashable {
+    public var userId: String?
+    public var name: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(userId: String?, name: String?) {
+        self.userId = userId
+        self.name = name
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension BookEditor: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeBookEditor: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> BookEditor {
+        return
+            try BookEditor(
+                userId: FfiConverterOptionString.read(from: &buf), 
+                name: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: BookEditor, into buf: inout [UInt8]) {
+        FfiConverterOptionString.write(value.userId, into: &buf)
+        FfiConverterOptionString.write(value.name, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeBookEditor_lift(_ buf: RustBuffer) throws -> BookEditor {
+    return try FfiConverterTypeBookEditor.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeBookEditor_lower(_ value: BookEditor) -> RustBuffer {
+    return FfiConverterTypeBookEditor.lower(value)
+}
+
+
 public struct BookInfo: Equatable, Hashable {
     public var id: String
     public var title: String
@@ -1909,13 +1974,12 @@ public struct BookInfo: Equatable, Hashable {
     public var isEdited: Bool
     public var editedFields: [BookField]
     public var editedAtMs: Int64?
-    public var editedBy: String?
-    public var editedByName: String?
+    public var editors: [BookEditor]
     public var descriptionCredit: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(id: String, title: String, subtitle: String?, author: String?, isbn: String?, publisher: String?, description: String?, publishedDate: String?, pageCount: Int64?, coverPath: String?, source: BookSource, isEdited: Bool, editedFields: [BookField], editedAtMs: Int64?, editedBy: String?, editedByName: String?, descriptionCredit: String?) {
+    public init(id: String, title: String, subtitle: String?, author: String?, isbn: String?, publisher: String?, description: String?, publishedDate: String?, pageCount: Int64?, coverPath: String?, source: BookSource, isEdited: Bool, editedFields: [BookField], editedAtMs: Int64?, editors: [BookEditor], descriptionCredit: String?) {
         self.id = id
         self.title = title
         self.subtitle = subtitle
@@ -1930,8 +1994,7 @@ public struct BookInfo: Equatable, Hashable {
         self.isEdited = isEdited
         self.editedFields = editedFields
         self.editedAtMs = editedAtMs
-        self.editedBy = editedBy
-        self.editedByName = editedByName
+        self.editors = editors
         self.descriptionCredit = descriptionCredit
     }
 
@@ -1965,8 +2028,7 @@ public struct FfiConverterTypeBookInfo: FfiConverterRustBuffer {
                 isEdited: FfiConverterBool.read(from: &buf), 
                 editedFields: FfiConverterSequenceTypeBookField.read(from: &buf), 
                 editedAtMs: FfiConverterOptionInt64.read(from: &buf), 
-                editedBy: FfiConverterOptionString.read(from: &buf), 
-                editedByName: FfiConverterOptionString.read(from: &buf), 
+                editors: FfiConverterSequenceTypeBookEditor.read(from: &buf), 
                 descriptionCredit: FfiConverterOptionString.read(from: &buf)
         )
     }
@@ -1986,8 +2048,7 @@ public struct FfiConverterTypeBookInfo: FfiConverterRustBuffer {
         FfiConverterBool.write(value.isEdited, into: &buf)
         FfiConverterSequenceTypeBookField.write(value.editedFields, into: &buf)
         FfiConverterOptionInt64.write(value.editedAtMs, into: &buf)
-        FfiConverterOptionString.write(value.editedBy, into: &buf)
-        FfiConverterOptionString.write(value.editedByName, into: &buf)
+        FfiConverterSequenceTypeBookEditor.write(value.editors, into: &buf)
         FfiConverterOptionString.write(value.descriptionCredit, into: &buf)
     }
 }
@@ -2214,10 +2275,11 @@ public struct FieldComparison: Equatable, Hashable {
     public var offered: Bool
     public var edited: Bool
     public var ticked: Bool
+    public var editor: EditedBy?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(field: BookField, current: String?, incoming: String?, same: Bool, offered: Bool, edited: Bool, ticked: Bool) {
+    public init(field: BookField, current: String?, incoming: String?, same: Bool, offered: Bool, edited: Bool, ticked: Bool, editor: EditedBy? = nil) {
         self.field = field
         self.current = current
         self.incoming = incoming
@@ -2225,6 +2287,7 @@ public struct FieldComparison: Equatable, Hashable {
         self.offered = offered
         self.edited = edited
         self.ticked = ticked
+        self.editor = editor
     }
 
     
@@ -2249,7 +2312,8 @@ public struct FfiConverterTypeFieldComparison: FfiConverterRustBuffer {
                 same: FfiConverterBool.read(from: &buf), 
                 offered: FfiConverterBool.read(from: &buf), 
                 edited: FfiConverterBool.read(from: &buf), 
-                ticked: FfiConverterBool.read(from: &buf)
+                ticked: FfiConverterBool.read(from: &buf), 
+                editor: FfiConverterOptionTypeEditedBy.read(from: &buf)
         )
     }
 
@@ -2261,6 +2325,7 @@ public struct FfiConverterTypeFieldComparison: FfiConverterRustBuffer {
         FfiConverterBool.write(value.offered, into: &buf)
         FfiConverterBool.write(value.edited, into: &buf)
         FfiConverterBool.write(value.ticked, into: &buf)
+        FfiConverterOptionTypeEditedBy.write(value.editor, into: &buf)
     }
 }
 
@@ -2277,6 +2342,64 @@ public func FfiConverterTypeFieldComparison_lift(_ buf: RustBuffer) throws -> Fi
 #endif
 public func FfiConverterTypeFieldComparison_lower(_ value: FieldComparison) -> RustBuffer {
     return FfiConverterTypeFieldComparison.lower(value)
+}
+
+
+public struct HistoryLine: Equatable, Hashable {
+    public var text: String
+    public var day: String
+    public var atMs: Int64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(text: String, day: String, atMs: Int64) {
+        self.text = text
+        self.day = day
+        self.atMs = atMs
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension HistoryLine: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeHistoryLine: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> HistoryLine {
+        return
+            try HistoryLine(
+                text: FfiConverterString.read(from: &buf), 
+                day: FfiConverterString.read(from: &buf), 
+                atMs: FfiConverterInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: HistoryLine, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.text, into: &buf)
+        FfiConverterString.write(value.day, into: &buf)
+        FfiConverterInt64.write(value.atMs, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeHistoryLine_lift(_ buf: RustBuffer) throws -> HistoryLine {
+    return try FfiConverterTypeHistoryLine.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeHistoryLine_lower(_ value: HistoryLine) -> RustBuffer {
+    return FfiConverterTypeHistoryLine.lower(value)
 }
 
 
@@ -2723,6 +2846,60 @@ public func FfiConverterTypeProfileSettings_lift(_ buf: RustBuffer) throws -> Pr
 #endif
 public func FfiConverterTypeProfileSettings_lower(_ value: ProfileSettings) -> RustBuffer {
     return FfiConverterTypeProfileSettings.lower(value)
+}
+
+
+public struct ReplacedEdit: Equatable, Hashable {
+    public var name: String
+    public var who: EditedBy
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(name: String, who: EditedBy) {
+        self.name = name
+        self.who = who
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ReplacedEdit: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeReplacedEdit: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ReplacedEdit {
+        return
+            try ReplacedEdit(
+                name: FfiConverterString.read(from: &buf), 
+                who: FfiConverterTypeEditedBy.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ReplacedEdit, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.name, into: &buf)
+        FfiConverterTypeEditedBy.write(value.who, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeReplacedEdit_lift(_ buf: RustBuffer) throws -> ReplacedEdit {
+    return try FfiConverterTypeReplacedEdit.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeReplacedEdit_lower(_ value: ReplacedEdit) -> RustBuffer {
+    return FfiConverterTypeReplacedEdit.lower(value)
 }
 
 
@@ -6214,6 +6391,31 @@ fileprivate struct FfiConverterSequenceTypeAccent: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeBookEditor: FfiConverterRustBuffer {
+    typealias SwiftType = [BookEditor]
+
+    public static func write(_ value: [BookEditor], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeBookEditor.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [BookEditor] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [BookEditor]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeBookEditor.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeFieldComparison: FfiConverterRustBuffer {
     typealias SwiftType = [FieldComparison]
 
@@ -6231,6 +6433,31 @@ fileprivate struct FfiConverterSequenceTypeFieldComparison: FfiConverterRustBuff
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeFieldComparison.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeHistoryLine: FfiConverterRustBuffer {
+    typealias SwiftType = [HistoryLine]
+
+    public static func write(_ value: [HistoryLine], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeHistoryLine.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [HistoryLine] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [HistoryLine]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeHistoryLine.read(from: &buf))
         }
         return seq
     }
@@ -6306,6 +6533,31 @@ fileprivate struct FfiConverterSequenceTypeProfile: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeProfile.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeReplacedEdit: FfiConverterRustBuffer {
+    typealias SwiftType = [ReplacedEdit]
+
+    public static func write(_ value: [ReplacedEdit], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeReplacedEdit.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ReplacedEdit] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ReplacedEdit]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeReplacedEdit.read(from: &buf))
         }
         return seq
     }
@@ -6589,6 +6841,31 @@ fileprivate struct FfiConverterSequenceTypeBookSource: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeEditedBy: FfiConverterRustBuffer {
+    typealias SwiftType = [EditedBy]
+
+    public static func write(_ value: [EditedBy], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeEditedBy.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [EditedBy] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [EditedBy]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeEditedBy.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeRunStyle: FfiConverterRustBuffer {
     typealias SwiftType = [RunStyle]
 
@@ -6730,27 +7007,25 @@ public func editedPill(book: BookInfo, viewerUserId: String) -> String?  {
     )
 })
 }
-public func replaceButton(who: EditedBy, ticked: UInt32, replaced: UInt32) -> String  {
+public func replaceButton(who: [EditedBy], ticked: UInt32) -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_replace_button(
-        FfiConverterTypeEditedBy_lower(who),
-        FfiConverterUInt32.lower(ticked),
-        FfiConverterUInt32.lower(replaced),$0
+        FfiConverterSequenceTypeEditedBy.lower(who),
+        FfiConverterUInt32.lower(ticked),$0
     )
 })
 }
-public func replaceTail(who: EditedBy) -> String  {
+public func replaceTail(who: [EditedBy]) -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_replace_tail(
-        FfiConverterTypeEditedBy_lower(who),$0
+        FfiConverterSequenceTypeEditedBy.lower(who),$0
     )
 })
 }
-public func replaceWarning(who: EditedBy, names: [String]) -> String?  {
+public func replaceWarning(edits: [ReplacedEdit]) -> String?  {
     return try!  FfiConverterOptionString.lift(try! rustCall() {
     uniffi_bookshelf_ffi_fn_func_replace_warning(
-        FfiConverterTypeEditedBy_lower(who),
-        FfiConverterSequenceString.lower(names),$0
+        FfiConverterSequenceTypeReplacedEdit.lower(edits),$0
     )
 })
 }
@@ -6917,13 +7192,13 @@ private let initializationResult: InitializationResult = {
     if (uniffi_bookshelf_ffi_checksum_func_edited_pill() != 12744) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_replace_button() != 41972) {
+    if (uniffi_bookshelf_ffi_checksum_func_replace_button() != 22368) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_replace_tail() != 60140) {
+    if (uniffi_bookshelf_ffi_checksum_func_replace_tail() != 11860) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_func_replace_warning() != 61481) {
+    if (uniffi_bookshelf_ffi_checksum_func_replace_warning() != 22625) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_bookshelf_ffi_checksum_func_manual() != 49124) {
@@ -6989,7 +7264,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_bookshelf_ffi_checksum_method_sourcematch_edits_among() != 31540) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_bookshelf_ffi_checksum_method_journal_add_book() != 50170) {
+    if (uniffi_bookshelf_ffi_checksum_method_journal_add_book() != 6688) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_bookshelf_ffi_checksum_method_journal_add_to_shelf() != 16725) {
@@ -7005,6 +7280,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_bookshelf_ffi_checksum_method_journal_book() != 25517) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_bookshelf_ffi_checksum_method_journal_book_history() != 35817) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_bookshelf_ffi_checksum_method_journal_change_token() != 6378) {

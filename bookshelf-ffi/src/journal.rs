@@ -5,15 +5,16 @@ use bookshelf_core::models::{self, SummaryInput};
 use bookshelf_core::paths::{self, AppPaths};
 use bookshelf_core::rusqlite::Connection;
 use bookshelf_core::sources::{Search, Sources};
-use bookshelf_core::{backup, covers, db, edits, export, present, service, writer};
+use bookshelf_core::{backup, covers, db, edits, export, history, present, service, writer};
 use chrono::NaiveDate;
 
 use crate::books::{
-    self, BookEdit, BookField, BookSearch, BookSource, SearchBy, SearchHandle, SourceMatch,
+    self, BookEdit, BookField, BookSearch, BookSource, HistoryLine, SearchBy, SearchHandle,
+    SourceMatch,
 };
 use crate::types::{
-    count, invalid, path_string, BackupStatus, BookInfo, Channel, EntryDetail, ExportResult,
-    Profile, ProfileSettings, SaveResult, SearchResult, Shelf, ShelfView,
+    count, invalid, path_string, BackupStatus, BookInfo, Channel, DateFormat, EntryDetail,
+    ExportResult, Profile, ProfileSettings, SaveResult, SearchResult, Shelf, ShelfView,
 };
 use crate::{validate, Result};
 
@@ -152,7 +153,7 @@ impl Journal {
             let entries = models::list_summaries(&conn, &user_id, shelf.into())?;
             let mut edited_words = std::collections::HashMap::new();
             for entry in &entries {
-                if let Some(who) = models::book_editor(&conn, &entry.book, &user_id)? {
+                if let Some(who) = history::book_editors(&conn, &entry.book, &user_id)? {
                     edited_words.insert(entry.book.id.clone(), who.pill());
                 }
             }
@@ -383,10 +384,12 @@ impl Journal {
         BookInfo::load(&self.conn(), book, &self.paths)
     }
 
-    pub fn add_book(&self, edit: BookEdit) -> Result<BookInfo> {
+    pub fn add_book(&self, user_id: String, edit: BookEdit) -> Result<BookInfo> {
+        validate::id(&user_id)?;
         let edit = edit.into_core()?;
         let (book_id, cover) = edits::prepare_new_book(&self.paths, &edit)?;
-        let book = edits::save_new_book(&self.conn(), &self.paths, &book_id, &edit, cover)?;
+        let book =
+            edits::save_new_book(&self.conn(), &self.paths, &user_id, &book_id, &edit, cover)?;
         BookInfo::load(&self.conn(), book, &self.paths)
     }
 
@@ -403,13 +406,11 @@ impl Journal {
         let Some(candidate) = sources.best_match(source.into(), &book)? else {
             return Ok(None);
         };
-        let fields = edits::compare(&book, &candidate);
-        let editor = models::book_editor(&self.conn(), &book, &user_id)?;
+        let fields = edits::compare_for(&self.conn(), &book, &candidate, &user_id)?;
         Ok(Some(Arc::new(SourceMatch::new(
             book_id,
             candidate,
             fields,
-            editor,
             &self.paths,
         ))))
     }
@@ -429,6 +430,7 @@ impl Journal {
         let applied = edits::apply_match(
             &self.conn(),
             &self.paths,
+            &user_id,
             book_id,
             candidate,
             &fields,
@@ -438,6 +440,27 @@ impl Journal {
             covers::remove(&self.paths, file);
         }
         BookInfo::load(&self.conn(), applied?, &self.paths)
+    }
+
+    pub fn book_history(
+        &self,
+        user_id: String,
+        book_id: String,
+        date_format: DateFormat,
+        utc_offset_minutes: i32,
+    ) -> Result<Vec<HistoryLine>> {
+        validate::id(&user_id)?;
+        validate::id(&book_id)?;
+        let tz = validate::utc_offset(utc_offset_minutes)?;
+        let entries = history::book_history(&self.conn(), &book_id, &user_id)?;
+        Ok(entries
+            .into_iter()
+            .map(|e| HistoryLine {
+                text: present::change_line(&e.who, e.change.kind, &e.change.fields.fields()),
+                day: present::change_day(e.change.at, date_format.as_stored(), &tz),
+                at_ms: e.change.at.timestamp_millis(),
+            })
+            .collect())
     }
 
     pub fn backup_status(&self) -> Result<BackupStatus> {

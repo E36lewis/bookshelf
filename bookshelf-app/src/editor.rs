@@ -520,7 +520,7 @@ fn show_book(
         .margin_top(6)
         .build();
     badges.append(&pills::source_pill(book.source(), &book.source().pill()));
-    let editor = bookshelf_core::models::book_editor(&ctx.conn, book, viewer)
+    let editor = bookshelf_core::history::book_editors(&ctx.conn, book, viewer)
         .ok()
         .flatten();
     if let Some(who) = &editor {

@@ -111,7 +111,7 @@ pub(crate) fn run(ctx: &Rc<Ctx>, window: &adw::ApplicationWindow) {
                             &page,
                             &book,
                             &user.id,
-                            demo_finder(book.clone()),
+                            demo_finder(book.clone(), ctx.paths.db_path.clone(), user.id.clone()),
                             |_, _| {},
                         );
                         pause().await;
@@ -452,7 +452,7 @@ fn edit_piranesi(ctx: &Ctx, summary_id: &str) {
         .expect("editing the demo book");
 }
 
-fn demo_finder(book: Book) -> crate::update::Finder {
+fn demo_finder(book: Book, db_path: PathBuf, viewer: String) -> crate::update::Finder {
     std::sync::Arc::new(move |provider| {
         let candidate = NewBook {
             provider,
@@ -466,7 +466,8 @@ fn demo_finder(book: Book) -> crate::update::Finder {
             description: book.description.clone(),
             ..Default::default()
         };
-        let rows = edits::compare(&book, &candidate);
+        let conn = bookshelf_core::db::open(&db_path)?;
+        let rows = edits::compare_for(&conn, &book, &candidate, &viewer)?;
         Ok(Some((candidate, rows)))
     })
 }

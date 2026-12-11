@@ -94,6 +94,7 @@ pub fn refresh_book(
 pub fn find_update(
     conn: &Connection,
     sources: &Sources,
+    viewer: &str,
     book_id: &str,
     provider: models::Provider,
 ) -> Result<Option<(NewBook, Vec<edits::FieldComparison>)>> {
@@ -101,7 +102,7 @@ pub fn find_update(
     let Some(candidate) = sources.best_match(provider, &book)? else {
         return Ok(None);
     };
-    let fields = edits::compare(&book, &candidate);
+    let fields = edits::compare_for(conn, &book, &candidate, viewer)?;
     Ok(Some((candidate, fields)))
 }
 
@@ -109,12 +110,21 @@ pub fn apply_update(
     conn: &Connection,
     sources: &Sources,
     paths: &AppPaths,
+    editor: &str,
     book_id: &str,
     candidate: &NewBook,
     fields: &[BookField],
 ) -> Result<Book> {
     let cover = download_new_cover(sources, paths, book_id, candidate, fields)?;
-    let applied = edits::apply_match(conn, paths, book_id, candidate, fields, cover.as_deref());
+    let applied = edits::apply_match(
+        conn,
+        paths,
+        editor,
+        book_id,
+        candidate,
+        fields,
+        cover.as_deref(),
+    );
     if let (Err(_), Some(file)) = (&applied, &cover) {
         covers::remove(paths, file);
     }

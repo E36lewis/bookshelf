@@ -445,7 +445,7 @@ fn save_book(
     let conn = db::open(&paths.db_path).map_err(|e| friendly(&e))?;
     match book_id {
         Some(id) => edits::edit_book(&conn, paths, editor, id, &edit),
-        None => edits::add_book(&conn, paths, &edit),
+        None => edits::add_book(&conn, paths, editor, &edit),
     }
     .map_err(|e| friendly(&e))
 }

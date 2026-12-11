@@ -97,6 +97,22 @@ const MIGRATIONS: &[&str] = &[
     r#"
     ALTER TABLE books ADD COLUMN description_from INTEGER;
     "#,
+    r#"
+    CREATE TABLE book_changes (
+        id INTEGER PRIMARY KEY,
+        book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+        user_id TEXT,
+        kind INTEGER NOT NULL,
+        provider INTEGER,
+        fields TEXT NOT NULL DEFAULT '',
+        at TEXT NOT NULL
+    );
+    CREATE INDEX idx_book_changes_book ON book_changes(book_id);
+    INSERT INTO book_changes (book_id, user_id, kind, fields, at)
+        SELECT id, edited_by, 0, edited_fields, COALESCE(edited_at, updated_at)
+        FROM books WHERE edited_fields != '';
+    ALTER TABLE books DROP COLUMN edited_by;
+    "#,
 ];
 
 pub fn open(path: &Path) -> Result<Connection> {
@@ -162,6 +178,42 @@ mod tests {
             "{err}"
         );
         assert!(err.to_string().contains("newer version"), "{err}");
+    }
+
+    #[test]
+    fn an_edit_from_before_the_history_moves_into_it() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        conn.pragma_update(None, "foreign_keys", "ON").unwrap();
+        for sql in &MIGRATIONS[..9] {
+            conn.execute_batch(sql).unwrap();
+        }
+        conn.pragma_update(None, "user_version", 9).unwrap();
+        conn.execute_batch(
+            "INSERT INTO books (id, title, external_id, created_at, updated_at,
+                                edited_fields, edited_at, edited_by)
+             VALUES ('b1', 'Dune', 'OL1W', '2026-12-01 10:00:00+00:00',
+                     '2026-12-02 10:00:00+00:00', 'title,cover',
+                     '2026-12-02 09:00:00+00:00', 'u1'),
+                    ('b2', 'Emma', 'OL2W', '2026-12-01 10:00:00+00:00',
+                     '2026-12-01 10:00:00+00:00', '', NULL, NULL);",
+        )
+        .unwrap();
+        migrate(&mut conn).unwrap();
+        let b1 = crate::history::changes(&conn, "b1").unwrap();
+        assert_eq!(b1.len(), 1);
+        assert_eq!(b1[0].user_id.as_deref(), Some("u1"));
+        assert_eq!(b1[0].kind, crate::history::ChangeKind::Edited);
+        assert_eq!(
+            b1[0].fields.fields(),
+            [
+                crate::edits::BookField::Title,
+                crate::edits::BookField::Cover
+            ]
+        );
+        assert_eq!(b1[0].at.to_rfc3339(), "2026-12-02T09:00:00+00:00");
+        assert!(crate::history::changes(&conn, "b2").unwrap().is_empty());
+        let book = crate::models::get_book(&conn, "b1").unwrap();
+        assert_eq!(book.edited.fields().len(), 2);
     }
 
     #[test]

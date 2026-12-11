@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use adw::prelude::*;
 use bookshelf_core::edits::{BookField, FieldComparison};
-use bookshelf_core::models::{self, Book, Editor, NewBook, Provider};
+use bookshelf_core::models::{Book, Editor, NewBook, Provider};
 use bookshelf_core::{db, present, service};
 use gtk::glib;
 
@@ -19,16 +19,21 @@ pub(crate) type Finder = Arc<
 
 const THUMB: (i32, i32) = (34, 51);
 
+struct Tick {
+    field: BookField,
+    editor: Option<Editor>,
+    check: gtk::CheckButton,
+}
+
 #[derive(Clone)]
 struct Ui {
     ctx: Rc<Ctx>,
     user_id: String,
     book_id: String,
-    editor: Editor,
     finder: Finder,
     generation: Rc<Cell<u64>>,
     candidate: Rc<RefCell<Option<NewBook>>>,
-    ticks: Rc<RefCell<Vec<(BookField, bool, gtk::CheckButton)>>>,
+    ticks: Rc<RefCell<Vec<Tick>>>,
     stack: gtk::Stack,
     busy_text: gtk::Label,
     message: adw::StatusPage,
@@ -51,9 +56,10 @@ pub(crate) fn open(
     let sources = sources_for(ctx, user_id);
     let paths = ctx.paths.clone();
     let book_id = book.id.clone();
+    let viewer = user_id.to_owned();
     let finder: Finder = Arc::new(move |provider| {
         let conn = db::open(&paths.db_path)?;
-        service::find_update(&conn, &sources, &book_id, provider)
+        service::find_update(&conn, &sources, &viewer, &book_id, provider)
     });
     open_with(ctx, near, book, user_id, finder, on_updated);
 }
@@ -249,10 +255,6 @@ pub(crate) fn open_with(
         ctx: ctx.clone(),
         user_id: user_id.to_owned(),
         book_id: book.id.clone(),
-        editor: models::book_editor(&ctx.conn, book, user_id)
-            .ok()
-            .flatten()
-            .unwrap_or(Editor::Someone),
         finder,
         generation: Rc::default(),
         candidate: Rc::default(),
@@ -404,7 +406,13 @@ fn show_comparison(ui: &Ui, provider: Provider, candidate: NewBook, rows: &[Fiel
             let ui_for_check = ui.clone();
             check.connect_toggled(move |_| refresh_button(&ui_for_check));
             ui.table.attach(&check, 0, line, 1, 1);
-            ticks.push((row.field, row.edited, check));
+            ticks.push(Tick {
+                field: row.field,
+                editor: row
+                    .edited
+                    .then(|| row.editor.clone().unwrap_or(Editor::Someone)),
+                check,
+            });
         }
         ui.table.attach(
             &gtk::Label::builder()
@@ -491,9 +499,10 @@ fn current_cell(ui: &Ui, row: &FieldComparison) -> gtk::Box {
         (_, None) => line.append(&value_label("Not set", true)),
     }
     if row.edited {
+        let who = row.editor.clone().unwrap_or(Editor::Someone);
         line.append(
             &gtk::Label::builder()
-                .label(present::edit_mark(&ui.editor))
+                .label(present::edit_mark(&who))
                 .xalign(0.0)
                 .valign(gtk::Align::Center)
                 .css_classes(["your-edit"])
@@ -541,18 +550,14 @@ fn incoming_cell(ui: &Ui, row: &FieldComparison, candidate: &NewBook) -> gtk::Bo
 
 fn refresh_button(ui: &Ui) {
     let ticks = ui.ticks.borrow();
-    let ticked: Vec<&(BookField, bool, gtk::CheckButton)> =
-        ticks.iter().filter(|(_, _, c)| c.is_active()).collect();
-    let replaced: Vec<String> = ticked
+    let ticked: Vec<&Tick> = ticks.iter().filter(|t| t.check.is_active()).collect();
+    let replaced: Vec<(String, Editor)> = ticked
         .iter()
-        .filter(|(_, edited, _)| *edited)
-        .map(|(f, _, _)| detail_name(*f))
+        .filter_map(|t| Some((detail_name(t.field), t.editor.clone()?)))
         .collect();
-    ui.go.set_label(&present::replace_button(
-        &ui.editor,
-        ticked.len(),
-        replaced.len(),
-    ));
+    let whose: Vec<Editor> = replaced.iter().map(|(_, who)| who.clone()).collect();
+    ui.go
+        .set_label(&present::replace_button(&whose, ticked.len()));
     ui.go.set_sensitive(!ticked.is_empty());
     if replaced.is_empty() {
         ui.go.remove_css_class("warn-action");
@@ -561,12 +566,12 @@ fn refresh_button(ui: &Ui) {
         ui.go.remove_css_class("suggested-action");
         ui.go.add_css_class("warn-action");
     }
-    match present::replace_warning(&ui.editor, &replaced) {
+    match present::replace_warning(&replaced) {
         Some(head) => {
             ui.warning_text.set_markup(&format!(
                 "<b>{}</b> {}",
                 glib::markup_escape_text(&head),
-                glib::markup_escape_text(&present::replace_tail(&ui.editor))
+                glib::markup_escape_text(&present::replace_tail(&whose))
             ));
             ui.warning.set_visible(true);
         }
@@ -582,8 +587,8 @@ fn apply(ui: &Ui, on_updated: Rc<dyn Fn(Book, Provider)>) {
         .ticks
         .borrow()
         .iter()
-        .filter(|(_, _, c)| c.is_active())
-        .map(|(f, _, _)| *f)
+        .filter(|t| t.check.is_active())
+        .map(|t| t.field)
         .collect();
     if fields.is_empty() {
         return;
@@ -593,11 +598,14 @@ fn apply(ui: &Ui, on_updated: Rc<dyn Fn(Book, Provider)>) {
     let sources = sources_for(&ui.ctx, &ui.user_id);
     let paths = ui.ctx.paths.clone();
     let book_id = ui.book_id.clone();
+    let editor = ui.user_id.clone();
     let ui = ui.clone();
     glib::spawn_future_local(async move {
         let applied = on_thread(move || {
             let conn = db::open(&paths.db_path)?;
-            service::apply_update(&conn, &sources, &paths, &book_id, &candidate, &fields)
+            service::apply_update(
+                &conn, &sources, &paths, &editor, &book_id, &candidate, &fields,
+            )
         })
         .await;
         match applied {
@@ -643,6 +651,7 @@ mod tests {
             same: false,
             offered: true,
             edited: false,
+            editor: None,
             ticked: false,
         }
     }

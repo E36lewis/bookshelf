@@ -9,6 +9,7 @@ pub mod error;
 pub mod export;
 mod fetch;
 pub mod hathitrust;
+pub mod history;
 pub mod inventaire;
 pub mod loc;
 pub mod logging;

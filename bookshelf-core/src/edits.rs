@@ -1,7 +1,8 @@
 use chrono::Utc;
 use rusqlite::{params, Connection};
 
-use crate::models::{self, Book, NewBook, Provider};
+use crate::history::{self, ChangeKind, Names};
+use crate::models::{self, Book, Editor, NewBook, Provider};
 use crate::paths::AppPaths;
 use crate::{covers, Error, Result};
 
@@ -337,9 +338,14 @@ pub fn save_edit(
     }
 }
 
-pub fn add_book(conn: &Connection, paths: &AppPaths, edit: &BookEdit) -> Result<Book> {
+pub fn add_book(
+    conn: &Connection,
+    paths: &AppPaths,
+    editor: &str,
+    edit: &BookEdit,
+) -> Result<Book> {
     let (book_id, cover) = prepare_new_book(paths, edit)?;
-    save_new_book(conn, paths, &book_id, edit, cover)
+    save_new_book(conn, paths, editor, &book_id, edit, cover)
 }
 
 pub fn prepare_new_book(paths: &AppPaths, edit: &BookEdit) -> Result<(String, Option<String>)> {
@@ -351,11 +357,18 @@ pub fn prepare_new_book(paths: &AppPaths, edit: &BookEdit) -> Result<(String, Op
 pub fn save_new_book(
     conn: &Connection,
     paths: &AppPaths,
+    editor: &str,
     book_id: &str,
     edit: &BookEdit,
     cover: Option<String>,
 ) -> Result<Book> {
     let saved = checked(edit).and_then(|v| {
+        let mut filled = EditedFields::default();
+        for field in BookField::ALL {
+            if v.text(field).is_some() || (field == BookField::Cover && cover.is_some()) {
+                filled.insert(field);
+            }
+        }
         let book = NewBook {
             provider: Provider::ByHand,
             external_id: book_id.to_owned(),
@@ -369,7 +382,11 @@ pub fn save_new_book(
             page_count: v.page_count,
             ..NewBook::default()
         };
-        models::insert_book(conn, book_id, &book, cover.as_deref())
+        let tx = conn.unchecked_transaction()?;
+        let saved = models::insert_book(&tx, book_id, &book, cover.as_deref())?;
+        history::record(&tx, book_id, editor, ChangeKind::AddedByHand, filled)?;
+        tx.commit()?;
+        Ok(saved)
     });
     if saved.is_err() {
         if let Some(file) = &cover {
@@ -430,8 +447,9 @@ fn write_edit(
         cover_path.as_deref(),
         cover_url.as_deref(),
         edited,
-        Some(editor),
+        true,
     )?;
+    history::record(&tx, book_id, editor, ChangeKind::Edited, changed)?;
     let saved = models::get_book(&tx, book_id)?;
     tx.commit()?;
     let old_cover = book
@@ -447,26 +465,21 @@ fn write(
     cover_path: Option<&str>,
     cover_url: Option<&str>,
     edited: EditedFields,
-    editor: Option<&str>,
+    stamp: bool,
 ) -> Result<()> {
     let now = Utc::now();
     let edited_at = if edited.is_empty() {
         "NULL"
-    } else if editor.is_some() {
+    } else if stamp {
         "?13"
     } else {
         "edited_at"
-    };
-    let (edited_by, editor) = if edited.is_empty() {
-        ("?14", None)
-    } else {
-        ("COALESCE(?14, edited_by)", editor)
     };
     let sql = format!(
         "UPDATE books SET title = ?2, subtitle = ?3, author = ?4, publisher = ?5,
             published_date = ?6, page_count = ?7, isbn = ?8, description = ?9,
             cover_path = ?10, cover_url = ?11, edited_fields = ?12,
-            edited_at = {edited_at}, edited_by = {edited_by}, description_from = ?15, updated_at = ?13
+            edited_at = {edited_at}, description_from = ?14, updated_at = ?13
          WHERE id = ?1"
     );
     let changed = conn.execute(
@@ -485,7 +498,6 @@ fn write(
             cover_url,
             edited.to_stored(),
             now,
-            editor,
             v.description_from.map(Provider::as_stored),
         ],
     )?;
@@ -503,10 +515,27 @@ pub struct FieldComparison {
     pub same: bool,
     pub offered: bool,
     pub edited: bool,
+    pub editor: Option<Editor>,
     pub ticked: bool,
 }
 
-pub fn compare(book: &Book, candidate: &NewBook) -> Vec<FieldComparison> {
+pub fn compare_for(
+    conn: &Connection,
+    book: &Book,
+    candidate: &NewBook,
+    viewer: &str,
+) -> Result<Vec<FieldComparison>> {
+    let changes = history::changes(conn, &book.id)?;
+    let names = Names::load(conn, viewer, &changes)?;
+    Ok(compare(book, candidate, &changes, &names))
+}
+
+pub fn compare(
+    book: &Book,
+    candidate: &NewBook,
+    changes: &[history::BookChange],
+    names: &Names,
+) -> Vec<FieldComparison> {
     let current = Values::of_book(book);
     let incoming = Values::of_candidate(candidate);
     BookField::ALL
@@ -528,8 +557,13 @@ pub fn compare(book: &Book, candidate: &NewBook) -> Vec<FieldComparison> {
                 )
             };
             let offered = !same && then.is_some();
-            let edited =
-                book.edited.contains(field) || (book.source() == Provider::ByHand && now.is_some());
+            let edited = book.edited.contains(field)
+                || (book.source() == Provider::ByHand
+                    && now.is_some()
+                    && history::by_hand_edit(changes, field));
+            let editor = edited.then(|| {
+                names.editor(history::latest_for(changes, field).and_then(|c| c.user_id.as_deref()))
+            });
             let empty = now.is_none();
             FieldComparison {
                 field,
@@ -539,6 +573,7 @@ pub fn compare(book: &Book, candidate: &NewBook) -> Vec<FieldComparison> {
                 same,
                 offered,
                 edited,
+                editor,
             }
         })
         .collect()
@@ -547,6 +582,7 @@ pub fn compare(book: &Book, candidate: &NewBook) -> Vec<FieldComparison> {
 pub fn apply_match(
     conn: &Connection,
     paths: &AppPaths,
+    editor: &str,
     book_id: &str,
     candidate: &NewBook,
     fields: &[BookField],
@@ -558,6 +594,7 @@ pub fn apply_match(
     let mut values = Values::of_book(&book);
     let mut edited = book.edited;
     let (mut cover_path, mut cover_url) = (book.cover_path.clone(), book.cover_url.clone());
+    let mut taken = EditedFields::default();
     for &field in fields {
         if field == BookField::Cover {
             let (Some(file), Some(url)) = (cover_file, candidate.cover_url.as_deref()) else {
@@ -571,6 +608,7 @@ pub fn apply_match(
             continue;
         }
         edited.remove(field);
+        taken.insert(field);
     }
     write(
         &tx,
@@ -579,8 +617,12 @@ pub fn apply_match(
         cover_path.as_deref(),
         cover_url.as_deref(),
         edited,
-        None,
+        false,
     )?;
+    if !taken.is_empty() {
+        let kind = ChangeKind::Updated(candidate.provider);
+        history::record(&tx, book_id, editor, kind, taken)?;
+    }
     let saved = models::get_book(&tx, book_id)?;
     tx.commit()?;
     if let Some(old) = book
@@ -821,7 +863,7 @@ mod tests {
             cover: CoverEdit::Image(png(180, 270)),
             ..BookEdit::default()
         };
-        let book = add_book(&conn, &paths, &edit).unwrap();
+        let book = add_book(&conn, &paths, "reader", &edit).unwrap();
         assert_eq!(book.source(), Provider::ByHand);
         assert_eq!(book.external_id, book.id, "an id of its own");
         assert_eq!(book.title, "The Notebook");
@@ -834,6 +876,7 @@ mod tests {
         let again = add_book(
             &conn,
             &paths,
+            "reader",
             &BookEdit {
                 cover: CoverEdit::Keep,
                 ..edit.clone()
@@ -842,7 +885,7 @@ mod tests {
         .unwrap();
         assert_ne!(again.id, book.id);
 
-        let rows = compare(&book, &candidate());
+        let rows = compare_for(&conn, &book, &candidate(), "reader").unwrap();
         let author = by_field(&rows, BookField::Author);
         assert!(author.offered && author.edited && !author.ticked);
         let publisher = by_field(&rows, BookField::Publisher);
@@ -850,6 +893,7 @@ mod tests {
         let b = apply_match(
             &conn,
             &paths,
+            "reader",
             &book.id,
             &candidate(),
             &[BookField::Publisher],
@@ -871,7 +915,7 @@ mod tests {
                 ..edit.clone()
             },
         ] {
-            assert!(add_book(&conn, &paths, &bad).is_err());
+            assert!(add_book(&conn, &paths, "reader", &bad).is_err());
         }
         assert_eq!(
             std::fs::read_dir(&paths.covers_dir).unwrap().count(),
@@ -939,7 +983,7 @@ mod tests {
         edit.isbn = Some("9780441013593".into());
         let book = edit_book(&conn, &paths, "reader", &book.id, &edit).unwrap();
 
-        let rows = compare(&book, &candidate());
+        let rows = compare_for(&conn, &book, &candidate(), "reader").unwrap();
         assert_eq!(rows.len(), BookField::ALL.len());
         let row = |f| by_field(&rows, f);
 
@@ -969,7 +1013,7 @@ mod tests {
 
         let mut other = candidate();
         other.author = Some("F. Herbert".into());
-        let rows = compare(&book, &other);
+        let rows = compare_for(&conn, &book, &other, "reader").unwrap();
         let author = by_field(&rows, BookField::Author);
         assert!(author.offered && !author.edited && !author.ticked);
     }
@@ -983,7 +1027,7 @@ mod tests {
         let mut wiki = candidate();
         wiki.description = Some("From the encyclopedia.".into());
         let picked = [BookField::Description];
-        let b = apply_match(&conn, &paths, &book.id, &wiki, &picked, None).unwrap();
+        let b = apply_match(&conn, &paths, "reader", &book.id, &wiki, &picked, None).unwrap();
         assert_eq!(b.description_credit(), Some(models::WIKIPEDIA_CREDIT));
         assert_eq!(b.source(), Provider::OpenLibrary);
 
@@ -995,7 +1039,7 @@ mod tests {
         let mut library = candidate();
         library.description = Some("A library's abstract.".into());
         library.description_from = Some(Provider::GermanNationalLibrary);
-        let b = apply_match(&conn, &paths, &b.id, &library, &picked, None).unwrap();
+        let b = apply_match(&conn, &paths, "reader", &b.id, &library, &picked, None).unwrap();
         assert_eq!(b.description_source(), Provider::GermanNationalLibrary);
         assert_eq!(b.description_credit(), None);
     }
@@ -1015,7 +1059,16 @@ mod tests {
             BookField::PageCount,
             BookField::Description,
         ];
-        let b = apply_match(&conn, &paths, &book.id, &candidate(), &picked, None).unwrap();
+        let b = apply_match(
+            &conn,
+            &paths,
+            "reader",
+            &book.id,
+            &candidate(),
+            &picked,
+            None,
+        )
+        .unwrap();
         assert_eq!(b.published_date.as_deref(), Some("1990"), "replaced");
         assert_eq!(b.page_count, Some(896));
         assert_eq!(b.description, None, "the source had none: left alone");
@@ -1038,6 +1091,7 @@ mod tests {
         let b = apply_match(
             &conn,
             &paths,
+            "reader",
             &book.id,
             &candidate(),
             &[BookField::Author],
@@ -1051,6 +1105,7 @@ mod tests {
         let b = apply_match(
             &conn,
             &paths,
+            "reader",
             &book.id,
             &candidate(),
             &[BookField::Cover],
@@ -1064,6 +1119,7 @@ mod tests {
         let b = apply_match(
             &conn,
             &paths,
+            "reader",
             &book.id,
             &candidate(),
             &[BookField::Cover],

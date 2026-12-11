@@ -1,7 +1,7 @@
 use std::sync::{Condvar, Mutex, MutexGuard};
 
 use bookshelf_core::edits::{self, CoverEdit};
-use bookshelf_core::models::{Editor, Marker, NewBook, Provider};
+use bookshelf_core::models::{Editor, Editors, Marker, NewBook, Provider};
 use bookshelf_core::paths::AppPaths;
 use bookshelf_core::sources::{self, Answer, Query, Search};
 use bookshelf_core::{covers, present};
@@ -160,14 +160,25 @@ pub fn book_field_label(field: BookField) -> String {
     edits::BookField::from(field).label().to_string()
 }
 
-fn editor(book: &BookInfo, viewer_user_id: &str) -> Option<Editor> {
+fn editor(book: &BookInfo, viewer_user_id: &str) -> Option<Editors> {
     if !book.is_edited {
         return None;
     }
-    Some(match (&book.edited_by, &book.edited_by_name) {
-        (Some(id), _) if id == viewer_user_id => Editor::You,
-        (Some(_), Some(name)) => Editor::Named(name.clone()),
-        _ => Editor::Someone,
+    let mut who: Vec<Editor> = Vec::new();
+    for one in &book.editors {
+        let editor = match (&one.user_id, &one.name) {
+            (Some(id), _) if id == viewer_user_id => Editor::You,
+            (Some(_), Some(name)) => Editor::Named(name.clone()),
+            _ => Editor::Someone,
+        };
+        if !who.contains(&editor) {
+            who.push(editor);
+        }
+    }
+    Some(if book.editors.len() > 1 {
+        Editors::Many(who)
+    } else {
+        Editors::One(who.pop().unwrap_or(Editor::Someone))
     })
 }
 
@@ -414,6 +425,21 @@ pub struct FieldComparison {
     pub offered: bool,
     pub edited: bool,
     pub ticked: bool,
+    #[uniffi(default = None)]
+    pub editor: Option<EditedBy>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, uniffi::Record)]
+pub struct ReplacedEdit {
+    pub name: String,
+    pub who: EditedBy,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, uniffi::Record)]
+pub struct HistoryLine {
+    pub text: String,
+    pub day: String,
+    pub at_ms: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, uniffi::Enum)]
@@ -449,18 +475,21 @@ pub fn edit_mark(who: EditedBy) -> String {
 }
 
 #[uniffi::export]
-pub fn replace_warning(who: EditedBy, names: Vec<String>) -> Option<String> {
-    present::replace_warning(&who.into(), &names)
+pub fn replace_warning(edits: Vec<ReplacedEdit>) -> Option<String> {
+    let edits: Vec<(String, Editor)> = edits.into_iter().map(|e| (e.name, e.who.into())).collect();
+    present::replace_warning(&edits)
 }
 
 #[uniffi::export]
-pub fn replace_button(who: EditedBy, ticked: u32, replaced: u32) -> String {
-    present::replace_button(&who.into(), ticked as usize, replaced as usize)
+pub fn replace_button(who: Vec<EditedBy>, ticked: u32) -> String {
+    let who: Vec<Editor> = who.into_iter().map(Into::into).collect();
+    present::replace_button(&who, ticked as usize)
 }
 
 #[uniffi::export]
-pub fn replace_tail(who: EditedBy) -> String {
-    present::replace_tail(&who.into())
+pub fn replace_tail(who: Vec<EditedBy>) -> String {
+    let who: Vec<Editor> = who.into_iter().map(Into::into).collect();
+    present::replace_tail(&who)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, uniffi::Record)]
@@ -471,8 +500,6 @@ pub struct BookComparison {
     pub fields: Vec<FieldComparison>,
     pub has_changes: bool,
     pub incoming_cover_thumbnail_url: Option<String>,
-    #[uniffi(default = None)]
-    pub editor: Option<EditedBy>,
 }
 
 #[derive(uniffi::Object)]
@@ -503,7 +530,6 @@ impl SourceMatch {
         book_id: String,
         candidate: NewBook,
         fields: Vec<edits::FieldComparison>,
-        editor: Option<Editor>,
         paths: &AppPaths,
     ) -> Self {
         let fields: Vec<FieldComparison> = fields
@@ -520,6 +546,7 @@ impl SourceMatch {
                 offered: f.offered,
                 edited: f.edited,
                 ticked: f.ticked,
+                editor: f.editor.map(Into::into),
             })
             .collect();
         let found_title = match &candidate.subtitle {
@@ -536,7 +563,6 @@ impl SourceMatch {
                 .thumbnail_url
                 .clone()
                 .or_else(|| candidate.cover_url.clone()),
-            editor: editor.map(Into::into),
         };
         Self {
             book_id,

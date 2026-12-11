@@ -3,7 +3,8 @@ use std::collections::HashMap;
 use chrono::{DateTime, Datelike, NaiveDate, TimeZone, Utc};
 
 use crate::edits::BookField;
-use crate::models::{format_date, Editor, Milestone, SummaryWithBook};
+use crate::history::ChangeKind;
+use crate::models::{format_date, Editor, Editors, Milestone, SummaryWithBook};
 
 pub const NOTHING_WRITTEN: &str = "Nothing written yet.";
 
@@ -149,7 +150,7 @@ fn local_date<Tz: TimeZone>(at: DateTime<Utc>, tz: &Tz) -> NaiveDate {
 }
 
 pub fn edited_line<Tz: TimeZone>(
-    who: &Editor,
+    who: &Editors,
     fields: &[BookField],
     edited_at: DateTime<Utc>,
     date_format: &str,
@@ -161,11 +162,69 @@ pub fn edited_line<Tz: TimeZone>(
     let names: Vec<&str> = fields.iter().map(|f| f.label()).collect();
     let day = format_date(date_format, local_date(edited_at, tz));
     let who = match who {
-        Editor::You => "You changed".to_owned(),
-        Editor::Named(name) => format!("{name} changed"),
-        Editor::Someone => "Changed".to_owned(),
+        Editors::One(Editor::Someone) => "Changed".to_owned(),
+        Editors::One(one) => format!("{} changed", capitalized(&person(one))),
+        Editors::Many(many) => format!("{} changed", capitalized(&people(many))),
     };
     format!("{who}: {} · {day}", names.join(", "))
+}
+
+pub fn change_line(who: &Editor, kind: ChangeKind, fields: &[BookField]) -> String {
+    let who = capitalized(&person(who));
+    let names: Vec<&str> = fields.iter().map(|f| f.label()).collect();
+    match kind {
+        ChangeKind::Edited => format!("{who} changed {}", names.join(", ")),
+        ChangeKind::Updated(source) => {
+            format!("{who} took {} from {}", names.join(", "), source.name())
+        }
+        ChangeKind::AddedByHand => format!("{who} added this book by hand"),
+    }
+}
+
+pub fn change_day<Tz: TimeZone>(at: DateTime<Utc>, date_format: &str, tz: &Tz) -> String {
+    format_date(date_format, local_date(at, tz))
+}
+
+fn person(who: &Editor) -> String {
+    match who {
+        Editor::You => "you".to_owned(),
+        Editor::Named(name) => name.clone(),
+        Editor::Someone => "someone".to_owned(),
+    }
+}
+
+fn people(who: &[Editor]) -> String {
+    let names: Vec<String> = distinct(who).into_iter().map(person).collect();
+    match names.as_slice() {
+        [] => String::new(),
+        [one] => one.clone(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+    }
+}
+
+fn capitalized(s: &str) -> String {
+    let mut chars = s.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().chain(chars).collect(),
+        None => String::new(),
+    }
+}
+
+fn distinct(who: &[Editor]) -> Vec<&Editor> {
+    let mut out: Vec<&Editor> = Vec::new();
+    for one in who {
+        if !out.contains(&one) {
+            out.push(one);
+        }
+    }
+    out
+}
+
+fn only_one(who: &[Editor]) -> Option<&Editor> {
+    match distinct(who).as_slice() {
+        [one] => Some(one),
+        _ => None,
+    }
 }
 
 pub fn edit_mark(who: &Editor) -> String {
@@ -176,39 +235,49 @@ pub fn edit_mark(who: &Editor) -> String {
     }
 }
 
-pub fn replace_warning(who: &Editor, names: &[String]) -> Option<String> {
-    let n = names.len();
-    let list = names.join(", ");
-    Some(match (who, n) {
+pub fn replace_warning(edits: &[(String, Editor)]) -> Option<String> {
+    let n = edits.len();
+    let list = edits
+        .iter()
+        .map(|(name, _)| name.as_str())
+        .collect::<Vec<_>>()
+        .join(", ");
+    let who: Vec<Editor> = edits.iter().map(|(_, who)| who.clone()).collect();
+    Some(match (only_one(&who), n) {
         (_, 0) => return None,
-        (Editor::You, 1) => format!("This replaces your edit: {list}."),
-        (Editor::You, _) => format!("This replaces {n} of your edits: {list}."),
-        (Editor::Named(name), 1) => format!("This replaces {name}’s edit: {list}."),
-        (Editor::Named(name), _) => format!("This replaces {n} of {name}’s edits: {list}."),
-        (Editor::Someone, 1) => format!("This replaces an edit: {list}."),
-        (Editor::Someone, _) => format!("This replaces {n} edits: {list}."),
+        (Some(Editor::You), 1) => format!("This replaces your edit: {list}."),
+        (Some(Editor::You), _) => format!("This replaces {n} of your edits: {list}."),
+        (Some(Editor::Named(name)), 1) => format!("This replaces {name}’s edit: {list}."),
+        (Some(Editor::Named(name)), _) => {
+            format!("This replaces {n} of {name}’s edits: {list}.")
+        }
+        (Some(Editor::Someone), 1) => format!("This replaces an edit: {list}."),
+        (Some(Editor::Someone), _) => format!("This replaces {n} edits: {list}."),
+        (None, _) => format!("This replaces {n} edits by {}: {list}.", people(&who)),
     })
 }
 
-pub fn replace_button(who: &Editor, ticked: usize, replaced: usize) -> String {
-    let whose = match who {
-        Editor::You => "my".to_owned(),
-        Editor::Named(name) => format!("{name}’s"),
-        Editor::Someone => "the".to_owned(),
+pub fn replace_button(who: &[Editor], ticked: usize) -> String {
+    let replaced = who.len();
+    let whose = match only_one(who) {
+        Some(Editor::You) => "my ".to_owned(),
+        Some(Editor::Named(name)) => format!("{name}’s "),
+        Some(Editor::Someone) => "the ".to_owned(),
+        None => format!("{replaced} "),
     };
     match (ticked, replaced) {
         (0, _) => "Nothing ticked".to_owned(),
         (n, 0) => format!("Use {n} ticked"),
-        (n, 1) => format!("Replace {whose} edit and use {n}"),
-        (n, _) => format!("Replace {whose} edits and use {n}"),
+        (n, 1) => format!("Replace {whose}edit and use {n}"),
+        (n, _) => format!("Replace {whose}edits and use {n}"),
     }
 }
 
-pub fn replace_tail(who: &Editor) -> String {
-    let what = match who {
-        Editor::You => "What you wrote".to_owned(),
-        Editor::Named(name) => format!("What {name} wrote"),
-        Editor::Someone => "What was written".to_owned(),
+pub fn replace_tail(who: &[Editor]) -> String {
+    let what = match only_one(who) {
+        Some(Editor::You) => "What you wrote".to_owned(),
+        Some(Editor::Named(name)) => format!("What {name} wrote"),
+        _ => "What was written".to_owned(),
     };
     format!("{what} there will be gone, though you can always edit it again.")
 }
@@ -351,7 +420,6 @@ mod tests {
                 updated_at: t,
                 edited: Default::default(),
                 edited_at: None,
-                edited_by: None,
                 description_from: None,
             },
         }
@@ -433,7 +501,7 @@ mod tests {
         let at = utc(2026, 12, 10, 23, 30);
         let utc0 = FixedOffset::east_opt(0).unwrap();
         let fields = [BookField::Title, BookField::PublishedDate, BookField::Cover];
-        let you = Editor::You;
+        let you = Editors::One(Editor::You);
         assert_eq!(
             edited_line(&you, &fields, at, "long", &utc0),
             "You changed: title, year, cover · Dec 10, 2026"
@@ -444,68 +512,141 @@ mod tests {
             "You changed: title · 2026-12-11"
         );
         assert_eq!(edited_line(&you, &[], at, "long", &utc0), "");
-        let sam = Editor::Named("Sam".into());
+        let sam = Editors::One(Editor::Named("Sam".into()));
         assert_eq!(
             edited_line(&sam, &fields[..1], at, "long", &utc0),
             "Sam changed: title · Dec 10, 2026"
         );
         assert_eq!(
-            edited_line(&Editor::Someone, &fields[..1], at, "long", &utc0),
+            edited_line(
+                &Editors::One(Editor::Someone),
+                &fields[..1],
+                at,
+                "long",
+                &utc0
+            ),
             "Changed: title · Dec 10, 2026"
+        );
+        let two = Editors::Many(vec![Editor::Named("Sam".into()), Editor::You]);
+        assert_eq!(two.pill(), "Multiple editors");
+        assert_eq!(
+            edited_line(&two, &fields[..2], at, "long", &utc0),
+            "Sam and you changed: title, year · Dec 10, 2026"
+        );
+        let three = Editors::Many(vec![
+            Editor::You,
+            Editor::Named("Ann".into()),
+            Editor::Someone,
+        ]);
+        assert_eq!(
+            edited_line(&three, &fields[..1], at, "long", &utc0),
+            "You, Ann and someone changed: title · Dec 10, 2026"
+        );
+    }
+
+    #[test]
+    fn history_lines_say_who_did_what() {
+        let sam = Editor::Named("Sam".into());
+        let fields = [BookField::Author, BookField::Cover];
+        assert_eq!(
+            change_line(&sam, ChangeKind::Edited, &fields),
+            "Sam changed author, cover"
+        );
+        assert_eq!(
+            change_line(
+                &Editor::You,
+                ChangeKind::Updated(crate::models::Provider::Inventaire),
+                &fields[1..]
+            ),
+            "You took cover from Inventaire"
+        );
+        assert_eq!(
+            change_line(&Editor::Someone, ChangeKind::AddedByHand, &fields),
+            "Someone added this book by hand"
+        );
+        let utc0 = FixedOffset::east_opt(0).unwrap();
+        assert_eq!(
+            change_day(utc(2026, 12, 10, 23, 30), "long", &utc0),
+            "Dec 10, 2026"
         );
     }
 
     #[test]
     fn update_words_name_whose_edit_it_is() {
         let sam = Editor::Named("Sam".into());
-        let one = ["Cover".to_owned()];
-        let two = ["Cover".to_owned(), "Title".to_owned()];
+        let one = |who: &Editor| vec![("Cover".to_owned(), who.clone())];
+        let two = |who: &Editor| {
+            vec![
+                ("Cover".to_owned(), who.clone()),
+                ("Title".to_owned(), who.clone()),
+            ]
+        };
 
         assert_eq!(edit_mark(&Editor::You), "✎ Your edit");
         assert_eq!(edit_mark(&sam), "✎ Sam’s edit");
         assert_eq!(edit_mark(&Editor::Someone), "✎ Edited");
 
-        assert_eq!(replace_warning(&sam, &[]), None);
+        assert_eq!(replace_warning(&[]), None);
         assert_eq!(
-            replace_warning(&Editor::You, &one).as_deref(),
+            replace_warning(&one(&Editor::You)).as_deref(),
             Some("This replaces your edit: Cover.")
         );
         assert_eq!(
-            replace_warning(&Editor::You, &two).as_deref(),
+            replace_warning(&two(&Editor::You)).as_deref(),
             Some("This replaces 2 of your edits: Cover, Title.")
         );
         assert_eq!(
-            replace_warning(&sam, &one).as_deref(),
+            replace_warning(&one(&sam)).as_deref(),
             Some("This replaces Sam’s edit: Cover.")
         );
         assert_eq!(
-            replace_warning(&sam, &two).as_deref(),
+            replace_warning(&two(&sam)).as_deref(),
             Some("This replaces 2 of Sam’s edits: Cover, Title.")
         );
         assert_eq!(
-            replace_warning(&Editor::Someone, &two).as_deref(),
+            replace_warning(&two(&Editor::Someone)).as_deref(),
             Some("This replaces 2 edits: Cover, Title.")
         );
-
-        assert_eq!(replace_button(&sam, 0, 0), "Nothing ticked");
-        assert_eq!(replace_button(&sam, 3, 0), "Use 3 ticked");
+        let mixed = vec![
+            ("Title".to_owned(), Editor::Named("Ann".into())),
+            ("Author".to_owned(), sam.clone()),
+        ];
         assert_eq!(
-            replace_button(&Editor::You, 2, 1),
+            replace_warning(&mixed).as_deref(),
+            Some("This replaces 2 edits by Ann and Sam: Title, Author.")
+        );
+
+        assert_eq!(
+            replace_button(std::slice::from_ref(&sam), 0),
+            "Nothing ticked"
+        );
+        assert_eq!(replace_button(&[], 3), "Use 3 ticked");
+        assert_eq!(
+            replace_button(&[Editor::You], 2),
             "Replace my edit and use 2"
         );
         assert_eq!(
-            replace_button(&Editor::You, 3, 2),
+            replace_button(&[Editor::You, Editor::You], 3),
             "Replace my edits and use 3"
         );
-        assert_eq!(replace_button(&sam, 2, 1), "Replace Sam’s edit and use 2");
         assert_eq!(
-            replace_button(&Editor::Someone, 3, 2),
+            replace_button(std::slice::from_ref(&sam), 2),
+            "Replace Sam’s edit and use 2"
+        );
+        assert_eq!(
+            replace_button(&[Editor::Someone, Editor::Someone], 3),
             "Replace the edits and use 3"
         );
+        assert_eq!(
+            replace_button(&[Editor::You, sam.clone()], 3),
+            "Replace 2 edits and use 3"
+        );
 
-        assert!(replace_tail(&Editor::You).starts_with("What you wrote there will be gone"));
-        assert!(replace_tail(&sam).starts_with("What Sam wrote there will be gone"));
-        assert!(replace_tail(&Editor::Someone).starts_with("What was written there"));
+        assert!(replace_tail(&[Editor::You]).starts_with("What you wrote there will be gone"));
+        assert!(replace_tail(std::slice::from_ref(&sam))
+            .starts_with("What Sam wrote there will be gone"));
+        assert!(replace_tail(&[Editor::Someone]).starts_with("What was written there"));
+        assert!(replace_tail(&[Editor::You, sam]).starts_with("What was written there"));
     }
 
     #[test]

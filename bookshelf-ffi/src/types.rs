@@ -2,7 +2,7 @@ use std::path::Path;
 
 use bookshelf_core::models::{self, Milestone, UserSettings};
 use bookshelf_core::paths::{self, AppPaths};
-use bookshelf_core::theme;
+use bookshelf_core::{history, theme};
 
 use crate::books::{BookField, BookSource};
 use crate::{CoreError, Result};
@@ -358,9 +358,14 @@ pub struct BookInfo {
     pub is_edited: bool,
     pub edited_fields: Vec<BookField>,
     pub edited_at_ms: Option<i64>,
-    pub edited_by: Option<String>,
-    pub edited_by_name: Option<String>,
+    pub editors: Vec<BookEditor>,
     pub description_credit: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, uniffi::Record)]
+pub struct BookEditor {
+    pub user_id: Option<String>,
+    pub name: Option<String>,
 }
 
 impl BookInfo {
@@ -369,21 +374,27 @@ impl BookInfo {
         b: models::Book,
         paths: &AppPaths,
     ) -> Result<Self> {
-        let name = match b.edited_by.as_deref().filter(|_| !b.edited.is_empty()) {
-            Some(id) => match models::get_user(conn, id) {
-                Ok(user) => Some(user.name),
-                Err(bookshelf_core::Error::NotFound) => None,
-                Err(e) => return Err(e.into()),
-            },
-            None => None,
-        };
-        Ok(Self::new(b, paths, name))
+        let mut editors = Vec::new();
+        if !b.edited.is_empty() {
+            let changes = history::changes(conn, &b.id)?;
+            for user_id in history::current_editor_ids(&b, &changes) {
+                let name = match user_id.as_deref() {
+                    Some(id) => match models::get_user(conn, id) {
+                        Ok(user) => Some(user.name),
+                        Err(bookshelf_core::Error::NotFound) => None,
+                        Err(e) => return Err(e.into()),
+                    },
+                    None => None,
+                };
+                editors.push(BookEditor { user_id, name });
+            }
+        }
+        Ok(Self::new(b, paths, editors))
     }
 
-    pub(crate) fn new(b: models::Book, paths: &AppPaths, edited_by_name: Option<String>) -> Self {
+    pub(crate) fn new(b: models::Book, paths: &AppPaths, editors: Vec<BookEditor>) -> Self {
         Self {
-            edited_by: b.edited_by.clone().filter(|_| !b.edited.is_empty()),
-            edited_by_name,
+            editors,
             description_credit: b.description_credit().map(str::to_owned),
             cover_path: cover_file(paths, b.cover_path.as_deref()),
             source: b.source().into(),
