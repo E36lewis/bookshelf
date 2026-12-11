@@ -125,8 +125,7 @@ final class JournalWorkerTests: XCTestCase {
         form.publisher = "Chilton Books"
         let edited = try await worker.editBook(saved.id, form.edit(cover: .keep), for: avery.id)
         XCTAssertTrue(edited.isEdited)
-        XCTAssertEqual(edited.editedBy, avery.id)
-        XCTAssertEqual(edited.editedByName, "Avery")
+        XCTAssertEqual(edited.editors, [BookEditor(userId: avery.id, name: "Avery")])
         XCTAssertEqual(edited.publisher, "Chilton Books")
         XCTAssertEqual(edited.editedFields, [.publisher])
         XCTAssertNotNil(edited.editedAtMs)
@@ -156,18 +155,55 @@ final class JournalWorkerTests: XCTestCase {
 
         var byHand = BookForm(query: " The Tombs of Atuan ", by: .title)
         byHand.author = "Ursula K. Le Guin"
-        let added = try await worker.addBook(byHand.edit(cover: .remove))
+        let added = try await worker.addBook(byHand.edit(cover: .remove), for: avery.id)
         XCTAssertEqual(added.source, .addedByHand)
         XCTAssertEqual(added.title, "The Tombs of Atuan")
         XCTAssertFalse(added.isEdited)
         XCTAssertTrue(added.editedFields.isEmpty)
         XCTAssertNil(added.coverPath)
         do {
-            _ = try await worker.addBook(BookForm().edit(cover: .keep))
+            _ = try await worker.addBook(BookForm().edit(cover: .keep), for: avery.id)
             XCTFail("a book needs a title")
         } catch let error as CoreError {
             XCTAssertEqual(error.userMessage, "A book needs a title.")
         }
+        let addedHistory = try await worker.history(of: added.id, for: avery.id, format: .long)
+        XCTAssertEqual(addedHistory.map(\.text), ["You added this book by hand"])
+    }
+
+    func testTwoEditorsMakeMultipleEditorsAndAHistory() async throws {
+        let worker = try JournalWorker(directory: dir)
+        let avery = try await worker.createProfile(named: "Avery")
+        let sam = try await worker.createProfile(named: "Sam")
+        let saved = try await worker.saveSearchResult(offlineBook("/works/OL1W", "Dune"), for: avery.id)
+        let untouched = try await worker.history(of: saved.id, for: avery.id, format: .long)
+        XCTAssertTrue(untouched.isEmpty)
+
+        var mine = BookForm(book: saved)
+        mine.publisher = "Chilton Books"
+        let edited = try await worker.editBook(saved.id, mine.edit(cover: .keep), for: avery.id)
+        var sams = BookForm(book: edited)
+        sams.pages = "896"
+        let shared = try await worker.editBook(saved.id, sams.edit(cover: .keep), for: sam.id)
+        XCTAssertEqual(shared.editors, [
+            BookEditor(userId: sam.id, name: "Sam"), BookEditor(userId: avery.id, name: "Avery"),
+        ])
+
+        let words = await JournalWorker.editedWords(for: shared, viewer: avery.id, format: .long)
+        XCTAssertEqual(words.pill, "Multiple editors")
+        XCTAssertTrue(
+            words.line?.hasPrefix("Sam and you changed: publisher, pages · ") ?? false, words.line ?? "nil")
+        _ = try await worker.addToShelf(.reading, for: avery.id, book: saved.id)
+        let reading = try await worker.shelf(.reading, for: avery.id)
+        let cards = ShelfLayout.sections(reading.rows).flatMap(\.entries)
+        XCTAssertEqual(cards.map(\.editedWords), ["Multiple editors"])
+
+        let history = try await worker.history(of: saved.id, for: avery.id, format: .long)
+        XCTAssertEqual(history.map(\.text), ["Sam changed pages", "You changed publisher"])
+        XCTAssertTrue(history.allSatisfy { !$0.day.isEmpty })
+        XCTAssertGreaterThanOrEqual(history[0].atMs, history[1].atMs)
+        let seenBySam = try await worker.history(of: saved.id, for: sam.id, format: .long)
+        XCTAssertEqual(seenBySam.map(\.text), ["You changed pages", "Avery changed publisher"])
     }
 
     func testTheSourcesToSearchEveryTime() async throws {

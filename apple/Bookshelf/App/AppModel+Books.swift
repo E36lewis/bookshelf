@@ -40,8 +40,8 @@ extension AppModel {
     }
 
     func addByHand(_ edit: BookEdit) async throws -> PickedBook {
-        guard let worker else { throw CoreError.NotFound(message: "No profile is open.") }
-        let book = try await worker.addBook(edit)
+        guard let worker, let profile else { throw CoreError.NotFound(message: "No profile is open.") }
+        let book = try await worker.addBook(edit, for: profile.id)
         return PickedBook(book: book, existingEntryID: nil)
     }
 
@@ -71,6 +71,12 @@ extension AppModel {
             saved = try await worker.applySourceMatch(update, fields: fields, for: profile.id)
         }
         await bookChanged(announcing: "Updated “\(saved.title)” from \(words.name(update.comparison.source))")
+    }
+
+    func history(of book: BookInfo) async throws -> [HistoryLine] {
+        guard let worker, let profile else { return [] }
+        return try await worker.history(
+            of: book.id, for: profile.id, format: settings?.dateFormat ?? .long, calendar: calendar)
     }
 
     private func bookChanged(announcing message: String) async {

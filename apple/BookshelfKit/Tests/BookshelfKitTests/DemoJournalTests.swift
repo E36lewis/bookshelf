@@ -31,8 +31,8 @@ final class DemoJournalTests: XCTestCase {
         XCTAssertTrue(all.allSatisfy { $0.coverPath == nil })
         XCTAssertTrue(all.contains { $0.excerpt.contains("Gobrin Ice") })
         XCTAssertTrue(all.contains { $0.emptyNote != nil })
-        XCTAssertEqual(all.filter(\.isEdited).map(\.title), ["Piranesi"])
-        XCTAssertEqual(all.compactMap(\.editedWords), ["Edited by you"])
+        let edited = Dictionary(uniqueKeysWithValues: all.filter(\.isEdited).map { ($0.title, $0.editedWords) })
+        XCTAssertEqual(edited, ["Piranesi": "Edited by you", "Dune": "Multiple editors"])
 
         let piranesi = try await worker.entry(try XCTUnwrap(all.first { $0.title == "Piranesi" }).summaryId).book
         XCTAssertEqual(piranesi.publisher, DemoJournal.editedPublisher)
@@ -41,6 +41,20 @@ final class DemoJournalTests: XCTestCase {
         XCTAssertEqual(moby.source, .inventaire)
         XCTAssertEqual(moby.descriptionCredit, "Description from Wikipedia (CC BY-SA)")
         XCTAssertNil(piranesi.descriptionCredit)
+
+        let dune = try await worker.entry(try XCTUnwrap(all.first { $0.title == "Dune" }).summaryId).book
+        XCTAssertEqual(dune.editors.map(\.name), ["Sam", "Avery"])
+        XCTAssertEqual(dune.editedFields, [.publisher, .isbn])
+        XCTAssertEqual(dune.isbn, DemoJournal.dunesIsbn)
+        let history = try await worker.history(of: dune.id, for: avery.id, format: .long, calendar: calendar)
+        XCTAssertEqual(history.map(\.text), ["Sam changed ISBN", "You changed publisher"])
+        let comparison = DemoJournal.comparison(for: dune, from: .openLibrary, named: "Open Library", viewer: avery.id)
+        let publisher = try XCTUnwrap(comparison.fields.first { $0.field == .publisher })
+        XCTAssertEqual(publisher.editor, .you)
+        XCTAssertEqual(publisher.incoming, "Chilton Books")
+        let isbn = try XCTUnwrap(comparison.fields.first { $0.field == .isbn })
+        XCTAssertEqual(isbn.editor, .named(name: "Sam"))
+        XCTAssertNil(comparison.fields.first { $0.field == .title }?.editor)
 
         guard case let .entry(first) = reading.rows.first else { return XCTFail("no entry") }
         let removal = try await worker.remove(first.summaryId)

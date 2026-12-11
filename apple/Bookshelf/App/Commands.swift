@@ -44,10 +44,10 @@ private struct FileMenuItems: View {
     var body: some View {
         Button("Add a Book…") { model.isAddingBook = true }
             .keyboardShortcut(model.shortcut(MenuShortcuts.addBook))
-            .disabled(model.phase != .ready || model.page == .writer || model.page == .profiles || model.isAddingBook)
+            .disabled(model.phase != .ready || model.page == .writer || model.page == .profiles || model.hasOpenSheet)
         Divider()
         Button("New Profile…") { model.newProfile() }
-            .disabled((model.phase != .ready && model.phase != .welcome) || model.page == .writer || model.isAddingBook)
+            .disabled((model.phase != .ready && model.phase != .welcome) || model.page == .writer || model.hasOpenSheet)
         Divider()
         Button("Save") { model.saveWriting() }
             .keyboardShortcut(model.shortcut(MenuShortcuts.save))
@@ -62,7 +62,7 @@ private struct ShelfMenuItems: View {
         ForEach(Shelf.inOrder, id: \.self) { shelf in
             Button(shelf.title) { model.show(shelf) }
                 .keyboardShortcut(model.shortcut(MenuShortcuts.title(for: shelf)))
-                .disabled(model.phase != .ready || model.page == .writer || model.isAddingBook)
+                .disabled(model.phase != .ready || model.page == .writer || model.hasOpenSheet)
         }
     }
 }

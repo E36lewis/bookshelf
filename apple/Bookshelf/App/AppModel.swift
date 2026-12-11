@@ -27,6 +27,14 @@ final class AppModel {
         var message: String
     }
 
+    enum BookSheet: Identifiable {
+        case editDetails
+        case update
+        case history
+
+        var id: Self { self }
+    }
+
     struct PickedBook: Identifiable {
         var id: String { book.id }
         var book: BookInfo
@@ -67,6 +75,7 @@ final class AppModel {
 
     var problem: Problem?
     var isAddingBook = false
+    var bookSheet: BookSheet?
     var focusNewProfile = false
 
     let options = LaunchOptions.current
@@ -367,6 +376,7 @@ final class AppModel {
             entry = nil
             summaryBlocks = []
             edited = .unedited
+            bookSheet = nil
         }
         page = .book
         Task { await loadEntry(id) }
@@ -378,6 +388,7 @@ final class AppModel {
         summaryBlocks = []
         edited = .unedited
         lastRemoval = nil
+        bookSheet = nil
     }
 
     func loadEntry(_ id: String) async {
@@ -463,6 +474,7 @@ final class AppModel {
             if selectedEntryID == id {
                 selectedEntryID = nil
                 entry = nil
+                bookSheet = nil
                 if page == .book { page = .shelves }
             }
             lastRemoval = removal
@@ -564,8 +576,12 @@ final class AppModel {
 
     // MARK: Reading and writing pages
 
+    var hasOpenSheet: Bool {
+        isAddingBook || bookSheet != nil
+    }
+
     var canOpenPages: Bool {
-        selectedEntry != nil && page == .book && !isAddingBook
+        selectedEntry != nil && page == .book && !hasOpenSheet
     }
 
     func openReader() {
@@ -619,6 +635,7 @@ final class AppModel {
 
     func closeBook() {
         guard page == .book else { return }
+        bookSheet = nil
         returningTo = selectedEntryID
         page = .shelves
     }

@@ -197,21 +197,32 @@ the usual two don't. A book can also be **added by hand**.
   the core remembers which details were edited, when, and by whom.
 - **Saying who edited.** The core writes the words, for the profile
   that's looking: "Edited by you", "Edited by Sam", or just "Edited" once
-  that profile is deleted. The shelf card's badge uses the row's
-  `editedWords`, already worked out by the core. The book page asks
-  `JournalWorker.editedWords` for its pill and its line ("You changed:
-  publisher · Dec 10, 2026") and keeps them in `AppModel.edited`.
+  that profile is deleted. When the book's current edits come from more
+  than one profile (`book.editors`, latest first), the pill says
+  "Multiple editors" and the line names them all ("Sam and you changed:
+  title, publisher · Dec 10, 2026"). The shelf card's badge uses the
+  row's `editedWords`, already worked out by the core. The book page asks
+  `JournalWorker.editedWords` for its pill and its line and keeps them in
+  `AppModel.edited`.
+- **The edit history.** The core keeps one line per change, newest
+  first: "Sam changed author", "You took cover from Inventaire", "You
+  added this book by hand", each with its day in the profile's date
+  format. The Edit History sheet shows them. It opens from the ⋯ menu on
+  any edited book, and from the "Multiple editors" pill.
 - **Updating from a source.** The core finds the book in one source and
   compares it, detail by detail, with what's saved (`findSourceMatch`).
   Only details the book doesn't have yet start ticked; edited ones are
   never ticked for you. Ticking an edited one turns the button red (and
-  Return no longer presses it) and shows a warning. The mark (✎ Your
-  edit, ✎ Sam's edit), warning, button title and follow-up line all come
-  from the core, for the book's editor (`UpdateTicks`).
+  Return no longer presses it) and shows a warning. Each edited detail
+  names its own editor (`FieldComparison.editor`), so the mark (✎ Your
+  edit, ✎ Sam's edit) is per row. The warning, button title and
+  follow-up line come from the core for the editors of the ticked edits
+  ("This replaces 2 edits by Ann and Sam: Title, Author.", "Replace 2
+  edits and use 3"). `UpdateTicks` gathers them.
   `applySourceMatch` saves the ticked details.
 - **A book added by hand.** Every detail filled in counts as edited when
-  compared with a source, but adding records no profile, so its marks
-  read "✎ Edited" rather than "✎ Your edit".
+  compared with a source. `addBook(_:for:)` records the profile that
+  added it, so those details are that profile's edits.
 - **The Wikipedia credit.** A description from Inventaire comes from
   Wikipedia, so the book page shows the core's credit line
   (`book.descriptionCredit`). It goes once someone edits the description.
@@ -411,7 +422,9 @@ off the main thread; the model awaits it and keeps what comes back.
   (`nil` when not searching), `returningTo` (the book whose page was just
   left, so its card can take focus back), `writer` (the writing session
   while the writer is open), `lastRemoval` (the entry just removed, shown
-  with an Undo button until another book is opened), `editor` (the
+  with an Undo button until another book is opened), `bookSheet` (the
+  book page's open sheet: Edit Details, Update from a Source or Edit
+  History; `nil` again once the book is left), `editor` (the
   writing page's text view, which the Format, Find and text menus act
   on), and `shelvesStamp` (the journal's change token and the day the
   shelves were laid out for).
@@ -467,6 +480,9 @@ off the main thread; the model awaits it and keeps what comes back.
   on a shelf. (Searching and editing are in `AppModel+Books.swift`.)
   `add`: puts it on a shelf and opens its page. `openEntry`: "Open My
   Entry" from Add a Book.
+- `hasOpenSheet`: Add a Book or one of the book page's sheets is open.
+  Add a Book, New Profile, the shelves (⌘1–3), Search and the Book menu
+  are off while it's true, so nothing changes behind a sheet.
 - `canOpenPages`: whether the Book menu's page items apply.
 - `openReader`, `openWriter`: open the reader or the writer. The writer
   starts in focus mode if the profile likes it.
@@ -499,12 +515,15 @@ made-up results, covers and comparisons from `DemoJournal`.
   the core says it's finished. A demo journal answers once.
 - `searchThumbnail`: a search result's cover, by URL. Trouble returns
   nil: covers are decoration.
-- `addByHand`: saves a book typed in by hand. It isn't on any shelf yet,
-  so it comes back as a `PickedBook` for the shelf question.
+- `addByHand`: saves a book typed in by hand, as this profile. It isn't
+  on any shelf yet, so it comes back as a `PickedBook` for the shelf
+  question.
 - `saveDetails`: Edit Details' Save, as this profile.
 - `findUpdate`, `applyUpdate`: Update from a Source. `nil` from
   `findUpdate` means the source has no match. In a demo journal the
   ticked details are saved as an ordinary edit.
+- `history`: the book's edit history for the Edit History sheet, in the
+  profile's date format and the Mac's time zone.
 - `bookChanged` (private): after a change, reloads the open book and the
   shelves and tells VoiceOver what happened.
 
@@ -554,7 +573,8 @@ update as the model changes.
   The toolbar menu items are removed, because the toolbar is how you get
   around (back, the shelf tabs) and must not be hidden or rearranged.
 - `FileMenuItems`: Add a Book…, New Profile… (the profiles page with its
-  form ready) and Save.
+  form ready) and Save. Like the shelves, Search and the Book menu, Add
+  a Book and New Profile are off while a sheet is open (`hasOpenSheet`).
 - `ShelfMenuItems`: one item per shelf, with ⌘1–3.
 - `BookMenuItems`: Write or Edit Summary, Read Summary, Read It Again and
   Remove from My Shelf (⌘⌫, which gives way to text editing while typing).
@@ -790,7 +810,8 @@ sources, then adding the book by hand.
     two. It starts ticked when the saved sources aren't the usual two.
   - **One-off searches.** The backups' buttons, and "Search the backups
     too", search other sources just this once (`oneOff`). Typing a new
-    query or changing the picks drops back to the picked sources.
+    query, changing Search by or changing the picks drops back to the
+    picked sources.
   - **What it shows**, in order: a failed search (it needs the
     internet), "Find a Book" before anything is typed, "Pick a Source"
     with none picked, then the results. If a source didn't answer, a note
@@ -845,16 +866,30 @@ A book's page.
   read, and the summary, in one readable column. Under the book's facts
   are a pill naming where its details came from ("From Open Library",
   "Added by hand") and, if someone edited them, a pill and a line saying
-  who and when. "About this book" ends with the Wikipedia credit when
-  the core gives one. The header has back, the book's title, and a ⋯
-  menu (Edit Details…, Update from a Source…, Read It Again, Remove).
-  The two details sheets hang off this page. Clicking the summary opens
-  the writing page.
+  who and when. With more than one editor the pill reads "Multiple
+  editors" and is a button that opens the edit history. "About this
+  book" ends with the Wikipedia credit when the core gives one. The
+  header has back, the book's title, and a ⋯ menu (Edit Details…, Update
+  from a Source…, Edit History… for an edited book, Read It Again,
+  Remove). The three sheets hang off this page through
+  `AppModel.bookSheet`, so the menus know one is open. Clicking the
+  summary opens the writing page.
 - `ReadingDatesView`: started and finished dates, each with a calendar,
   Today and Clear, and "Finished in 10 days" once both are set. Days that
   would contradict the other date can't be picked.
 - `DateRow`, `CalendarPopover`: one date and its calendar, with the week
   starting on the profile's day.
+
+## apple/Bookshelf/Views/EditHistorySheet.swift
+
+Book page › ⋯ › Edit History…, or the "Multiple editors" pill.
+
+- `EditHistorySheet`: "Edit History" and the book's title, then one row
+  per change, newest first: the core's line ("Sam changed publisher")
+  with its day beneath. Each row is one element to VoiceOver. The
+  history loads through `AppModel.history`, off the main thread; until
+  then it says "Loading the history…", and it shows the error if that
+  fails. Done (Return) or Esc closes it.
 
 ## apple/Bookshelf/Views/ProfilesView.swift
 
@@ -944,7 +979,8 @@ Book, the book page, the shelf and Update from a Source.
   or nothing (added by hand). `onInk` draws it on a selected pill.
   Markers are hidden from VoiceOver; the name beside them is read.
 - `SourcePill`: a marker and a name in a pill ("From Inventaire").
-- `EditedPill`: a pencil and "Edited by you" in an ink pill.
+- `EditedPill`: a pencil and "Edited by you" (or "Multiple editors") in
+  an ink pill.
 - `EditedBadge`: the shelf card's round pencil badge, with the words as
   its tooltip and VoiceOver label.
 - `SourceStatusPill`, `SourceStatusRow`: one pill per source asked, above
@@ -974,8 +1010,9 @@ profile shares").
 - `CompareTable`: Use, Detail, Yours now and From the source. A detail
   is a row if the source offers something different, or if the book
   already has it and the source agrees. Only offered details get a
-  checkbox; the rest say "Same". An edited detail carries the editor's
-  mark (✎ Your edit). The cover row shows both covers.
+  checkbox; the rest say "Same". An edited detail carries its own
+  editor's mark (✎ Your edit, ✎ Sam's edit). The cover row shows both
+  covers.
 - `WarningBox`: the warning in bold, then the core's follow-up line
   ("What you wrote there will be gone, though you can always edit it
   again.").
@@ -1164,9 +1201,12 @@ Markdown. It never goes online.
 - `seed`: fills an empty journal and returns Avery's profile. The
   chosen theme is set on every profile, so screenshots can be light or
   dark. Dates count back from "today", with two books finished last year.
-  Avery has edited Piranesi's publisher (`editedPublisher`), so an edited
-  book shows; Moby-Dick comes from Inventaire, so its description has
-  the Wikipedia credit.
+  A book can carry `edits`, saved as an ordinary edit by the profile
+  whose book it is. Avery has edited Piranesi's publisher
+  (`editedPublisher`), so "Edited by you" shows. Avery edited Dune's
+  publisher and Sam its ISBN (`dunesIsbn`), so Dune shows "Multiple
+  editors" and an edit history. Moby-Dick comes from Inventaire, so its
+  description has the Wikipedia credit.
 - `searchResults`: Ursula K. Le Guin's books, from Open Library,
   Inventaire and the Library of Congress. Two have no cover, to show the
   stand-in.
@@ -1180,9 +1220,10 @@ Markdown. It never goes online.
 - `comparison`: Update from a Source without a source. The source
   "offers" the publisher the book was seeded with, 300 pages and a
   made-up ISBN where the book has none, and a made-up description. The
-  cover is never offered. The editor is worked out for the
-  viewer (`editor(of:viewer:)`), as the core would. `applying` turns the
-  ticked details into an ordinary edit.
+  cover is never offered. Each edited detail's editor is worked out for
+  the viewer (`editor(of:field:viewer:)`): the profile whose seeded edit
+  it was, else the book's latest editor. `applying` turns the ticked
+  details into an ordinary edit.
 - `averysBooks`, `samsBooks`: the books. Sam has Dune too: the same book,
   a separate entry.
 
@@ -1209,16 +1250,18 @@ imports `BookshelfKit`.
   line ends as `\n`. `rescueBody` writes to the recovery folder and
   returns the file. `remove` returns a `Removal`; `restoreEntry` puts it
   back exactly as it was.
-- Books and their details, on the queue: `book`, `addBook` (by hand; no
-  profile, no shelf yet), `editBook(_:_:for:)` (as a profile, so the
-  core can say who edited), and `searchSources`, `setSearchSources` (the
-  profile's sources to search every time).
+- Books and their details, on the queue: `book`, `addBook(_:for:)` (by
+  hand, as a profile; no shelf yet), `editBook(_:_:for:)` (as a profile,
+  so the core can say who edited), and `searchSources`,
+  `setSearchSources` (the profile's sources to search every time).
 - Beside the queue: `startSearch` (returns a handle), `searchThumbnail`
   (a result's cover by URL; the core refuses hosts that aren't a
   source's, keeps a few downloading at once, and keeps them for the
   session), `saveSearchResult` (with description and cover),
   `findSourceMatch` (`nil` when the source has no match),
-  `applySourceMatch` (saves the ticked fields), `backupStatus`,
+  `applySourceMatch` (saves the ticked fields), `history` (a book's
+  changes as lines with their day, newest first, for a profile, in a
+  date format and the Mac's time zone at that moment), `backupStatus`,
   `setBackupFolder`, `backUpNow` (once a day; returns the new file),
   `exportMarkdown`.
 - `nextUpdate(of:)`: waits for a search's next update on a GCD thread;
@@ -1242,8 +1285,8 @@ writing prompts, the autosave delay, word count, email checking (blank is
 - `bookWords`: the core's names for book sources and details, as
   `BookWords`.
 - `editedWords`: who edited a book, for the profile looking at it:
-  `EditedWords`, a pill ("Edited by Sam") and a line ("Sam changed:
-  publisher · Dec 10, 2026"), or `.unedited`. The date is the local day
+  `EditedWords`, a pill ("Edited by Sam", "Multiple editors") and a line
+  ("Sam changed: publisher · Dec 10, 2026"), or `.unedited`. The date is the local day
   of the edit.
 - `AccentPalettes`: one accent's shades for light and dark windows.
 
@@ -1292,9 +1335,10 @@ can be tested. The core lays out the shelves; this is what's left.
   Gotchas). `hasTitle` decides whether Save is on.
 - `UpdateTicks`: the update table's rows and what's ticked. It starts
   with the core's ticks. Only offered details can be ticked.
-  `replacedEdits` are ticked details that were edited. `warning`,
-  `buttonTitle`, `mark` and `tail` are the core's words for the book's
-  editor (`editor`; "someone" when the core names nobody).
+  `replacedEdits` are ticked details that were edited, and
+  `replacedEditors` who edited each ("someone" when the core names
+  nobody). `warning`, `buttonTitle` and `tail` are the core's words for
+  those editors; `mark(_:)` is one row's.
 - `RGB`: an sRGB colour as `#rrggbb`, as the core stores accents.
 - `MenuShortcuts`: the titles the Mac app looks up in the core's shortcut
   table, and `table` to build the lookup.
@@ -1404,9 +1448,10 @@ Info.plist, so it is a preview too.
 
 The demo journal fills every shelf offline (two on Reading, five on
 Finished across two years, two on Eventually), with no covers downloaded,
-Markdown summaries, and one book with nothing written. Only Piranesi is
-edited ("Edited by you", its publisher), and Moby-Dick, from Inventaire,
-has the Wikipedia credit. Removing and restoring round-trips. Its search
+Markdown summaries, and one book with nothing written. Piranesi is
+edited by Avery ("Edited by you", its publisher) and Dune by Avery and
+Sam ("Multiple editors"; its history and comparison name each), and
+Moby-Dick, from Inventaire, has the Wikipedia credit. Removing and restoring round-trips. Its search
 results have made-up PNG covers (two without) and save offline, keeping
 their source. Its comparison ticks only the gaps, and applying it saves.
 Its search keeps to the sources asked, in the core's order, and skips
@@ -1423,8 +1468,11 @@ day), export, settings, profile edits, date parsing, UTF-16 offsets and
 the core's pure helpers. Also: editing a book records only the details
 that changed, and who did it, as each profile sees it ("Edited by you"
 for Avery, "Edited by Avery" for Sam); a page count that isn't a number
-is refused; a book added by hand isn't counted as edited, and needs a
-title. The sources to search start as the usual two, are kept in the
+is refused; a book added by hand isn't counted as edited, needs a
+title, and its history says who added it. When two profiles edit a
+book it says "Multiple editors" (on the book and its shelf card), the
+line names both, and the history lists each change, newest first, as
+each profile sees it. The sources to search start as the usual two, are kept in the
 core's order and can't be empty, and a cover from a host that isn't a
 source's is refused. A search streams to a finished update (offline:
 HathiTrust skips a title search), and cancelling the waiting task stops
@@ -1438,9 +1486,11 @@ wording, colours, that every menu title is in the core's shortcut table,
 and the worker's static helpers. Also: the sources' names, pills and
 markers from the core (seven, the usual two first), Add a Book's wording
 and `SearchPicture` (nothing found, a source that didn't answer, backups
-left), the edited words for you, another profile and a deleted one, the
+left), the edited words for you, another profile, a deleted one and
+several ("Multiple editors"), the demo's editor for each detail, the
 form becoming an edit, and the update ticks (gaps ticked, edits never;
-the warning and button for your edit or Sam's).
+each row's mark; the warning and button for your edit, Sam's, or both
+together).
 
 ## apple/BookshelfKit/Tests/BookshelfKitTests/WritingSessionTests.swift
 
@@ -1491,7 +1541,8 @@ books need no network, and Add a Book shows made-up results.
   Then Piranesi: the card's label says "Edited by you", the book page
   shows the edited pill, and the ⋯ menu's Edit Details and Update from a
   Source sheets. Ticking the edited publisher must show the warning and
-  turn the button into "Replace my edit…".
+  turn the button into "Replace my edit…". Then Dune: its card and pill
+  say "Multiple editors", and the pill opens the Edit History sheet.
 - `checkGrid`, `narrowWindow`: in a wide window, three cards fill a row
   and a short row is centred; in a narrow one (588 pt for the grid), two
   to a row with the last centred. Same widths, 16 pt gaps.
