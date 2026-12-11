@@ -58,7 +58,7 @@ public sealed partial class BookPage : BookshelfPage
         About.Visibility = string.IsNullOrWhiteSpace(book.Description) ? Visibility.Collapsed : Visibility.Visible;
         DescriptionCredit.Text = book.DescriptionCredit ?? "";
         DescriptionCredit.Visibility = book.DescriptionCredit is null ? Visibility.Collapsed : Visibility.Visible;
-        HistoryItem.Visibility = book.IsEdited ? Visibility.Visible : Visibility.Collapsed;
+        HistoryItem.Visibility = book.HasHistory ? Visibility.Visible : Visibility.Collapsed;
         _ = ShowProvenanceAsync(book);
 
         ShowDates(entry);

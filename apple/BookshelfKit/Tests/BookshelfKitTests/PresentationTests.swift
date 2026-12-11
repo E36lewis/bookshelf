@@ -92,7 +92,7 @@ final class PresentationTests: XCTestCase {
         let book = BookInfo(
             id: "b", title: "Dune", subtitle: nil, author: "Frank Herbert", isbn: nil, publisher: "Ace",
             description: nil, publishedDate: "1965", pageCount: 412, coverPath: nil,
-            source: .openLibrary, isEdited: false, editedFields: [], editedAtMs: nil, editors: [],
+            source: .openLibrary, isEdited: false, hasHistory: false, editedFields: [], editedAtMs: nil, editors: [],
             descriptionCredit: nil)
         XCTAssertEqual(Wording.bookFacts(book), "Ace · 1965 · 412 pages")
         var bare = book
@@ -122,7 +122,8 @@ final class PresentationTests: XCTestCase {
         BookInfo(
             id: "b", title: "Dune", subtitle: nil, author: "Frank Herbert", isbn: nil, publisher: "Ace",
             description: "Sand.", publishedDate: "1965", pageCount: 412, coverPath: nil, source: source,
-            isEdited: !edited.isEmpty, editedFields: edited, editedAtMs: edited.isEmpty ? nil : 1_765_000_000_000,
+            isEdited: !edited.isEmpty, hasHistory: !edited.isEmpty, editedFields: edited,
+            editedAtMs: edited.isEmpty ? nil : 1_765_000_000_000,
             editors: editors, descriptionCredit: nil)
     }
 

@@ -137,7 +137,9 @@ public enum DemoJournal {
     static func editor(of book: BookInfo, field: BookField, viewer: String) -> EditedBy {
         let seeded = seededEditor(of: book.title, field: field)
         let found = book.editors.first { seeded != nil && $0.name == seeded }
-        guard let editor = found ?? book.editors.first else { return .someone }
+        guard let editor = found ?? book.editors.first else {
+            return book.source == .addedByHand ? .you : .someone
+        }
         if editor.userId == viewer { return .you }
         return editor.name.map { .named(name: $0) } ?? .someone
     }

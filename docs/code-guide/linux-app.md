@@ -260,7 +260,9 @@ The home page (the shelves):
   are a tab list to screen readers, with one tab selected. They follow the
   stack when something else, such as the 1/2/3 keys, changes the shelf.
 - `populate_list`: fills one shelf from the core's layout of it. Finished
-  books are grouped under year headings. If the shelf can't be read, the
+  books are grouped under year headings. Who edited each book comes from
+  one query for the whole shelf (`history::shelf_editors`), handed to
+  each card. If the shelf can't be read, the
   cards already showing are kept (an empty shelf would look like lost
   books) and a toast explains.
 - `year_heading`: "2026 · 12 books" above that year's finished books.
@@ -305,7 +307,8 @@ as a finished page. Writing itself happens on the writing page.
     opens the edit history. With one editor it stays a plain pill.
   - The "⋯" menu has **Edit details…** (`book_form.rs`), **Update from a
     source…** (`update.rs`), **Edit history…** (`history.rs`, shown once
-    the book has been edited, whoever did it), then **Read it again** (a
+    the book has any history: edited, updated from a source or added by
+    hand, whoever did it), then **Read it again** (a
     new entry for the same book, started today) and **Remove from my
     shelf**.
   - After an edit or an update, the top of the page and "About this book"

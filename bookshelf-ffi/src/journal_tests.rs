@@ -985,6 +985,7 @@ fn every_book_knows_its_source() {
         .unwrap();
     assert_eq!(a.source, BookSource::Inventaire);
     assert!(!a.is_edited && a.edited_fields.is_empty() && a.edited_at_ms.is_none());
+    assert!(!a.has_history);
     let again = f
         .journal
         .save_search_result(user.clone(), inventaire)
@@ -1192,6 +1193,10 @@ fn a_source_match_ticks_gaps_and_applies_only_what_was_picked() {
     assert_eq!(applied.published_date.as_deref(), Some("1990"));
     assert_eq!(applied.page_count, Some(412), "not picked");
     assert!(!applied.is_edited, "the year is the source's now");
+    assert!(
+        applied.has_history,
+        "the replaced edit stays in the history"
+    );
     assert_eq!(applied.edited_at_ms, None);
     assert_eq!(
         applied.source,
@@ -1392,6 +1397,13 @@ fn a_book_added_by_hand() {
         .unwrap();
     assert_eq!(history.len(), 1);
     assert_eq!(history[0].text, "You added this book by hand");
+    assert!(book.has_history, "a book added by hand has a history");
+    let missing = "00000000-0000-0000-0000-000000000000".to_string();
+    assert!(matches!(
+        f.journal
+            .book_history(user.clone(), missing, DateFormat::Long, 0),
+        Err(CoreError::NotFound { .. })
+    ));
     let fake = SearchResult {
         source: BookSource::AddedByHand,
         ..offline_book("x", "X")

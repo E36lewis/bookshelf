@@ -1972,6 +1972,7 @@ public struct BookInfo: Equatable, Hashable {
     public var coverPath: String?
     public var source: BookSource
     public var isEdited: Bool
+    public var hasHistory: Bool
     public var editedFields: [BookField]
     public var editedAtMs: Int64?
     public var editors: [BookEditor]
@@ -1979,7 +1980,7 @@ public struct BookInfo: Equatable, Hashable {
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(id: String, title: String, subtitle: String?, author: String?, isbn: String?, publisher: String?, description: String?, publishedDate: String?, pageCount: Int64?, coverPath: String?, source: BookSource, isEdited: Bool, editedFields: [BookField], editedAtMs: Int64?, editors: [BookEditor], descriptionCredit: String?) {
+    public init(id: String, title: String, subtitle: String?, author: String?, isbn: String?, publisher: String?, description: String?, publishedDate: String?, pageCount: Int64?, coverPath: String?, source: BookSource, isEdited: Bool, hasHistory: Bool, editedFields: [BookField], editedAtMs: Int64?, editors: [BookEditor], descriptionCredit: String?) {
         self.id = id
         self.title = title
         self.subtitle = subtitle
@@ -1992,6 +1993,7 @@ public struct BookInfo: Equatable, Hashable {
         self.coverPath = coverPath
         self.source = source
         self.isEdited = isEdited
+        self.hasHistory = hasHistory
         self.editedFields = editedFields
         self.editedAtMs = editedAtMs
         self.editors = editors
@@ -2026,6 +2028,7 @@ public struct FfiConverterTypeBookInfo: FfiConverterRustBuffer {
                 coverPath: FfiConverterOptionString.read(from: &buf), 
                 source: FfiConverterTypeBookSource.read(from: &buf), 
                 isEdited: FfiConverterBool.read(from: &buf), 
+                hasHistory: FfiConverterBool.read(from: &buf), 
                 editedFields: FfiConverterSequenceTypeBookField.read(from: &buf), 
                 editedAtMs: FfiConverterOptionInt64.read(from: &buf), 
                 editors: FfiConverterSequenceTypeBookEditor.read(from: &buf), 
@@ -2046,6 +2049,7 @@ public struct FfiConverterTypeBookInfo: FfiConverterRustBuffer {
         FfiConverterOptionString.write(value.coverPath, into: &buf)
         FfiConverterTypeBookSource.write(value.source, into: &buf)
         FfiConverterBool.write(value.isEdited, into: &buf)
+        FfiConverterBool.write(value.hasHistory, into: &buf)
         FfiConverterSequenceTypeBookField.write(value.editedFields, into: &buf)
         FfiConverterOptionInt64.write(value.editedAtMs, into: &buf)
         FfiConverterSequenceTypeBookEditor.write(value.editors, into: &buf)

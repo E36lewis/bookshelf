@@ -151,12 +151,11 @@ impl Journal {
             let conn = self.conn();
             let date_format = models::get_settings(&conn, &user_id)?.date_format;
             let entries = models::list_summaries(&conn, &user_id, shelf.into())?;
-            let mut edited_words = std::collections::HashMap::new();
-            for entry in &entries {
-                if let Some(who) = history::book_editors(&conn, &entry.book, &user_id)? {
-                    edited_words.insert(entry.book.id.clone(), who.pill());
-                }
-            }
+            let edited_words =
+                history::shelf_editors(&conn, entries.iter().map(|e| &e.book), &user_id)?
+                    .into_iter()
+                    .map(|(id, who)| (id, who.pill()))
+                    .collect();
             (entries, date_format, edited_words)
         };
         let view = present::shelf_view(&entries, shelf.into(), &date_format, today, &tz);

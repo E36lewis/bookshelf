@@ -30,6 +30,7 @@ struct BookBackButton: View {
         }
         .buttonStyle(BackButtonStyle())
         .keyboardShortcut(.cancelAction)
+        .disabled(model.hasOpenSheet)
         .help("Back to your shelf (Esc)")
         .accessibilityIdentifier("book.back")
     }
@@ -104,7 +105,7 @@ struct BookPageView: View {
                 Menu {
                     Button("Edit Details…") { model.bookSheet = .editDetails }
                     Button("Update from a Source…") { model.bookSheet = .update }
-                    if book.isEdited {
+                    if book.hasHistory {
                         Button("Edit History…") { model.bookSheet = .history }
                     }
                     Divider()

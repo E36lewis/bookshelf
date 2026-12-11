@@ -208,7 +208,8 @@ the usual two don't. A book can also be **added by hand**.
   first: "Sam changed author", "You took cover from Inventaire", "You
   added this book by hand", each with its day in the profile's date
   format. The Edit History sheet shows them. It opens from the ⋯ menu on
-  any edited book, and from the "Multiple editors" pill.
+  any book with a history (edited, updated from a source or added by
+  hand), and from the "Multiple editors" pill.
 - **Updating from a source.** The core finds the book in one source and
   compares it, detail by detail, with what's saved (`findSourceMatch`).
   Only details the book doesn't have yet start ticked; edited ones are
@@ -861,7 +862,8 @@ A book's details as a form, for adding by hand and for Edit Details.
 A book's page.
 
 - `BookScreen`: the book page, or a moment's wait while the entry loads.
-- `BookBackButton`: back to the shelf (Esc).
+- `BookBackButton`: back to the shelf (Esc). It's switched off while a
+  sheet is open, so Esc in a sheet only ever closes the sheet.
 - `BookPageView`: as on Linux: the book, what it's about, when it was
   read, and the summary, in one readable column. Under the book's facts
   are a pill naming where its details came from ("From Open Library",
@@ -870,7 +872,7 @@ A book's page.
   editors" and is a button that opens the edit history. "About this
   book" ends with the Wikipedia credit when the core gives one. The
   header has back, the book's title, and a ⋯ menu (Edit Details…, Update
-  from a Source…, Edit History… for an edited book, Read It Again,
+  from a Source…, Edit History… for a book with a history, Read It Again,
   Remove). The three sheets hang off this page through
   `AppModel.bookSheet`, so the menus know one is open. Clicking the
   summary opens the writing page.
@@ -1222,7 +1224,9 @@ Markdown. It never goes online.
   made-up ISBN where the book has none, and a made-up description. The
   cover is never offered. Each edited detail's editor is worked out for
   the viewer (`editor(of:field:viewer:)`): the profile whose seeded edit
-  it was, else the book's latest editor. `applying` turns the ticked
+  it was, else the book's latest editor. A book added by hand in the
+  demo, with no editors, reads as the viewer's ("✎ Your edit"), as the
+  core says for the profile that added it. `applying` turns the ticked
   details into an ordinary edit.
 - `averysBooks`, `samsBooks`: the books. Sam has Dune too: the same book,
   a separate entry.
@@ -1542,7 +1546,8 @@ books need no network, and Add a Book shows made-up results.
   shows the edited pill, and the ⋯ menu's Edit Details and Update from a
   Source sheets. Ticking the edited publisher must show the warning and
   turn the button into "Replace my edit…". Then Dune: its card and pill
-  say "Multiple editors", and the pill opens the Edit History sheet.
+  say "Multiple editors", and the pill opens the Edit History sheet. Esc
+  on that sheet closes it and leaves the book page open.
 - `checkGrid`, `narrowWindow`: in a wide window, three cards fill a row
   and a short row is centred; in a narrow one (588 pt for the grid), two
   to a row with the last centred. Same widths, 16 pt gaps.

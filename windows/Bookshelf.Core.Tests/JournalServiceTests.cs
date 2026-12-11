@@ -181,6 +181,7 @@ public sealed class JournalServiceTests : IDisposable
         var added = await journal.AddBookAsync(avery.Id, form.ToEdit(new CoverChange.Keep()));
         Assert.Equal(BookSource.AddedByHand, added.Source);
         Assert.False(added.IsEdited);
+        Assert.True(added.HasHistory);
         Assert.Equal("Added by hand", BookshelfFfiMethods.BookSourcePill(added.Source));
         Assert.Null(await JournalService.EditedLineAsync(added, avery.Id, DateFormat.Long));
         Assert.Null(await JournalService.EditedPillAsync(added, avery.Id));

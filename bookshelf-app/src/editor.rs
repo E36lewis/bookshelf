@@ -193,7 +193,7 @@ pub fn summary_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
     let edit_btn = menu_button("Edit details…");
     let update_btn = menu_button("Update from a source…");
     let history_btn = menu_button("Edit history…");
-    history_btn.set_visible(!book.edited.is_empty());
+    history_btn.set_visible(has_history(ctx, &book.id));
     let again_btn = gtk::Button::builder()
         .label("Read it again")
         .tooltip_text("Start a new entry for this book, with its own dates and thoughts")
@@ -246,7 +246,7 @@ pub fn summary_page(ctx: &Rc<Ctx>, summary_id: &str) -> adw::NavigationPage {
                 page.set_title(&book.title);
             }
             if let Some(btn) = history_btn.upgrade() {
-                btn.set_visible(!book.edited.is_empty());
+                btn.set_visible(has_history(&ctx, &book.id));
             }
             *current.borrow_mut() = book;
         })
@@ -622,4 +622,8 @@ pub(crate) fn error_page(message: &str) -> adw::NavigationPage {
         .title("Error")
         .child(&toolbar)
         .build()
+}
+
+fn has_history(ctx: &Ctx, book_id: &str) -> bool {
+    bookshelf_core::history::has_changes(&ctx.conn, book_id).unwrap_or(false)
 }
