@@ -110,6 +110,7 @@ version = "0.9.0"
 dependencies = [
  "bookshelf-core",
  "chrono",
+ "futures-channel",
  "gtk4",
  "libadwaita",
  "pulldown-cmark",

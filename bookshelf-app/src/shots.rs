@@ -3,15 +3,17 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use adw::prelude::*;
+use bookshelf_core::edits::{self, BookEdit, CoverEdit};
 use bookshelf_core::models::*;
+use bookshelf_core::sources::{Answer, CantSearch};
 use chrono::{Datelike, Duration as Days, Local, NaiveDate};
 use gtk::glib;
 
 use crate::Ctx;
 
-const STEPS: [&str; 11] = [
+const STEPS: [&str; 17] = [
     "profiles", "shelf", "tabs", "search", "book", "settings", "dialog", "add", "results",
-    "writer", "reader",
+    "writer", "reader", "advanced", "backups", "edited", "badge", "edit", "update",
 ];
 
 pub(crate) fn run(ctx: &Rc<Ctx>, window: &adw::ApplicationWindow) {
@@ -72,12 +74,56 @@ pub(crate) fn run(ctx: &Rc<Ctx>, window: &adw::ApplicationWindow) {
                 "add" => ctx.nav.push(&crate::search::search_page(&ctx, &user)),
                 "writer" => ctx.nav.push(&crate::writer::writer_page(&ctx, &piranesi)),
                 "reader" => ctx.nav.push(&crate::reader::reader_page(&ctx, &piranesi)),
-                _ => {
-                    let source = demo_search();
-                    let (page, field) =
-                        crate::search::search_page_from(&ctx, &user, ctx.sources.clone(), source);
+                "advanced" => {
+                    let built = demo_page(&ctx, &user);
+                    built.advanced.set_active(true);
+                    for key in [
+                        "german_national_library",
+                        "french_national_library",
+                        "hathitrust",
+                    ] {
+                        if let Some(check) = find_named::<gtk::CheckButton>(&built.page, key) {
+                            check.set_active(true);
+                        }
+                    }
+                    built.entry.set_text("piranesi");
+                }
+                "backups" => {
+                    demo_page(&ctx, &user)
+                        .entry
+                        .set_text("der hund der unterwegs zu einem stern war");
+                }
+                "edited" => {
+                    edit_piranesi(&ctx, &piranesi);
+                    ctx.nav.push(&crate::editor::summary_page(&ctx, &piranesi));
+                }
+                "badge" => {}
+                "edit" | "update" => {
+                    let page = crate::editor::summary_page(&ctx, &piranesi);
                     ctx.nav.push(&page);
-                    field.set_text("le guin");
+                    pause().await;
+                    let book = book_of(&ctx, &piranesi);
+                    if step == "edit" {
+                        crate::book_form::open(&ctx, &page, Some(&book), |_| {});
+                    } else {
+                        crate::update::open_with(
+                            &ctx,
+                            &page,
+                            &book,
+                            &user.id,
+                            demo_finder(book.clone()),
+                            |_, _| {},
+                        );
+                        pause().await;
+                        let mut checks = vec![];
+                        collect::<gtk::CheckButton>(&window, &mut checks);
+                        for check in checks {
+                            check.set_active(true);
+                        }
+                    }
+                }
+                _ => {
+                    demo_page(&ctx, &user).entry.set_text("le guin");
                 }
             }
             pause().await;
@@ -127,7 +173,7 @@ pub(crate) fn run(ctx: &Rc<Ctx>, window: &adw::ApplicationWindow) {
                 }
             }
             match step {
-                "profiles" | "shelf" => {}
+                "profiles" | "shelf" | "badge" => {}
                 "search" => {
                     if let Some(bar) = showing(&ctx).and_then(|p| find::<gtk::SearchBar>(&p)) {
                         bar.set_search_mode(false);
@@ -137,8 +183,8 @@ pub(crate) fn run(ctx: &Rc<Ctx>, window: &adw::ApplicationWindow) {
                     joined_tabs(false);
                     window.set_focus_visible(false);
                 }
-                "dialog" => {
-                    if let Some(dialog) = find::<adw::AlertDialog>(&window) {
+                "dialog" | "edit" | "update" => {
+                    if let Some(dialog) = find::<adw::Dialog>(&window) {
                         dialog.close();
                     }
                     pause().await;
@@ -200,6 +246,23 @@ fn joined_tabs(on: bool) {
     });
 }
 
+fn find_named<T: IsA<gtk::Widget>>(root: &impl IsA<gtk::Widget>, name: &str) -> Option<T> {
+    let mut found = vec![];
+    collect::<T>(root, &mut found);
+    found.into_iter().find(|w| w.widget_name() == name)
+}
+
+fn collect<T: IsA<gtk::Widget>>(root: &impl IsA<gtk::Widget>, out: &mut Vec<T>) {
+    let mut child = root.as_ref().first_child();
+    while let Some(widget) = child {
+        if let Ok(found) = widget.clone().downcast::<T>() {
+            out.push(found);
+        }
+        collect(&widget, out);
+        child = widget.next_sibling();
+    }
+}
+
 fn find<T: IsA<gtk::Widget>>(root: &impl IsA<gtk::Widget>) -> Option<T> {
     let mut child = root.as_ref().first_child();
     while let Some(widget) = child {
@@ -218,6 +281,10 @@ fn stand_in_results(page: &adw::NavigationPage) {
     let Some(list) = find::<gtk::ListBox>(page) else {
         return;
     };
+    if let Some(idle) = find::<adw::StatusPage>(page) {
+        idle.set_visible(false);
+    }
+    list.set_visible(true);
     for (title, subtitle) in [
         ("The Dispossessed", "Ursula K. Le Guin · 1974"),
         ("The Lathe of Heaven", "Ursula K. Le Guin · 1971"),
@@ -247,39 +314,157 @@ fn snap(window: &adw::ApplicationWindow, file: &std::path::Path) -> Result<(), S
         .map_err(|e| e.to_string())
 }
 
-fn demo_search() -> crate::search::Source {
-    let result = |title: &str, author: &str, year: &str, cover_id: Option<i64>| NewBook {
-        external_id: format!("/works/DEMO{}W", cover_id.unwrap_or(9)),
+fn demo_page(ctx: &Rc<Ctx>, user: &User) -> crate::search::Built {
+    let built = crate::search::search_page_from(ctx, user, ctx.sources.clone(), demo_search());
+    ctx.nav.push(&built.page);
+    built
+}
+
+fn demo_book(provider: Provider, n: usize, title: &str, author: &str, year: &str) -> NewBook {
+    NewBook {
+        provider,
+        external_id: format!("demo-{}-{n}", provider.key()),
         title: title.into(),
         author: Some(author.into()),
         published_date: Some(year.into()),
-        cover_id,
+        thumbnail_url: (n < 4).then(|| format!("demo:{n}")),
         ..Default::default()
+    }
+}
+
+fn demo_answer(provider: Provider, text: &str) -> Answer {
+    use Provider::*;
+    let found = match (text, provider) {
+        ("le guin", OpenLibrary) => vec![
+            demo_book(
+                OpenLibrary,
+                1,
+                "A Wizard of Earthsea",
+                "Ursula K. Le Guin",
+                "1968",
+            ),
+            demo_book(
+                OpenLibrary,
+                2,
+                "The Left Hand of Darkness",
+                "Ursula K. Le Guin",
+                "1969",
+            ),
+            NewBook {
+                subtitle: Some("An Ambiguous Utopia".into()),
+                ..demo_book(
+                    OpenLibrary,
+                    3,
+                    "The Dispossessed",
+                    "Ursula K. Le Guin",
+                    "1974",
+                )
+            },
+        ],
+        ("le guin", Inventaire) => vec![
+            NewBook {
+                isbn: Some("9780547773742".into()),
+                ..demo_book(
+                    Inventaire,
+                    1,
+                    "The Lathe of Heaven",
+                    "Ursula K. Le Guin",
+                    "1971",
+                )
+            },
+            demo_book(
+                Inventaire,
+                4,
+                "Always Coming Home",
+                "Ursula K. Le Guin",
+                "1985",
+            ),
+        ],
+        ("piranesi", OpenLibrary) => {
+            vec![demo_book(
+                OpenLibrary,
+                3,
+                "Piranesi",
+                "Susanna Clarke",
+                "2020",
+            )]
+        }
+        ("piranesi", Inventaire) => vec![NewBook {
+            isbn: Some("9781635575637".into()),
+            page_count: Some(272),
+            ..demo_book(Inventaire, 2, "Piranesi", "Susanna Clarke", "2020")
+        }],
+        ("piranesi", FrenchNationalLibrary) => vec![demo_book(
+            FrenchNationalLibrary,
+            5,
+            "Piranesi : roman",
+            "Susanna Clarke",
+            "2021",
+        )],
+        (_, HathiTrust) => return Answer::Skipped(CantSearch::NeedsIsbn),
+        (_, Inventaire) if text.starts_with("der hund") => {
+            return Answer::Failed(bookshelf_core::Error::Invalid(
+                "Inventaire took too long to answer".into(),
+            ))
+        }
+        _ => vec![],
     };
-    let results = vec![
-        result("A Wizard of Earthsea", "Ursula K. Le Guin", "1968", Some(1)),
-        result(
-            "The Left Hand of Darkness",
-            "Ursula K. Le Guin",
-            "1969",
-            Some(2),
-        ),
-        NewBook {
-            subtitle: Some("An Ambiguous Utopia".into()),
-            ..result("The Dispossessed", "Ursula K. Le Guin", "1974", Some(3))
-        },
-        result("The Lathe of Heaven", "Ursula K. Le Guin", "1971", None),
-    ];
+    Answer::Found(found)
+}
+
+fn demo_search() -> crate::search::Source {
     crate::search::Source {
-        search: std::sync::Arc::new(move |_| Ok(results.clone())),
-        thumbnail: std::sync::Arc::new(|id| {
-            let colour = [0x6b8273ff, 0x9e6b59ff, 0x5c6e8fff][(id as usize - 1) % 3];
+        ask: std::sync::Arc::new(|provider, query| demo_answer(provider, &query.text)),
+        thumbnail: std::sync::Arc::new(|url| {
+            let n: usize = url.strip_prefix("demo:")?.parse().ok()?;
+            let colour = [0x6b8273ff, 0x9e6b59ff, 0x5c6e8fff, 0xa08a52ff][n % 4];
             let pixbuf =
                 gtk::gdk_pixbuf::Pixbuf::new(gtk::gdk_pixbuf::Colorspace::Rgb, false, 8, 180, 270)?;
             pixbuf.fill(colour);
             pixbuf.save_to_bufferv("png", &[]).ok()
         }),
     }
+}
+
+fn book_of(ctx: &Ctx, summary_id: &str) -> Book {
+    get_summary(&ctx.conn, summary_id)
+        .and_then(|s| get_book(&ctx.conn, &s.book_id))
+        .expect("the demo book")
+}
+
+fn edit_piranesi(ctx: &Ctx, summary_id: &str) {
+    let book = book_of(ctx, summary_id);
+    let edit = BookEdit {
+        title: book.title.clone(),
+        subtitle: book.subtitle.clone(),
+        author: book.author.clone(),
+        publisher: Some("Bloomsbury Publishing".into()),
+        published_date: book.published_date.clone(),
+        page_count: None,
+        isbn: Some("9781635575637".into()),
+        description: book.description.clone(),
+        cover: CoverEdit::Keep,
+    };
+    edits::edit_book(&ctx.conn, &ctx.paths, &book.id, &edit).expect("editing the demo book");
+}
+
+fn demo_finder(book: Book) -> crate::update::Finder {
+    std::sync::Arc::new(move |provider| {
+        let candidate = NewBook {
+            provider,
+            external_id: "wd:Q97353086".into(),
+            title: "Piranesi: A Novel".into(),
+            author: book.author.clone(),
+            publisher: Some("Bloomsbury Publishing USA".into()),
+            published_date: book.published_date.clone(),
+            page_count: Some(272),
+            isbn: Some("9781635575644".into()),
+            description: book.description.clone(),
+            ..Default::default()
+        };
+        let rows = edits::compare(&book, &candidate);
+        Ok(Some((candidate, rows)))
+    })
 }
 
 fn seed(

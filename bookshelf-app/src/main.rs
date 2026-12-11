@@ -1,8 +1,10 @@
+mod book_form;
 mod date_picker;
 mod editor;
 mod format;
 mod help;
 mod markdown;
+mod pills;
 mod reader;
 mod search;
 mod settings;
@@ -10,6 +12,8 @@ mod shelf_grid;
 #[cfg(debug_assertions)]
 mod shots;
 mod theme;
+mod update;
+mod wrap;
 mod writer;
 
 use std::cell::{Cell, RefCell};
@@ -203,6 +207,24 @@ pub(crate) fn plain_toast(message: &str) -> adw::Toast {
 
 pub(crate) fn friendly(e: &bookshelf_core::Error) -> String {
     e.user_message()
+}
+
+pub(crate) async fn on_thread<T: Send + 'static>(
+    work: impl FnOnce() -> T + Send + 'static,
+) -> Option<T> {
+    let (tx, rx) = futures_channel::oneshot::channel();
+    std::thread::Builder::new()
+        .name("bookshelf-network".into())
+        .spawn(move || {
+            let _ = tx.send(work());
+        })
+        .ok()?;
+    rx.await.ok()
+}
+
+pub(crate) fn sources_for(ctx: &Ctx, user_id: &str) -> Sources {
+    let contact = get_user(&ctx.conn, user_id).ok().and_then(|u| u.email);
+    ctx.sources.with_contact(contact.as_deref())
 }
 
 pub(crate) fn display_path(path: &Path) -> String {
@@ -964,7 +986,12 @@ fn book_card(
     let picture = cover_picture(ctx, &item.book, width, height);
     picture.set_halign(gtk::Align::Fill);
     picture.set_valign(gtk::Align::Fill);
-    let cover = shelf_grid::fixed_size(&picture, width, height);
+    let edited = !item.book.edited.is_empty();
+    let framed = gtk::Overlay::builder().child(&picture).build();
+    if edited {
+        framed.add_overlay(&pills::edited_badge());
+    }
+    let cover = shelf_grid::fixed_size(&framed, width, height);
     cover.set_halign(gtk::Align::Center);
     cover.set_margin_bottom(14);
 
@@ -985,6 +1012,9 @@ fn book_card(
     if let Some(author) = &item.book.author {
         content.append(&card_label(author, "entry-byline", 1));
         then(&format!("By {author}"));
+    }
+    if edited {
+        then(pills::EDITED);
     }
     if !entry.meta.is_empty() {
         content.append(&card_label(&entry.meta, "entry-meta", 1));
@@ -1021,6 +1051,15 @@ fn book_card(
 const LIST_COVER: (i32, i32) = (104, 156);
 
 pub(crate) fn cover_picture(ctx: &Rc<Ctx>, book: &Book, width: i32, height: i32) -> gtk::Picture {
+    cover_file_picture(ctx, book.cover_path.as_deref(), width, height)
+}
+
+pub(crate) fn cover_file_picture(
+    ctx: &Rc<Ctx>,
+    cover_path: Option<&str>,
+    width: i32,
+    height: i32,
+) -> gtk::Picture {
     let picture = gtk::Picture::new();
     picture.set_size_request(width, height);
     picture.set_can_shrink(true);
@@ -1030,7 +1069,7 @@ pub(crate) fn cover_picture(ctx: &Rc<Ctx>, book: &Book, width: i32, height: i32)
     picture.set_halign(gtk::Align::Start);
     picture.add_css_class("cover");
 
-    let Some(file) = book.cover_path.clone() else {
+    let Some(file) = cover_path.map(str::to_owned) else {
         return picture;
     };
     let cache = (width, height) == LIST_COVER;
@@ -1058,7 +1097,7 @@ pub(crate) fn cover_picture(ctx: &Rc<Ctx>, book: &Book, width: i32, height: i32)
     picture
 }
 
-fn load_cover(path: &Path, width: i32, height: i32) -> Option<gdk::Texture> {
+pub(crate) fn load_cover(path: &Path, width: i32, height: i32) -> Option<gdk::Texture> {
     const MAX_PIXELS: i64 = 40_000_000;
     let (_, w, h) = gtk::gdk_pixbuf::Pixbuf::file_info(path)?;
     if i64::from(w) * i64::from(h) > MAX_PIXELS {
